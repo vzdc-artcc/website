@@ -29,7 +29,7 @@ export default function OnboardingGoap({moveNext, moveBack,}: OnboardingStepProp
                     the facility. Lack of knowledge of the GOAP is not a valid excuse for violating it.</Alert>
                 <Typography>By pressing 'Agree' and/or continuing to be a member of the facility, you agree to all the
                     provisions in the GOAP. You also agree to follow the Standard Operating Procedures (SOPs) and
-                    Letters of Agreement (LOAs) for any facility controlled.</Typography>
+                    Letters of Agreement (LOAs) for any facility controlled directly and/or indirectly.</Typography>
             </Stack>
             <Box>
                 <Button variant="outlined" color="inherit" startIcon={<ArrowBack/>} onClick={moveBack}
