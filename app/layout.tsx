@@ -50,7 +50,7 @@ export default async function RootLayout({
         <ThemeProvider theme={theme}>
             <CssBaseline/>
             <div>
-                {session?.user && <BroadcastViewer user={session.user}/>}
+                {session?.user && !session.user.showWelcomeMessage && <BroadcastViewer user={session.user}/>}
                 {session?.user && session.user.controllerStatus !== 'NONE' &&
                     <Onboarding user={session.user}/>}
                 <AdminSidebarProvider>

@@ -250,3 +250,23 @@ export const fetchAdminDocs = async () => {
         trainingOrder: trainingOrder?.key,
     }
 }
+
+export const fetchOnboardingFiles = async () => {
+    return prisma.fileCategory.findMany({
+        include: {
+            files: {
+                select: {
+                    name: true,
+                    key: true,
+                    order: true,
+                },
+                orderBy: {
+                    order: 'asc',
+                },
+            },
+        },
+        orderBy: {
+            order: 'asc',
+        },
+    });
+}

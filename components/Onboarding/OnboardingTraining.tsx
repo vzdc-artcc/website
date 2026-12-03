@@ -23,20 +23,20 @@ export default function OnboardingTraining({user, moveNext, moveBack}: Onboardin
     return (
         <>
             <Stack direction="column" spacing={2} sx={{width: '100%',}}>
-                <Typography variant="h5">Training Assignment</Typography>
-                {hasRequest === false && <Box>
-                    <Typography>You do not already have a training assignment request or a training assignment, so you
+                <Typography variant="h5">Training Assignment Request</Typography>
+                {!hasRequest && <Box>
+                    <Typography>You do not already have a training assignment request submitted or a training
+                        assignment, so you
                         can request one below.</Typography>
                     <Typography>Your position in the queue and an estimated wait time will appear in your
                         profile.</Typography>
                     <br/>
                     <AssignedTrainerRequestButton/>
                 </Box>}
-                {hasRequest === true && <Box>
-                    <Typography>You already have a training assignment request or a training assignment, so you cannot
-                        request another one.</Typography>
-                    <Typography>The existing training assignment must be released or the training assignment request
-                        must be cancelled to create another request.</Typography>
+                {hasRequest && <Box>
+                    <Typography>You already have a training assignment request submitted or a training assignment, so
+                        you cannot
+                        request another one. You can view the status of your request in your profile.</Typography>
                 </Box>}
             </Stack>
             <Box>

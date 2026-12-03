@@ -21,28 +21,39 @@ import {toast} from "react-toastify";
 
 export default function OnboardingCheckUserInfo({user, moveNext, moveBack}: OnboardingStepProps) {
     const [noResponse, setNoResponse] = useState(false);
+    const [noResponseLoading, setNoResponseLoading] = useState(false);
     const router = useRouter();
 
     return (
         <>
-            <Dialog fullWidth maxWidth="xs" open={noResponse} onClose={() => setNoResponse(false)}>
-                <DialogTitle>Information not correct?</DialogTitle>
+            <Dialog fullWidth maxWidth="sm" open={noResponse} onClose={() => setNoResponse(false)}>
+                <DialogTitle>User information not correct?</DialogTitle>
                 <DialogContent>
-                    <DialogContentText>The information on this page is sourced directly from VATSIM, therefore it cannot
-                        be changed on our end.</DialogContentText>
+                    <DialogContentText>The information on this page is sourced directly from VATUSA and cannot be
+                        modified by the facility directly.</DialogContentText>
                     <br/>
                     <DialogContentText>Click the below button to refresh your information from VATUSA. If your
-                        information is still incorrect, contact VATUSA or VATSIM.</DialogContentText>
+                        information is still incorrect, contact VATUSA or VATSIM immediately.</DialogContentText>
                     <br/>
-                    <Button variant="outlined" color="inherit" onClick={() => refreshAccountData(user).then((error) => {
-                        if (error) {
-                            toast.error(error);
-                        } else {
-                            router.refresh();
-                            toast.success("Account data refreshed successfully.");
-                            setNoResponse(false);
-                        }
-                    })}>Refresh Account Data</Button>
+                    <Box>
+                        <Button variant="outlined" color="inherit" loading={noResponseLoading} onClick={() => {
+                            setNoResponseLoading(true);
+                            setTimeout(() => {
+                                refreshAccountData(user).then((error) => {
+                                    if (error) {
+                                        toast.error(error);
+                                    } else {
+                                        router.refresh();
+                                        toast.success("Account data refreshed successfully.");
+                                        setNoResponse(false);
+                                    }
+                                }).finally(() => setNoResponseLoading(false));
+                            }, 1000);
+                        }}>Refresh Account Data</Button>
+                    </Box>
+                    <br/>
+                    <DialogContentText><b>Do not continue to the next step until your information is completely
+                        correct.</b></DialogContentText>
                 </DialogContent>
                 <DialogActions>
                     <Button size="small" variant="contained" onClick={() => setNoResponse(false)}>Ok</Button>
