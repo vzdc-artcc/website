@@ -72,7 +72,7 @@ export default function Onboarding({user,}: {
     user: User,
 }) {
 
-    const [open, setOpen] = useState(user.showWelcomeMessage);
+    const [open, setOpen] = useState(false);
     const [onboardingState, setOnboardingState] = useState<number>(-1);
     const [error, setError] = useState<string | null>(null);
     const [staffInfo, setStaffInfo] = useState<{
@@ -81,6 +81,10 @@ export default function Onboarding({user,}: {
         ta: string | null
     } | null>(null);
     const router = useRouter();
+
+    useEffect(() => {
+        setOpen(user.showWelcomeMessage);
+    }, [user]);
 
     useEffect(() => {
         if (open) {
