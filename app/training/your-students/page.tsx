@@ -25,7 +25,7 @@ import {format} from "date-fns";
 import TrainerSideRequestButton from "@/components/TrainerReleaseRequest/TrainerSideRequestButton";
 import {isTrainingStaff, verifyPagePermission} from "@/lib/permissions";
 import {getRosteredUserOptions, getTrainerOptions} from "@/lib/user";
-import {getLastSessionColor, getLessonsDuration} from "@/lib/training";
+import {getLastSessionColor, getLessonsDuration, lastTrainingSessionArgs} from "@/lib/training";
 
 const createCalendarLink = (
     startDate: Date,
@@ -97,27 +97,7 @@ const getStudents = async (trainerId: string) => {
                 },
                 take: 1,
             },
-            trainingSessions: {
-                orderBy: {
-                    start: 'desc',
-                },
-                select: {
-                    id: true,
-                    start: true,
-                    tickets: {
-                        select: {
-                            passed: true,
-                            lesson: {
-                                select: {
-                                    id: true,
-                                    identifier: true,
-                                },
-                            },
-                        },
-                    },
-                },
-                take: 1,
-            },
+            trainingSessions: lastTrainingSessionArgs,
         },
         orderBy: {
             lastName: 'asc',

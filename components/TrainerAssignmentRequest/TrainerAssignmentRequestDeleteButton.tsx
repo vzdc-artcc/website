@@ -9,7 +9,7 @@ import {useRouter} from "next/navigation";
 import {GridActionsCellItem} from "@mui/x-data-grid";
 
 export default function TrainerAssignmentRequestDeleteButton({request, noTable = false,}: {
-    request: TrainingAssignmentRequest,
+    request: Pick<TrainingAssignmentRequest, 'id'>,
     noTable?: boolean,
 }) {
 
@@ -20,7 +20,9 @@ export default function TrainerAssignmentRequestDeleteButton({request, noTable =
         if (clicked) {
             await deleteTrainingAssignmentRequest(request.id);
             toast(`Request deleted successfully!`, {type: 'success'});
-            router.replace('/training/requests');
+            if (noTable) {
+                router.replace('/training/requests/home');
+            }
         } else {
             toast(`Click again to confirm deletion.`, {type: 'warning'});
             setClicked(true);

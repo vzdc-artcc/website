@@ -1,14 +1,16 @@
 'use server';
 
 import prisma from "@/lib/db";
-import {getServerSession, User} from "next-auth";
-import {authOptions} from "@/auth/auth";
+import {User} from "next-auth";
 import {log} from "@/actions/log";
 import {revalidatePath} from "next/cache";
 import {GridFilterItem, GridPaginationModel, GridSortModel} from "@mui/x-data-grid";
 import {Prisma} from "@/generated/prisma/client";
 import {sendReleaseRequestApprovedEmail} from "@/actions/mail/training";
 import {isTaOrAtaOrWm, isTrainingStaff, verifyPermission} from "@/lib/permissions";
+import {after} from "next/server";
+import {userSearchWhere} from "@/lib/dataGrid";
+import {trainingUserChipSelect} from "@/lib/training";
 
 export const releaseTrainingAssignment = async (studentId?: string) => {
 
@@ -57,19 +59,18 @@ export const releaseTrainingAssignment = async (studentId?: string) => {
 
 export const cancelReleaseRequest = async (releaseId: string,) => {
 
-    const session = await getServerSession(authOptions);
-
-    if (!session) {
-        throw new Error('You must be logged in to cancel your release request.');
-    }
+    const session = await verifyPermission();
 
     const releaseRequest = await prisma.trainerReleaseRequest.findUnique({
         where: {
             id: releaseId,
         },
+        select: {
+            studentId: true,
+        },
     });
 
-    if (releaseRequest?.studentId !== session.user.id && !isTaOrAtaOrWm(session.user)) {
+    if (!releaseRequest || (releaseRequest.studentId !== session.user.id && !isTaOrAtaOrWm(session.user))) {
         throw new Error('You do not have permission to cancel this release request.');
     }
 
@@ -82,6 +83,7 @@ export const cancelReleaseRequest = async (releaseId: string,) => {
     await log("DELETE", "TRAINER_RELEASE_REQUEST", 'Cancelled release request');
 
     revalidatePath('/training/releases');
+    revalidatePath('/profile/overview');
 }
 
 export const fetchTrainerReleases = async (pagination: GridPaginationModel, sort: GridSortModel, filter?: GridFilterItem) => {
@@ -92,14 +94,20 @@ export const fetchTrainerReleases = async (pagination: GridPaginationModel, sort
         orderBy.submittedAt = sort[0].sort === 'asc' ? 'asc' : 'desc';
     }
 
-    const where = getWhere(filter);
+    const where: Prisma.TrainerReleaseRequestWhereInput = filter?.field === 'student' ? {
+        student: userSearchWhere(filter),
+    } : {};
 
     return prisma.$transaction([
         prisma.trainerReleaseRequest.count({where}),
         prisma.trainerReleaseRequest.findMany({
             orderBy,
-            include: {
-                student: true,
+            select: {
+                id: true,
+                submittedAt: true,
+                student: {
+                    select: trainingUserChipSelect,
+                },
             },
             where,
             take: pagination.pageSize,
@@ -108,63 +116,37 @@ export const fetchTrainerReleases = async (pagination: GridPaginationModel, sort
     ]);
 };
 
-const getWhere = (filter?: GridFilterItem): Prisma.TrainerReleaseRequestWhereInput => {
-    if (!filter) {
-        return {};
-    }
-
-    switch (filter.field) {
-        case 'student':
-            return {
-                student: {
-                    OR: [
-                        {
-                            cid: {
-                                [filter.operator]: filter.value as string,
-                                mode: 'insensitive',
-                            },
-                        },
-                        {
-                            fullName: {
-                                [filter.operator]: filter.value as string,
-                                mode: 'insensitive',
-                            },
-                        },
-                    ],
-                },
-            };
-        default:
-            return {};
-    }
-};
-
 export const approveReleaseRequest = async (studentId: string) => {
 
     await verifyPermission(isTaOrAtaOrWm);
 
-    const assignment = await prisma.trainingAssignment.delete({
-        where: {
-            studentId,
-        },
-        include: {
-            primaryTrainer: true,
-            otherTrainers: true,
-        }
-    });
-
-    const release = await prisma.trainerReleaseRequest.delete({
-        where: {
-            studentId: studentId,
-        },
-        include: {
-            student: true,
-        }
-    });
+    const [assignment, release] = await prisma.$transaction([
+        prisma.trainingAssignment.delete({
+            where: {
+                studentId,
+            },
+            include: {
+                primaryTrainer: true,
+                otherTrainers: true,
+            }
+        }),
+        prisma.trainerReleaseRequest.delete({
+            where: {
+                studentId,
+            },
+            include: {
+                student: true,
+            }
+        }),
+    ]);
 
     await log("DELETE", "TRAINING_ASSIGNMENT", `Released trainers for student ${release.student.fullName} (${release.student.cid})`);
 
-    sendReleaseRequestApprovedEmail(release.student as User, [assignment.primaryTrainer as User, ...assignment.otherTrainers as User[]]).then();
+    after(() => sendReleaseRequestApprovedEmail(release.student as User, [assignment.primaryTrainer as User, ...assignment.otherTrainers as User[]]).catch(console.error));
     revalidatePath('/training/releases');
+    revalidatePath('/training/assignments');
+    revalidatePath('/training/your-students');
+    revalidatePath('/profile/overview');
 }
 
 export const deleteTrainingRelease = async (studentId: string) => {
@@ -175,11 +157,17 @@ export const deleteTrainingRelease = async (studentId: string) => {
             studentId,
         },
         include: {
-            student: true,
+            student: {
+                select: {
+                    fullName: true,
+                    cid: true,
+                },
+            },
         },
     });
 
     await log("DELETE", "TRAINER_RELEASE_REQUEST", `Deleted release request for ${release.student.fullName} (${release.student.cid})`);
 
     revalidatePath('/training/releases');
+    revalidatePath('/profile/overview');
 }

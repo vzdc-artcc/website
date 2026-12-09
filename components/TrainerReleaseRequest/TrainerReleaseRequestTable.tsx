@@ -25,7 +25,7 @@ export default function TrainerReleaseRequestTable({manageMode}: { manageMode: b
                               style={{textDecoration: 'none',}}>
                             <Chip
                                 key={params.row.student.id}
-                                label={`${params.row.student.firstName} ${params.row.student.lastName}` || 'Unknown'}
+                                label={`${params.row.student.firstName} ${params.row.student.lastName}`}
                                 size="small"
                                 color={color}
                             />
@@ -48,8 +48,8 @@ export default function TrainerReleaseRequestTable({manageMode}: { manageMode: b
             type: 'actions',
             headerName: 'Actions',
             getActions: (params) => manageMode ? [
-                <TrainerReleaseRequestApproveButton key={params.row.id} studentId={params.row.student.id}/>,
-                <TrainerReleaseDeleteButton key={params.row.id} studentId={params.row.student.id}/>,
+                <TrainerReleaseRequestApproveButton key="approve" studentId={params.row.student.id}/>,
+                <TrainerReleaseDeleteButton key="delete" studentId={params.row.student.id}/>,
             ] : [],
             flex: 1,
         }

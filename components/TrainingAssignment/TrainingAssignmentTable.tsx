@@ -3,17 +3,17 @@ import React from 'react';
 import DataTable, {containsOnlyFilterOperator, equalsOnlyFilterOperator} from "@/components/DataTable/DataTable";
 import {GridActionsCellItem, GridColDef} from "@mui/x-data-grid";
 import {Chip, Stack, Tooltip} from "@mui/material";
-import {User} from "next-auth";
 import {createDiscordTrainingChannel, fetchTrainingAssignments} from "@/actions/trainingAssignment";
 import {Chat, Visibility} from "@mui/icons-material";
 import TrainingAssignmentDeleteButton from "@/components/TrainingAssignment/TrainingAssignmentDeleteButton";
 import {useRouter} from "next/navigation";
 import {getRating} from "@/lib/vatsim";
 import Link from "next/link";
-import {Lesson} from "@/generated/prisma/browser";
 import {formatTimezoneDate, formatZuluDate, getTimeAgo, getTimeIn} from "@/lib/date";
 import {toast} from "react-toastify";
+import {getLastSessionColor} from "@/lib/training";
 
+type TrainerChip = { id: string, cid: string, firstName: string, lastName: string, rating: number, };
 
 export default function TrainingAssignmentTable({manageMode, timezone}: { manageMode: boolean, timezone: string }) {
 
@@ -33,7 +33,7 @@ export default function TrainingAssignmentTable({manageMode, timezone}: { manage
                                               style={{textDecoration: 'none',}}>
                             <Chip
                                 key={params.row.student.id}
-                                label={`${params.row.student.firstName} ${params.row.student.lastName}` || 'Unknown'}
+                                label={`${params.row.student.firstName} ${params.row.student.lastName}`}
                                 size="small"
                                 color={color}
                             />
@@ -62,24 +62,12 @@ export default function TrainingAssignmentTable({manageMode, timezone}: { manage
                     return 'N/A';
                 }
 
-                const lastSessionDate = new Date(lastSession.start);
-                const now = new Date();
-                const oneWeekInMs = 7 * 24 * 60 * 60 * 1000;
-                const twoWeeksInMs = 2 * oneWeekInMs;
-                let chipColor: 'success' | 'warning' | 'error' = 'success';
-
-                if ((now.getTime() - lastSessionDate.getTime()) > twoWeeksInMs) {
-                    chipColor = 'error';
-                } else if ((now.getTime() - lastSessionDate.getTime()) > oneWeekInMs) {
-                    chipColor = 'warning';
-                }
-
                 return (
-                    <Tooltip title={formatZuluDate(lastSessionDate)}>
+                    <Tooltip title={formatZuluDate(lastSession.start)}>
                         <Chip
-                            label={getTimeAgo(lastSessionDate)}
+                            label={getTimeAgo(lastSession.start)}
                             size="small"
-                            color={chipColor}
+                            color={getLastSessionColor(lastSession.start)}
                         />
                     </Tooltip>
                 );
@@ -94,7 +82,7 @@ export default function TrainingAssignmentTable({manageMode, timezone}: { manage
             headerName: 'Last Session',
             renderCell: (params) => params.row.student.trainingSessions[0]?.tickets.map((ticket: {
                 id: string,
-                lesson: Lesson,
+                lesson: { identifier: string, },
                 passed: boolean,
             }) => {
                 const color = ticket.passed ? 'success' : 'error';
@@ -124,15 +112,13 @@ export default function TrainingAssignmentTable({manageMode, timezone}: { manage
                     return '';
                 }
 
-                const startDate = new Date(appointment.start);
-
                 return (
                     <Tooltip
-                        title={`${formatTimezoneDate(startDate, timezone)} with ${appointment.trainer.fullName}: ${appointment.lessons.map((l: Lesson) => l.identifier).join(', ')}`}>
+                        title={`${formatTimezoneDate(appointment.start, timezone)} with ${appointment.trainer.fullName}: ${appointment.lessons.map((l: { identifier: string, }) => l.identifier).join(', ')}`}>
                         <Link
                             href={`/training/appointments?sortField=start&sortDirection=asc&filterField=student&filterValue=${params.row.student.cid}&filterOperator=equals`}>
                             <Chip
-                                label={getTimeIn(startDate)}
+                                label={getTimeIn(appointment.start)}
                                 size="small"
                                 color="info"
                             />
@@ -159,7 +145,7 @@ export default function TrainingAssignmentTable({manageMode, timezone}: { manage
             headerName: 'Other Trainers',
             renderCell: (params) => (
                 <Stack direction="row" spacing={1}>
-                    {params.row.otherTrainers.map((trainer: User) => (
+                    {params.row.otherTrainers.map((trainer: TrainerChip) => (
                         <Link key={trainer.id} href={`/training/controller/${trainer.cid}`} target="_blank">
                             <Chip label={`${trainer.firstName} ${trainer.lastName} - ${getRating(trainer.rating)}`}
                                   size="small"/>
@@ -177,27 +163,29 @@ export default function TrainingAssignmentTable({manageMode, timezone}: { manage
             type: 'actions',
             getActions: (params) => [
                 <GridActionsCellItem
-                    key={params.row.id}
+                    key="view"
                     icon={<Visibility/>}
                     label="View/Edit Assignment"
                     onClick={() => router.push(`/training/assignments/${params.row.id}`)}
                 />,
-                manageMode ? <GridActionsCellItem
-                    key={params.row.id}
-                    icon={<Chat/>}
-                    label="Create Discord Channel"
-                    onClick={() => createDiscordChannel(params.row.student, params.row.primaryTrainer, params.row.otherTrainers)}
-                /> : <></>,
-                manageMode ? <TrainingAssignmentDeleteButton key={params.row.id} assignment={params.row}/> : <></>,
+                ...(manageMode ? [
+                    <GridActionsCellItem
+                        key="discord"
+                        icon={<Chat/>}
+                        label="Create Discord Channel"
+                        onClick={() => createDiscordChannel(params.row.id)}
+                    />,
+                    <TrainingAssignmentDeleteButton key="delete" assignment={params.row}/>,
+                ] : []),
             ],
             flex: 1
         },
     ];
 
-    const createDiscordChannel = (student: User, primaryTrainer: User, otherTrainers: User[]) => {
+    const createDiscordChannel = (assignmentId: string) => {
         toast.warning("Creating Discord channel. This may take a few seconds. Do not spam the button!");
 
-        createDiscordTrainingChannel(student, primaryTrainer, otherTrainers).then((ok) => {
+        createDiscordTrainingChannel(assignmentId).then((ok) => {
             if (ok) {
                 toast.success('Discord channel created successfully!');
             } else {

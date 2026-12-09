@@ -1,6 +1,5 @@
 'use client';
 import React from 'react';
-import {User} from "next-auth";
 import {GridActionsCellItem, GridColDef} from "@mui/x-data-grid";
 import {Visibility} from "@mui/icons-material";
 import DataTable, {containsOnlyFilterOperator, equalsOnlyFilterOperator} from "@/components/DataTable/DataTable";
@@ -10,11 +9,14 @@ import TrainerAssignmentRequestDeleteButton
     from "@/components/TrainerAssignmentRequest/TrainerAssignmentRequestDeleteButton";
 import {useRouter} from "next/navigation";
 import {getRating} from "@/lib/vatsim";
-import {Lesson} from "@/generated/prisma/browser";
+import {ControllerStatus} from "@/generated/prisma/browser";
 import {Chip, Stack, Tooltip} from "@mui/material";
 import Link from "next/link";
 
-export default function VisitTrainerAssignmentRequestsTable({manageMode}: { manageMode: boolean }) {
+export default function TrainerAssignmentRequestsTable({manageMode, controllerStatus}: {
+    manageMode: boolean,
+    controllerStatus: ControllerStatus,
+}) {
 
     const router = useRouter();
 
@@ -32,7 +34,7 @@ export default function VisitTrainerAssignmentRequestsTable({manageMode}: { mana
                                               style={{textDecoration: 'none',}}>
                             <Chip
                                 key={params.row.student.id}
-                                label={`${params.row.student.firstName} ${params.row.student.lastName}` || 'Unknown'}
+                                label={`${params.row.student.firstName} ${params.row.student.lastName}`}
                                 size="small"
                                 color={color}
                             />
@@ -65,7 +67,7 @@ export default function VisitTrainerAssignmentRequestsTable({manageMode}: { mana
             headerName: 'Last Training Session',
             renderCell: (params) => params.row.student.trainingSessions[0]?.tickets.map((ticket: {
                 id: string,
-                lesson: Lesson,
+                lesson: { identifier: string, },
                 passed: boolean,
             }) => {
                 const color = ticket.passed ? 'success' : 'error';
@@ -89,7 +91,7 @@ export default function VisitTrainerAssignmentRequestsTable({manageMode}: { mana
             headerName: 'Interested Trainers',
             renderCell: (params) => (
                 <Stack direction="row" spacing={1}>
-                    {params.row.interestedTrainers.map((trainer: User) => (
+                    {params.row.interestedTrainers.map((trainer: { id: string, cid: string, firstName: string, lastName: string, rating: number, }) => (
                         <Link key={trainer.id} href={`/training/controller/${trainer.cid}`} target="_blank">
                             <Chip label={`${trainer.firstName} ${trainer.lastName} - ${getRating(trainer.rating)}`}
                                   size="small"/>
@@ -113,12 +115,12 @@ export default function VisitTrainerAssignmentRequestsTable({manageMode}: { mana
             headerName: 'Actions',
             getActions: (params) => [
                 <GridActionsCellItem
-                    key={params.row.id}
+                    key="view"
                     icon={<Visibility/>}
                     label="View Request"
                     onClick={() => router.push(`/training/requests/${params.row.id}`)}
                 />,
-                manageMode ? <TrainerAssignmentRequestDeleteButton key={params.row.id} request={params.row}/> : <></>,
+                ...(manageMode ? [<TrainerAssignmentRequestDeleteButton key="delete" request={params.row}/>] : []),
             ],
             flex: 1,
         }
@@ -129,7 +131,7 @@ export default function VisitTrainerAssignmentRequestsTable({manageMode}: { mana
             columns={columns}
             initialSort={[{field: 'submittedAt', sort: 'asc',}]}
             fetchData={async (pagination, sort, filter) => {
-                const requests = await fetchRequests(pagination, sort, filter, 'VISITOR');
+                const requests = await fetchRequests(pagination, sort, filter, controllerStatus);
                 return {data: requests[1], rowCount: requests[0]};
             }}
         />

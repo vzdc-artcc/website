@@ -9,7 +9,7 @@ import {deleteTrainingAssignment} from "@/actions/trainingAssignment";
 import {GridActionsCellItem} from "@mui/x-data-grid";
 
 export default function TrainingAssignmentDeleteButton({assignment, noTable = false,}: {
-    assignment: TrainingAssignment,
+    assignment: Pick<TrainingAssignment, 'id'>,
     noTable?: boolean,
 }) {
     const [clicked, setClicked] = useState(false);
@@ -19,7 +19,9 @@ export default function TrainingAssignmentDeleteButton({assignment, noTable = fa
         if (clicked) {
             await deleteTrainingAssignment(assignment.id);
             toast(`Training assignment deleted successfully!`, {type: 'success'});
-            router.replace('/training/requests');
+            if (noTable) {
+                router.replace('/training/assignments');
+            }
         } else {
             toast(`Click again to confirm deletion.`, {type: 'warning'});
             setClicked(true);

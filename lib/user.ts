@@ -75,3 +75,37 @@ export const getTrainerOptions = async () => {
         },
     });
 }
+
+// the trainers of the training assignment form, with how many primary and other students they already have
+export const getTrainerOptionsWithStudentCounts = async () => {
+    const trainers = await prisma.user.findMany({
+        where: {
+            controllerStatus: {
+                not: 'NONE',
+            },
+            roles: {
+                hasSome: ['MENTOR', 'INSTRUCTOR'],
+            },
+        },
+        select: {
+            ...userOptionSelect,
+            _count: {
+                select: {
+                    trainingAssignmentPrimaryTrainer: true,
+                    trainingAssignmentOtherTrainers: true,
+                },
+            },
+        },
+        orderBy: {
+            lastName: 'asc',
+        },
+    });
+
+    return trainers.map(({_count, ...trainer}) => ({
+        ...trainer,
+        primary: _count.trainingAssignmentPrimaryTrainer,
+        secondary: _count.trainingAssignmentOtherTrainers,
+    }));
+}
+
+export type TrainerOptionWithStudentCounts = Awaited<ReturnType<typeof getTrainerOptionsWithStudentCounts>>[number];

@@ -3,13 +3,13 @@ import {Button, Card, CardContent, Stack, Typography} from "@mui/material";
 import TrainingAssignmentTable from "@/components/TrainingAssignment/TrainingAssignmentTable";
 import {Add} from "@mui/icons-material";
 import Link from "next/link";
-import {isTrainingStaff, verifyPagePermission} from "@/lib/permissions";
+import {isTaOrAtaOrWm, isTrainingStaff, verifyPagePermission} from "@/lib/permissions";
 
 export default async function Page() {
 
     const session = await verifyPagePermission(isTrainingStaff);
 
-    const isTaOrAtaOrWm = session?.user?.staffPositions.includes('TA') || session?.user?.staffPositions.includes('ATA') || session?.user?.staffPositions.includes('WM');
+    const manageMode = isTaOrAtaOrWm(session.user);
 
     return (
         <Card>
@@ -18,11 +18,11 @@ export default async function Page() {
                     justifyContent: "space-between"
                 }}>
                     <Typography variant="h5">Trainer Assignments</Typography>
-                    {isTaOrAtaOrWm && <Link href="/training/assignments/new" passHref>
+                    {manageMode && <Link href="/training/assignments/new" passHref>
                         <Button variant="contained" startIcon={<Add/>}>Manual Training Assignment</Button>
                     </Link>}
                 </Stack>
-                <TrainingAssignmentTable manageMode={!!isTaOrAtaOrWm} timezone={session?.user.timezone || ''}/>
+                <TrainingAssignmentTable manageMode={manageMode} timezone={session.user.timezone}/>
             </CardContent>
         </Card>
     );

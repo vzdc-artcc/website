@@ -70,3 +70,37 @@ export const appointmentInformationInclude = {
 export type TrainingAppointmentInformation = Prisma.TrainingAppointmentGetPayload<{
     include: typeof appointmentInformationInclude,
 }>;
+
+// the last session of a student and the result of each lesson in it, for the student tables
+export const lastTrainingSessionArgs = {
+    orderBy: {
+        start: 'desc',
+    },
+    select: {
+        id: true,
+        start: true,
+        tickets: {
+            select: {
+                id: true,
+                passed: true,
+                lesson: {
+                    select: {
+                        id: true,
+                        identifier: true,
+                    },
+                },
+            },
+        },
+    },
+    take: 1,
+} satisfies Prisma.TrainingSessionFindManyArgs;
+
+// the student and trainer chips of the training tables
+export const trainingUserChipSelect = {
+    id: true,
+    cid: true,
+    firstName: true,
+    lastName: true,
+    rating: true,
+    controllerStatus: true,
+} satisfies Prisma.UserSelect;

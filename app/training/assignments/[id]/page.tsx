@@ -1,50 +1,50 @@
 import React from 'react';
-import {notFound, permanentRedirect} from "next/navigation";
+import {notFound} from "next/navigation";
 import prisma from "@/lib/db";
 import {Card, CardContent, Stack, Typography} from "@mui/material";
 import TrainingAssignmentForm from "@/components/TrainingAssignment/TrainingAssignmentForm";
-import {getServerSession, User} from "next-auth";
 import TrainingAssignmentDeleteButton from "@/components/TrainingAssignment/TrainingAssignmentDeleteButton";
-import {authOptions} from "@/auth/auth";
-import {isTrainingStaff, verifyPagePermission} from "@/lib/permissions";
+import {isTaOrAtaOrWm, isTrainingStaff, verifyPagePermission} from "@/lib/permissions";
+import {getRosteredUserOptions, getTrainerOptionsWithStudentCounts} from "@/lib/user";
 
 export default async function Page(props: { params: Promise<{ id: string, }> }) {
-    await verifyPagePermission(isTrainingStaff);
+    const session = await verifyPagePermission(isTrainingStaff);
 
     const params = await props.params;
 
     const {id} = params;
 
-    const session = await getServerSession(authOptions);
+    const allowedEdit = isTaOrAtaOrWm(session.user);
 
-    if (!session) {
-        permanentRedirect('/training/assignments');
-    }
-
-    const allowedEdit = session.user.staffPositions.includes("TA") || session.user.staffPositions.includes("ATA") || session.user.staffPositions.includes("WM");
-
-    const assignment = await prisma.trainingAssignment.findUnique({
-        where: {
-            id,
-        },
-        include: {
-            student: true,
-            primaryTrainer: true,
-            otherTrainers: true,
-        },
-    });
+    const [assignment, allUsers, allTrainers] = await Promise.all([
+        prisma.trainingAssignment.findUnique({
+            where: {
+                id,
+            },
+            select: {
+                id: true,
+                primaryTrainerId: true,
+                student: {
+                    select: {
+                        id: true,
+                        cid: true,
+                        fullName: true,
+                    },
+                },
+                otherTrainers: {
+                    select: {
+                        id: true,
+                    },
+                },
+            },
+        }),
+        getRosteredUserOptions(),
+        getTrainerOptionsWithStudentCounts(),
+    ]);
 
     if (!assignment) {
         notFound();
     }
-
-    const allUsers = await prisma.user.findMany({
-        where: {
-            controllerStatus: {
-                not: 'NONE',
-            },
-        },
-    });
 
     return (
         <Card>
@@ -57,7 +57,8 @@ export default async function Page(props: { params: Promise<{ id: string, }> }) 
                 </Stack>
                 <Typography variant="subtitle2"
                             sx={{mb: 2,}}>{assignment.student.fullName} ({assignment.student.cid})</Typography>
-                <TrainingAssignmentForm allUsers={allUsers as User[]} requestStudent={assignment.student as User}
+                <TrainingAssignmentForm allUsers={allUsers} allTrainers={allTrainers}
+                                        studentId={assignment.student.id}
                                         trainingAssignment={assignment}
                                         otherTrainerIds={assignment.otherTrainers.map(ot => ot.id)}
                                         disabled={!allowedEdit}

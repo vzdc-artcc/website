@@ -1,6 +1,5 @@
 'use client';
 import React, {useState} from 'react';
-import {User} from "next-auth";
 import Form from "next/form";
 import {Autocomplete, Box, Stack, TextField} from "@mui/material";
 import FormSaveButton from "@/components/Form/FormSaveButton";
@@ -10,10 +9,11 @@ import {AdapterDayjs} from "@mui/x-date-pickers/AdapterDayjs";
 import utc from "dayjs/plugin/utc";
 import {manualTrainingAssignmentRequest} from "@/actions/trainingAssignmentRequest";
 import {toast} from "react-toastify";
+import type {UserOption} from "@/lib/user";
 
-export default function TrainerRequestManualForm({students}: { students: User[], }) {
+dayjs.extend(utc);
 
-    dayjs.extend(utc);
+export default function TrainerRequestManualForm({students}: { students: UserOption[], }) {
 
     const [student, setStudent] = useState<string>('');
     const [submittedTime, setSubmittedTime] = useState<Dayjs | null>(dayjs.utc(new Date()));

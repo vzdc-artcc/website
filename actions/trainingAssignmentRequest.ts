@@ -1,41 +1,51 @@
 'use server';
 
 import {GridFilterItem, GridPaginationModel, GridSortModel} from "@mui/x-data-grid";
-import {Prisma} from "@/generated/prisma/client";
+import {ControllerStatus, Prisma} from "@/generated/prisma/client";
 import prisma from "@/lib/db";
 import {revalidatePath} from "next/cache";
-import {getServerSession, User} from "next-auth";
-import {authOptions} from "@/auth/auth";
+import {User} from "next-auth";
 import {log} from "@/actions/log";
 import {sendTrainingRequestDeletedEmail} from "@/actions/mail/training";
 import {z} from "zod";
 import {formatZuluDate} from "@/lib/date";
 import {isTaOrAtaOrWm, isTrainingStaff, verifyPermission} from "@/lib/permissions";
+import {after} from "next/server";
+import {stringFilter, userSearchWhere} from "@/lib/dataGrid";
+import {lastTrainingSessionArgs, trainingUserChipSelect} from "@/lib/training";
+
+const requestZ = z.object({
+    userId: z.string().min(1, 'User ID is required.'),
+    submittedTime: z.date(),
+});
+
+const revalidateRequestPaths = () => {
+    revalidatePath('/training/requests/home');
+    revalidatePath('/training/requests/visit');
+    revalidatePath('/profile/overview');
+}
 
 export const canRequestTraining = async (userId: string) => {
     await verifyPermission((user) => isTrainingStaff(user) || user.id === userId);
 
-    const requestCount = await prisma.trainingAssignmentRequest.count({
-        where: {
-            studentId: userId,
-        },
-    });
-
-    const assignmentCount = await prisma.trainingAssignment.count({
-        where: {
-            studentId: userId,
-        },
-    });
+    const [requestCount, assignmentCount] = await Promise.all([
+        prisma.trainingAssignmentRequest.count({
+            where: {
+                studentId: userId,
+            },
+        }),
+        prisma.trainingAssignment.count({
+            where: {
+                studentId: userId,
+            },
+        }),
+    ]);
 
     return requestCount > 0 && assignmentCount === 0;
 }
 
 export const submitTrainingAssignmentRequest = async () => {
-    const session = await getServerSession(authOptions);
-
-    if (!session) {
-        return {errors: ['You must be logged in to submit a training assignment request.']};
-    }
+    const session = await verifyPermission();
 
     if (session.user.noRequestTrainingAssignments) {
         return {errors: ['You are not allowed to submit training assignment requests.']};
@@ -44,6 +54,9 @@ export const submitTrainingAssignmentRequest = async () => {
     const existingRequest = await prisma.trainingAssignmentRequest.findUnique({
         where: {
             studentId: session.user.id,
+        },
+        select: {
+            id: true,
         },
     });
 
@@ -60,18 +73,13 @@ export const submitTrainingAssignmentRequest = async () => {
 
     await log("CREATE", "TRAINING_ASSIGNMENT_REQUEST", `Submitted training assignment request`);
 
-    revalidatePath('/profile/overview');
-    revalidatePath('/training/requests');
+    revalidateRequestPaths();
 
     return {request};
 }
 
 export const cancelTrainingAssignmentRequest = async (requestId: string) => {
-    const session = await getServerSession(authOptions);
-
-    if (!session) {
-        return {errors: ['You must be logged in to cancel a training assignment request.']};
-    }
+    const session = await verifyPermission();
 
     if (session.user.noRequestTrainingAssignments) {
         return {errors: ['You are not allowed to cancel training assignment requests.  Please contact training staff for assistance.']};
@@ -99,8 +107,7 @@ export const cancelTrainingAssignmentRequest = async (requestId: string) => {
 
     await log("DELETE", "TRAINING_ASSIGNMENT_REQUEST", `Cancelled training assignment request`);
 
-    revalidatePath('/profile/overview');
-    revalidatePath('/training/requests');
+    revalidateRequestPaths();
 
     return {request};
 }
@@ -119,114 +126,87 @@ export const deleteTrainingAssignmentRequest = async (id: string) => {
 
     await log("DELETE", "TRAINING_ASSIGNMENT_REQUEST", `Deleted training assignment request for ${request.student.fullName} (${request.student.cid})`);
 
-    revalidatePath('/training/requests');
+    revalidateRequestPaths();
 
-    await sendTrainingRequestDeletedEmail(request.student as User);
-
-    return request;
+    after(() => sendTrainingRequestDeletedEmail(request.student as User).catch(console.error));
 }
 
 export const fetchRequests = async (
     pagination: GridPaginationModel,
     sort: GridSortModel,
     filter?: GridFilterItem,
-    controllerStatus?: 'HOME' | 'VISITOR' | 'NONE'
+    controllerStatus?: ControllerStatus,
 ) => {
     await verifyPermission(isTrainingStaff);
 
     const orderBy: Prisma.TrainingAssignmentRequestOrderByWithRelationInput = {};
     if (sort.length > 0 && sort[0].field === 'submittedAt') {
-        orderBy['submittedAt'] = sort[0].sort === 'asc' ? 'asc' : 'desc';
+        orderBy.submittedAt = sort[0].sort === 'asc' ? 'asc' : 'desc';
     }
     if (sort.length > 0 && sort[0].field === 'rating') {
-        orderBy['student'] = {
+        orderBy.student = {
             rating: sort[0].sort === 'asc' ? 'asc' : 'desc',
         };
     }
 
+    const where = getWhere(filter, controllerStatus);
+
     return prisma.$transaction([
         prisma.trainingAssignmentRequest.count({
-            where: getWhere(filter, controllerStatus),
+            where,
         }),
         prisma.trainingAssignmentRequest.findMany({
-            where: getWhere(filter, controllerStatus),
+            where,
             orderBy,
             skip: pagination.page * pagination.pageSize,
             take: pagination.pageSize,
-            include: {
+            select: {
+                id: true,
+                submittedAt: true,
                 student: {
-                    include: {
-                        trainingSessions: {
-                            orderBy: { start: 'desc' },
-                            take: 1,
-                            include: {
-                                tickets: {
-                                    include: {
-                                        lesson: true,
-                                    },
-                                },
-                            },
-                        },
+                    select: {
+                        ...trainingUserChipSelect,
+                        trainingSessions: lastTrainingSessionArgs,
                     },
                 },
-                interestedTrainers: true,
+                interestedTrainers: {
+                    select: trainingUserChipSelect,
+                },
             },
         }),
     ]);
 };
 
-const getWhere = (filter?: GridFilterItem, controllerStatus?: 'HOME' | 'VISITOR' | 'NONE') => {
-    const where: Prisma.TrainingAssignmentRequestWhereInput = {};
-    let studentClause: Prisma.UserWhereInput | undefined = undefined;
+const getWhere = (filter?: GridFilterItem, controllerStatus?: ControllerStatus): Prisma.TrainingAssignmentRequestWhereInput => {
+    const student: Prisma.UserWhereInput[] = controllerStatus ? [{controllerStatus}] : [];
 
-    if (filter) {
-        switch (filter.field) {
-            case 'student':
-                studentClause = {
-                    OR: [
-                        { cid: { [filter.operator]: filter.value as string, mode: 'insensitive' } },
-                        { fullName: { [filter.operator]: filter.value as string, mode: 'insensitive' } },
-                    ],
-                };
-                break;
-            case 'cid':
-                studentClause = {
-                    cid: { [filter.operator]: filter.value as string, mode: 'insensitive' },
-                };
-                break;
-            case 'interestedTrainers':
-                where['interestedTrainers'] = {
-                    some: {
-                        OR: [
-                            { cid: { [filter.operator]: filter.value as string, mode: 'insensitive' } },
-                            { fullName: { [filter.operator]: filter.value as string, mode: 'insensitive' } },
-                        ],
-                    },
-                };
-                break;
-        }
+    switch (filter?.field) {
+        case 'student':
+            student.push(userSearchWhere(filter));
+            break;
+        case 'cid':
+            student.push({cid: stringFilter(filter)});
+            break;
+        case 'interestedTrainers':
+            return {
+                student: {
+                    AND: student,
+                },
+                interestedTrainers: {
+                    some: userSearchWhere(filter),
+                },
+            };
     }
 
-    if (controllerStatus) {
-        const statusClause: Prisma.UserWhereInput = { controllerStatus };
-        if (studentClause) {
-            studentClause = { AND: [studentClause, statusClause] };
-        } else {
-            studentClause = statusClause;
-        }
-    }
-
-    if (studentClause) where.student = studentClause;
-    return where;
+    return {
+        student: {
+            AND: student,
+        },
+    };
 };
 
 export const manualTrainingAssignmentRequest = async (userId: string, submittedTime: Date) => {
     await verifyPermission(isTrainingStaff);
-
-    const requestZ = z.object({
-        userId: z.string().min(1, 'User ID is required.'),
-        submittedTime: z.date(),
-    });
 
     const parsed = requestZ.safeParse({userId, submittedTime});
     if (!parsed.success) {
@@ -237,6 +217,9 @@ export const manualTrainingAssignmentRequest = async (userId: string, submittedT
     const existingRequest = await prisma.trainingAssignmentRequest.findUnique({
         where: {
             studentId: userId,
+        },
+        select: {
+            id: true,
         },
     });
 
@@ -250,13 +233,15 @@ export const manualTrainingAssignmentRequest = async (userId: string, submittedT
             submittedAt: submittedTime,
         },
         include: {
-            student: true,
+            student: {
+                select: {
+                    fullName: true,
+                },
+            },
         },
     });
 
     await log("CREATE", "TRAINING_ASSIGNMENT_REQUEST", `Manually submitted training assignment request for ${request.student.fullName} with timestamp ${formatZuluDate(submittedTime)}`);
-    revalidatePath("/training/requests/home");
-    revalidatePath("/training/requests/visit");
-    revalidatePath("/profile/overview");
+    revalidateRequestPaths();
     return {request};
 }
