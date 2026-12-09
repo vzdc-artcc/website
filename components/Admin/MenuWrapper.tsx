@@ -1,18 +1,17 @@
 import {Box, Divider, List, Stack, Typography} from "@mui/material";
 import React from "react";
-import {getServerSession} from "next-auth";
-import {authOptions} from "@/auth/auth";
+import {getSession} from "@/lib/permissions";
 import {getChips} from "@/lib/staffPositions";
 import {getRating} from "@/lib/vatsim";
 import {permanentSidebarResponsive} from "@/lib/adminSidebar";
 
 export default async function MenuWrapper({title, subheadings, children,}: {
     title: string,
-    subheadings: string[],
+    subheadings: React.ReactNode[],
     children: React.ReactNode
 }) {
 
-    const session = await getServerSession(authOptions);
+    const session = await getSession();
 
     return (
         <Stack sx={{flex: 1, minHeight: 0,}}>

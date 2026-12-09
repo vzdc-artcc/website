@@ -1,13 +1,12 @@
 import React from 'react';
 import prisma from "@/lib/db";
 import {Alert} from "@mui/material";
-import {getServerSession} from "next-auth";
-import {authOptions} from "@/auth/auth";
+import {getSession} from "@/lib/permissions";
 import StaffTasksSidebarWrapper from "@/components/Admin/StaffTasksSidebarWrapper";
 
 export default async function StaffTasksAlert() {
 
-    const session = await getServerSession(authOptions);
+    const session = await getSession();
 
     if (!session?.user || !session.user.staffPositions.some(pos => ['ATM', 'DATM', 'TA', 'WM'].includes(pos)
     )) {

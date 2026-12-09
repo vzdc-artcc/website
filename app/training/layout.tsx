@@ -1,36 +1,25 @@
-import React from 'react';
-import {Alert, Stack} from "@mui/material";
+import React, {Suspense} from 'react';
+import {Stack} from "@mui/material";
 import TrainingMenu from "@/components/Admin/TrainingMenu";
 import {Metadata} from "next";
-import prisma from "@/lib/db";
 import AdminLayout from "@/components/Admin/AdminLayout";
 import {isTrainingStaff} from "@/lib/permissions";
-import {BUFFER_TIME} from "@/lib/training";
+import DoubleBookingAlert from "@/components/TrainingAppointment/DoubleBookingAlert";
 
 export const metadata: Metadata = {
     title: 'Training | vZDC',
     description: 'vZDC training admin page',
 };
 
-export default async function Layout({children}: { children: React.ReactNode }) {
-    const numDoubleBookedAppointments = await prisma.trainingAppointment.count({
-        where: {
-            start: {
-                gte: new Date(),
-            },
-            doubleBooking: true,
-        },
-    });
-
+// nothing here is awaited, so the section renders right away and the alert streams in when there is one
+export default function Layout({children}: { children: React.ReactNode }) {
     return (
         <AdminLayout name="Training Administration" sidebar={<TrainingMenu/>}
                      allowed={isTrainingStaff}>
             <Stack direction="column" spacing={2}>
-                {numDoubleBookedAppointments > 0 &&
-                    <Alert severity="warning">There are one or more double booked training
-                        appointments scheduled. Check the calendar for appointments prefixed
-                        with &apos;(DB)&apos; and
-                        consider rescheduling.<br/>Appointment Buffer Time: {BUFFER_TIME} minutes</Alert>}
+                <Suspense fallback={null}>
+                    <DoubleBookingAlert/>
+                </Suspense>
                 {children}
             </Stack>
         </AdminLayout>

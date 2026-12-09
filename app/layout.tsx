@@ -15,8 +15,7 @@ import Footer from "@/components/Footer/Footer";
 import {ToastContainer} from "react-toastify";
 import InitColorSchemeScript from "@mui/system/InitColorSchemeScript";
 import BroadcastViewer from "@/components/BroadcastViewer/BroadcastViewer";
-import {getServerSession} from "next-auth";
-import {authOptions} from "@/auth/auth";
+import {getSession} from "@/lib/permissions";
 import Onboarding from "@/components/Onboarding/Onboarding";
 import StaffTasksAlert from "@/components/Admin/StaffTasksAlert";
 import LayoutContainerResolver from "@/components/Layout/LayoutContainerResolver";
@@ -40,7 +39,7 @@ export default async function RootLayout({
     children: ReactNode;
 }>) {
 
-    const session = await getServerSession(authOptions);
+    const session = await getSession();
 
   return (
       <html lang="en" suppressHydrationWarning>

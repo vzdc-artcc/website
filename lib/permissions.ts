@@ -15,8 +15,9 @@ export const isInstructorOrStaff = (user: User) => user.roles.some((r) => ["INST
 export const isInstructorOrWm = (user: User) => user.roles.includes("INSTRUCTOR") || user.staffPositions.includes("WM");
 export const isRostered = (user: User) => user.controllerStatus !== "NONE";
 
-// the layouts, menus and page of one request all check the session, so it is only loaded once per request.
-const getSession = cache(() => getServerSession(authOptions));
+// the root layout, navbar, menus and page of one request all read the session, so it is only loaded once per request.
+// use this instead of getServerSession in server components.
+export const getSession = cache(() => getServerSession(authOptions));
 
 // server actions are public endpoints, so every action must check the session itself instead of relying on the page layout.
 // returns the session when the user is logged in and (if provided) passes the allowed check.
