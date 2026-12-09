@@ -1,4 +1,4 @@
-'use server';
+import 'server-only';
 
 export const getOperatingInitials = async (firstName: string, lastName: string, otherInitials: string[]): Promise<string> => {
     let initials = `${firstName.charAt(0)}${lastName.charAt(0)}`.toUpperCase();

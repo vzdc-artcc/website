@@ -1,4 +1,4 @@
-'use server';
+import 'server-only';
 
 import {VATUSA_API, VATUSA_API_KEY, VATUSA_FACILITY} from "@/actions/vatusa/config";
 import {User} from "next-auth";
