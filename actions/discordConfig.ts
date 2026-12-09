@@ -4,8 +4,11 @@ import {z} from "zod";
 import prisma from "@/lib/db";
 import {log} from "@/actions/log";
 import {revalidatePath} from "next/cache";
+import {isWebSystemStaff, verifyPermission} from "@/lib/permissions";
 
 export const upsertDiscordConfig = async (formData: FormData) => {
+    await verifyPermission(isWebSystemStaff);
+
     const discordConfigZ = z.object({
         id: z.string().optional(),
         name: z.string().min(1, "Name must not be empty"),
@@ -47,6 +50,7 @@ export const upsertDiscordConfig = async (formData: FormData) => {
 }
 
 export const upsertChannel = async (formData: FormData) => {
+    await verifyPermission(isWebSystemStaff);
 
     const channelZ = z.object({
         id: z.string().optional(),
@@ -88,6 +92,7 @@ export const upsertChannel = async (formData: FormData) => {
 }
 
 export const upsertRole = async (formData: FormData) => {
+    await verifyPermission(isWebSystemStaff);
 
     const roleZ = z.object({
         id: z.string().optional(),
@@ -129,6 +134,7 @@ export const upsertRole = async (formData: FormData) => {
 }
 
 export const upsertCategory = async (formData: FormData) => {
+    await verifyPermission(isWebSystemStaff);
 
     const categoryZ = z.object({
         id: z.string().optional(),
@@ -170,6 +176,8 @@ export const upsertCategory = async (formData: FormData) => {
 }
 
 export const deleteDiscordConfig = async (discordConfigId: string) => {
+    await verifyPermission(isWebSystemStaff);
+
     const discordConfig = await prisma.discordConfig.delete({
         where: {
             id: discordConfigId,
@@ -180,6 +188,8 @@ export const deleteDiscordConfig = async (discordConfigId: string) => {
     return discordConfig;
 }
 export const deleteChannel = async (id: string) => {
+    await verifyPermission(isWebSystemStaff);
+
     const channel = await prisma.discordChannel.delete({
         where: {
             id,
@@ -190,6 +200,8 @@ export const deleteChannel = async (id: string) => {
     return channel;
 }
 export const deleteCategory = async (id: string) => {
+    await verifyPermission(isWebSystemStaff);
+
     const category = await prisma.discordCategory.delete({
         where: {
             id,
@@ -201,6 +213,8 @@ export const deleteCategory = async (id: string) => {
 }
 
 export const deleteRole = async (id: string) => {
+    await verifyPermission(isWebSystemStaff);
+
     const role = await prisma.discordRole.delete({
         where: {
             id,
