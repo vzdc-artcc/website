@@ -7,16 +7,29 @@ import {CertificationOption} from "@/generated/prisma/client";
 import {revalidatePath} from "next/cache";
 import {isStaff, verifyPermission} from "@/lib/permissions";
 
+const rosterChangeZ = z.object({
+    id: z.string().optional(),
+    lessonId: z.string(),
+    certificationTypeId: z.string(),
+    certificationOption: z.enum(CertificationOption),
+    dossierMessage: z.string().min(1, "Dossier message is required").max(200, "Dossier message cannot be longer than 200 characters"),
+});
+
+const rosterChangeNamesInclude = {
+    lesson: {
+        select: {
+            name: true,
+        },
+    },
+    certificationType: {
+        select: {
+            name: true,
+        },
+    },
+};
+
 export const createOrUpdateLessonRosterChange = async (formData: FormData) => {
     await verifyPermission(isStaff);
-
-    const rosterChangeZ = z.object({
-        id: z.string().optional(),
-        lessonId: z.string(),
-        certificationTypeId: z.string(),
-        certificationOption: z.enum(CertificationOption),
-        dossierMessage: z.string().min(1, "Dossier message is required").max(200, "Dossier message cannot be longer than 200 characters"),
-    });
 
     const result = rosterChangeZ.safeParse({
         id: formData.get('id'),
@@ -45,10 +58,7 @@ export const createOrUpdateLessonRosterChange = async (formData: FormData) => {
         where: {
             id: result.data.id || '',
         },
-        include: {
-            lesson: true,
-            certificationType: true,
-        },
+        include: rosterChangeNamesInclude,
     });
 
     await log(result.data.id ? 'UPDATE' : 'CREATE', 'LESSON_ROSTER_CHANGE', `Saved lesson roster change ${lessonRosterChange.certificationType.name} for lesson ${lessonRosterChange.lesson.name}`);
@@ -65,15 +75,10 @@ export const deleteLessonRosterChange = async (id: string) => {
         where: {
             id,
         },
-        include: {
-            lesson: true,
-            certificationType: true,
-        },
+        include: rosterChangeNamesInclude,
     });
 
     await log("DELETE", "LESSON_ROSTER_CHANGE", `Deleted lesson roster change ${lrc.certificationType.name} for lesson ${lrc.lesson.name}`);
 
     revalidatePath(`/training/lessons/${lrc.lessonId}/edit`);
-
-    return lrc;
 }

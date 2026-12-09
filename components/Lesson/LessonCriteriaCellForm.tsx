@@ -1,16 +1,16 @@
 'use client';
 import React from 'react';
-import {Lesson, LessonRubricCell, LessonRubricCriteria} from "@/generated/prisma/browser";
+import {LessonRubricCell, LessonRubricCriteria} from "@/generated/prisma/browser";
 import {Grid, TextField} from "@mui/material";
 import FormSaveButton from "@/components/Form/FormSaveButton";
 import {createOrUpdateLessonCriteriaCell} from "@/actions/lessonCriteriaCell";
 import {toast} from "react-toastify";
 import {useRouter} from "next/navigation";
 
-export default function LessonCriteriaCellForm({lesson, criteria, cell}: {
-    lesson: Lesson,
-    criteria: LessonRubricCriteria,
-    cell?: LessonRubricCell
+export default function LessonCriteriaCellForm({lessonId, criteria, cell}: {
+    lessonId: string,
+    criteria: Pick<LessonRubricCriteria, 'id' | 'maxPoints'>,
+    cell?: Pick<LessonRubricCell, 'id' | 'points' | 'description'>,
 }) {
 
     const router = useRouter();
@@ -23,16 +23,14 @@ export default function LessonCriteriaCellForm({lesson, criteria, cell}: {
             return;
         }
 
-        router.replace(`/training/lessons/${lesson.id}/edit/${criteria.id}`);
+        router.replace(`/training/lessons/${lessonId}/edit/${criteria.id}`);
         toast("Criteria cell saved successfully!", {type: 'success'});
     }
 
     return (
         (<form action={handleSubmit}>
-            <input type="hidden" name="lessonId" value={lesson.id}/>
             <input type="hidden" name="criteriaId" value={criteria.id}/>
             <input type="hidden" name="cellId" value={cell?.id || ''}/>
-            <input type="hidden" name="maxPoints" value={criteria.maxPoints}/>
             <Grid container columns={2} spacing={2}>
                 <Grid
                     size={{

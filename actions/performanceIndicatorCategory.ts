@@ -8,14 +8,23 @@ import {log} from "@/actions/log";
 import {OrderItem} from "@/components/Order/OrderList";
 import {isStaff, verifyPermission} from "@/lib/permissions";
 
+const picZ = z.object({
+    templateId: z.string(),
+    id: z.string().optional(),
+    name: z.string().min(1, "Name is required"),
+});
+
+const templateNameInclude = {
+    template: {
+        select: {
+            id: true,
+            name: true,
+        },
+    },
+};
+
 export const createOrUpdatePerformanceIndicatorCategory = async (formData: FormData) => {
     await verifyPermission(isStaff);
-
-    const picZ = z.object({
-        templateId: z.string(),
-        id: z.string().optional(),
-        name: z.string().min(1, "Name is required"),
-    });
 
     const result = picZ.safeParse({
         templateId: formData.get('templateId') as string,
@@ -29,7 +38,7 @@ export const createOrUpdatePerformanceIndicatorCategory = async (formData: FormD
 
     const pic = await prisma.performanceIndicatorCriteriaCategory.upsert({
         where: {
-            id: result.data.id,
+            id: result.data.id || '',
         },
         update: {
             name: result.data.name,
@@ -42,9 +51,7 @@ export const createOrUpdatePerformanceIndicatorCategory = async (formData: FormD
                 },
             },
         },
-        include: {
-            template: true,
-        }
+        include: templateNameInclude,
     });
 
     revalidatePath(`/training/indicators/${pic.template.id}`);
@@ -67,9 +74,7 @@ export const deletePerformanceIndicatorCategory = async (id: string) => {
         where: {
             id,
         },
-        include: {
-            template: true,
-        }
+        include: templateNameInclude,
     });
 
     revalidatePath(`/training/indicators/${category.template.id}`);
@@ -79,23 +84,32 @@ export const deletePerformanceIndicatorCategory = async (id: string) => {
     });
 }
 
-export const updateCategoryOrder = async (order: OrderItem[]) => {
+export const updateCategoryOrder = async (templateId: string, order: OrderItem[]) => {
     await verifyPermission(isStaff);
 
-    for (const item of order) {
-        await prisma.performanceIndicatorCriteriaCategory.update({
+    const [template] = await prisma.$transaction([
+        prisma.performanceIndicatorTemplate.findUniqueOrThrow({
+            where: {
+                id: templateId,
+            },
+            select: {
+                name: true,
+            },
+        }),
+        ...order.map((item) => prisma.performanceIndicatorCriteriaCategory.update({
             where: {
                 id: item.id,
+                templateId,
             },
             data: {
                 order: item.order,
             }
-        });
-    }
+        })),
+    ]);
 
-    revalidatePath('/training/indicators');
+    revalidatePath(`/training/indicators/${templateId}`, 'layout');
 
     after(async () => {
-        await log('UPDATE', 'PERFORMANCE_INDICATOR_CRITERIA_CATEGORY', `Updated category order`);
+        await log('UPDATE', 'PERFORMANCE_INDICATOR_CRITERIA_CATEGORY', `Updated category order in template ${template.name}`);
     });
 }

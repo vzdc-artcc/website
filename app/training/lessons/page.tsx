@@ -3,13 +3,15 @@ import {Button, Card, CardContent, Stack, Typography} from "@mui/material";
 import Link from "next/link";
 import {Add} from "@mui/icons-material";
 import LessonTable from "@/components/Lesson/LessonTable";
-import {isTrainingStaff, verifyPagePermission} from "@/lib/permissions";
+import {isStaff, isTrainingStaff, verifyPagePermission} from "@/lib/permissions";
 
 export default async function Page() {
 
     const session = await verifyPagePermission(isTrainingStaff);
 
-    return session?.user && (
+    const allowEdit = isStaff(session.user);
+
+    return (
         <Card>
             <CardContent>
                 <Stack
@@ -22,11 +24,11 @@ export default async function Page() {
                     <Stack direction="column" spacing={1}>
                         <Typography variant="h5">Lessons</Typography>
                     </Stack>
-                    {session?.user.roles.includes("STAFF") && <Link href="/training/lessons/new">
+                    {allowEdit && <Link href="/training/lessons/new">
                         <Button variant="contained" size="large" startIcon={<Add/>}>New Lesson</Button>
                     </Link>}
                 </Stack>
-                <LessonTable user={session.user}/>
+                <LessonTable allowEdit={allowEdit}/>
             </CardContent>
         </Card>
     );

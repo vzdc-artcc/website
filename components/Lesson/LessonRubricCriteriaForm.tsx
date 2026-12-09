@@ -9,8 +9,8 @@ import {toast} from "react-toastify";
 import {useRouter} from "next/navigation";
 
 export default function LessonRubricCriteriaForm({lesson, criteria}: {
-    lesson: Lesson,
-    criteria?: LessonRubricCriteria
+    lesson: Pick<Lesson, 'id' | 'rubricId'>,
+    criteria?: LessonRubricCriteria,
 }) {
 
     const theme = useTheme();

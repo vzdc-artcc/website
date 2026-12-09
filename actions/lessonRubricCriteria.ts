@@ -6,18 +6,33 @@ import {log} from "@/actions/log";
 import {revalidatePath} from "next/cache";
 import {isStaff, verifyPermission} from "@/lib/permissions";
 
+const criteriaZ = z.object({
+    lessonId: z.string(),
+    rubricCriteriaId: z.string().optional(),
+    rubricId: z.string().optional(),
+    criteria: z.string().min(1, "Name is required").max(255, "Name is too long"),
+    maxPoints: z.number().min(1, "Maximum points must be greater than or equal to 1"),
+    passing: z.number().min(0, "Passing points must be greater than or equal to 0"),
+    description: z.string().min(1, "Description is required"),
+}).refine((data) => data.passing <= data.maxPoints, {
+    error: "Passing points must be less than or equal to the maximum points",
+    path: ['passing'],
+});
+
+const lessonIdentifierInclude = {
+    rubric: {
+        select: {
+            Lesson: {
+                select: {
+                    identifier: true,
+                },
+            },
+        },
+    },
+};
+
 export const createOrUpdateLessonRubricCriteria = async (formData: FormData) => {
     await verifyPermission(isStaff);
-
-    const criteriaZ = z.object({
-        lessonId: z.string(),
-        rubricCriteriaId: z.string().optional(),
-        rubricId: z.string().optional(),
-        criteria: z.string().min(1, "Name is required").max(255, "Name is too long"),
-        maxPoints: z.number().min(1, "Maximum points must be greater than or equal to 1"),
-        passing: z.number().min(0, "Passing points must be greater than or equal to 0"),
-        description: z.string().min(1, "Description is required"),
-    });
 
     const result = criteriaZ.safeParse({
         lessonId: formData.get('lessonId') as string,
@@ -33,69 +48,44 @@ export const createOrUpdateLessonRubricCriteria = async (formData: FormData) => 
         return {errors: result.error.issues};
     }
 
-    if (result.data.rubricCriteriaId) {
-        const rubricCriteria = await prisma.lessonRubricCriteria.update({
-            where: {
-                id: result.data.rubricCriteriaId,
-            },
-            data: {
-                criteria: result.data.criteria,
-                maxPoints: result.data.maxPoints,
-                passing: result.data.passing,
-                description: result.data.description,
-            },
-            include: {
-                rubric: {
-                    include: {
-                        Lesson: true,
-                    }
-                }
-            }
-        });
+    const {lessonId, rubricCriteriaId, rubricId, ...data} = result.data;
 
-        await log("UPDATE", "LESSON_RUBRIC", `Updated rubric criteria ${rubricCriteria.criteria} from lesson ${rubricCriteria.rubric.Lesson?.identifier}`)
-
-        revalidatePath(`/training/lessons/`, "layout");
-
-        return {rubricCriteria};
-    } else {
-        const rubricCriteria = await prisma.lessonRubricCriteria.create({
-            data: {
-                criteria: result.data.criteria,
-                maxPoints: result.data.maxPoints,
-                passing: result.data.passing,
-                description: result.data.description,
-                rubric: {
-                    connectOrCreate: {
-                        create: {
-                            Lesson: {
-                                connect: {
-                                    id: result.data.lessonId,
-                                },
+    const rubricCriteria = rubricCriteriaId ? await prisma.lessonRubricCriteria.update({
+        where: {
+            id: rubricCriteriaId,
+        },
+        data,
+        include: lessonIdentifierInclude,
+    }) : await prisma.lessonRubricCriteria.create({
+        data: {
+            ...data,
+            rubric: {
+                connectOrCreate: {
+                    create: {
+                        Lesson: {
+                            connect: {
+                                id: lessonId,
                             },
                         },
-                        where: {
-                            id: result.data.rubricId,
-                        },
-                    }
-                },
-            },
-            include: {
-                rubric: {
-                    include: {
-                        Lesson: true,
-                    }
+                    },
+                    where: {
+                        id: rubricId,
+                    },
                 }
-            }
-        });
+            },
+        },
+        include: lessonIdentifierInclude,
+    });
 
+    if (rubricCriteriaId) {
+        await log("UPDATE", "LESSON_RUBRIC", `Updated rubric criteria ${rubricCriteria.criteria} from lesson ${rubricCriteria.rubric.Lesson?.identifier}`)
+    } else {
         await log("CREATE", "LESSON_RUBRIC", `Created rubric criteria ${rubricCriteria.criteria} for lesson ${rubricCriteria.rubric.Lesson?.identifier}`)
-
-        revalidatePath(`/training/lessons/`, "layout");
-
-        return {rubricCriteria};
     }
 
+    revalidatePath(`/training/lessons/`, "layout");
+
+    return {rubricCriteria};
 }
 
 export const deleteLessonRubricCriteria = async (id: string) => {
@@ -105,13 +95,7 @@ export const deleteLessonRubricCriteria = async (id: string) => {
         where: {
             id,
         },
-        include: {
-            rubric: {
-                include: {
-                    Lesson: true,
-                }
-            },
-        }
+        include: lessonIdentifierInclude,
     });
 
     await log("DELETE", "LESSON_RUBRIC", `Deleted rubric criteria ${criteria.criteria} from lesson ${criteria.rubric.Lesson?.identifier}`);

@@ -5,12 +5,12 @@ import {notFound} from "next/navigation";
 import LessonCriteriaCellForm from "@/components/Lesson/LessonCriteriaCellForm";
 import Link from "next/link";
 import {ArrowBack} from "@mui/icons-material";
-import {isTrainingStaff, verifyPagePermission} from "@/lib/permissions";
+import {isStaff, verifyPagePermission} from "@/lib/permissions";
 
 export default async function Page(
     props: { params: Promise<{ id: string, criteriaId: string, cellId: string }> }
 ) {
-    await verifyPagePermission(isTrainingStaff);
+    await verifyPagePermission(isStaff);
 
     const params = await props.params;
 
@@ -19,13 +19,22 @@ export default async function Page(
     const cell = await prisma.lessonRubricCell.findUnique({
         where: {
             id: cellId,
+            criteriaId,
         },
         include: {
             criteria: {
-                include: {
+                select: {
+                    id: true,
+                    criteria: true,
+                    maxPoints: true,
                     rubric: {
-                        include: {
-                            Lesson: true,
+                        select: {
+                            Lesson: {
+                                select: {
+                                    id: true,
+                                    identifier: true,
+                                },
+                            },
                         },
                     },
                 },
@@ -33,39 +42,19 @@ export default async function Page(
         },
     });
 
-    const criteria = await prisma.lessonRubricCriteria.findUnique({
-        where: {
-            id: criteriaId,
-        },
-        include: {
-            rubric: {
-                include: {
-                    Lesson: true,
-                },
-            },
-            cells: {
-                orderBy: {
-                    points: 'asc',
-                },
-            },
-        },
-    });
+    const lesson = cell?.criteria.rubric.Lesson;
 
-    if (!cell) {
+    if (!cell || !lesson) {
         notFound();
     }
 
-    if (!criteria) {
-        notFound();
-    }
-
-    return cell.criteria.rubric.Lesson && (
+    return (
         <Card>
             <CardContent>
                 <Stack direction="row" spacing={2} sx={{
                     alignItems: "center"
                 }}>
-                    <Link href={`/training/lessons/${criteria.rubric.Lesson?.id}/edit/${criteria.id}/`}
+                    <Link href={`/training/lessons/${lesson.id}/edit/${cell.criteria.id}/`}
                           style={{color: 'inherit',}}>
                         <Tooltip title="Go Back">
                             <IconButton color="inherit">
@@ -73,11 +62,11 @@ export default async function Page(
                             </IconButton>
                         </Tooltip>
                     </Link>
-                   <Typography
-                    variant="h5">{cell.criteria.criteria} ({cell.criteria.rubric.Lesson.identifier})</Typography>
+                    <Typography
+                        variant="h5">{cell.criteria.criteria} ({lesson.identifier})</Typography>
                 </Stack>
                 <Typography variant="subtitle2" sx={{mb: 2,}}>{cell.points} points</Typography>
-                <LessonCriteriaCellForm lesson={cell.criteria.rubric.Lesson} criteria={cell.criteria} cell={cell}/>
+                <LessonCriteriaCellForm lessonId={lesson.id} criteria={cell.criteria} cell={cell}/>
             </CardContent>
         </Card>
     );

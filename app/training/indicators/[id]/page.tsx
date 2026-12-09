@@ -14,21 +14,11 @@ import PerformanceIndicatorCategoryDeleteButton
 import PerformanceIndicatorCriteriaDialogForm
     from "@/components/PerformanceIndicatorCriteria/PerformanceIndicatorCriteriaDialogForm";
 import CriteriaTable from "@/components/PerformanceIndicatorCategory/CriteriaTable";
-import {isTrainingStaff, verifyPagePermission} from "@/lib/permissions";
+import {isStaff, verifyPagePermission} from "@/lib/permissions";
 
 export default async function Page({params}: { params: Promise<{ id: string }> }) {
 
-    const session = await verifyPagePermission(isTrainingStaff);
-
-    if (!session || !session.user.roles.includes("STAFF")) {
-        return (
-            <Card>
-                <CardContent>
-                    <Typography variant="h5">You must be staff to access this page.</Typography>
-                </CardContent>
-            </Card>
-        );
-    }
+    await verifyPagePermission(isStaff);
 
     const {id} = await params;
 
@@ -95,7 +85,7 @@ export default async function Page({params}: { params: Promise<{ id: string }> }
                                 justifyContent: "space-between",
                                 mb: 1
                             }}>
-                            <Typography variant="h6">{++idx} - {category.name}</Typography>
+                            <Typography variant="h6">{idx + 1} - {category.name}</Typography>
                             <Box>
                                 <Link href={`/training/indicators/${performanceIndicator.id}/${category.id}/order`}
                                       style={{color: 'inherit',}}>

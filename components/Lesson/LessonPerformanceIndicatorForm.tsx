@@ -1,36 +1,24 @@
 'use client';
-import React, {useEffect, useState} from 'react';
-import {Lesson, PerformanceIndicatorTemplate} from "@/generated/prisma/browser";
+import React, {useState} from 'react';
+import {PerformanceIndicatorTemplate} from "@/generated/prisma/browser";
 import Form from "next/form";
-import {Autocomplete, Box, CircularProgress, TextField} from "@mui/material";
-import {fetchAllPerformanceIndicators, getLessonPerformanceIndicator} from "@/actions/performanceIndicator";
+import {Autocomplete, Box, TextField} from "@mui/material";
 import FormSaveButton from "@/components/Form/FormSaveButton";
 import {updateLessonIndicator} from "@/actions/lesson";
 import {toast} from "react-toastify";
 
-export default function LessonPerformanceIndicatorForm({lesson}: { lesson: Lesson, }) {
+export default function LessonPerformanceIndicatorForm({lessonId, performanceIndicators, performanceIndicatorId}: {
+    lessonId: string,
+    performanceIndicators: Pick<PerformanceIndicatorTemplate, 'id' | 'name'>[],
+    performanceIndicatorId?: string,
+}) {
 
-    const [performanceIndicators, setPerformanceIndicators] = useState<PerformanceIndicatorTemplate[]>();
-    const [selectedPerformanceIndicator, setSelectedPerformanceIndicator] = useState<PerformanceIndicatorTemplate>();
-
-    useEffect(() => {
-        fetchAllPerformanceIndicators().then((pis) => {
-            setPerformanceIndicators(pis);
-            getLessonPerformanceIndicator(lesson.id).then((lpi) => {
-                setSelectedPerformanceIndicator(pis.find((pi) => pi.id === lpi?.templateId));
-            });
-        });
-    }, [lesson]);
+    const [selectedPerformanceIndicator, setSelectedPerformanceIndicator] = useState(() => performanceIndicators.find((pi) => pi.id === performanceIndicatorId) || null);
 
     const handleSubmit = async () => {
-        const performanceIndicatorId = selectedPerformanceIndicator?.id;
-        await updateLessonIndicator(lesson.id, performanceIndicatorId);
+        await updateLessonIndicator(lessonId, selectedPerformanceIndicator?.id);
 
         toast.success('Performance Indicator updated.');
-    }
-
-    if (!performanceIndicators) {
-        return <CircularProgress/>;
     }
 
     return (
@@ -38,9 +26,9 @@ export default function LessonPerformanceIndicatorForm({lesson}: { lesson: Lesso
             <Autocomplete
                 options={performanceIndicators}
                 getOptionLabel={(option) => `${option.name}`}
-                value={selectedPerformanceIndicator || null}
+                value={selectedPerformanceIndicator}
                 onChange={(event, newValue) => {
-                    setSelectedPerformanceIndicator(newValue || undefined);
+                    setSelectedPerformanceIndicator(newValue);
                 }}
                 renderInput={(params) => <TextField {...params} label="Performance Indicator" variant="filled"/>}
             />

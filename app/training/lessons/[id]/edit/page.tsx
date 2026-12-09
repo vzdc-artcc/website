@@ -25,50 +25,72 @@ import LessonPerformanceIndicatorForm from "@/components/Lesson/LessonPerformanc
 import RosterChangeDeleteButton from "@/components/LessonRosterChange/RosterChangeDeleteButton";
 import RosterChangeForm from "@/components/LessonRosterChange/RosterChangeForm";
 import RosterChangeEditButton from "@/components/LessonRosterChange/RosterChangeEditButton";
-import {isTrainingStaff, verifyPagePermission} from "@/lib/permissions";
+import {isStaff, verifyPagePermission} from "@/lib/permissions";
 
 export default async function Page(props: { params: Promise<{ id: string, }>, }) {
-    await verifyPagePermission(isTrainingStaff);
+    await verifyPagePermission(isStaff);
 
     const params = await props.params;
 
     const {id} = params;
 
-    const lesson = await prisma.lesson.findUnique({
-        where: {
-            id,
-        },
-        include: {
-            rubric: {
-                include: {
-                    items: {
-                        include: {
-                            cells: true,
+    const [lesson, allCertificationTypes, performanceIndicators] = await Promise.all([
+        prisma.lesson.findUnique({
+            where: {
+                id,
+            },
+            include: {
+                rubric: {
+                    select: {
+                        items: {
+                            select: {
+                                id: true,
+                                criteria: true,
+                                maxPoints: true,
+                                _count: {
+                                    select: {
+                                        cells: true,
+                                    },
+                                },
+                            },
+                            orderBy: {
+                                criteria: 'asc',
+                            }
                         },
-                        orderBy: {
-                            criteria: 'asc',
-                        }
+                    },
+                },
+                rosterChanges: {
+                    orderBy: {
+                        certificationType: {
+                            order: 'asc',
+                        },
+                    },
+                    include: {
+                        certificationType: true,
+                    },
+                },
+                performanceIndicator: {
+                    select: {
+                        templateId: true,
                     },
                 },
             },
-            rosterChanges: {
-                orderBy: {
-                    certificationType: {
-                        order: 'asc',
-                    },
-                },
-                include: {
-                    certificationType: true,
-                },
+        }),
+        prisma.certificationType.findMany({
+            orderBy: {
+                order: 'asc',
             },
-        },
-    });
-
-    const allCertificationTypes = await prisma.certificationType.findMany({
-        orderBy: {
-            order: 'asc',
-        },
-    });
+        }),
+        prisma.performanceIndicatorTemplate.findMany({
+            select: {
+                id: true,
+                name: true,
+            },
+            orderBy: {
+                name: 'asc',
+            },
+        }),
+    ]);
 
     if (!lesson) {
         notFound();
@@ -104,7 +126,8 @@ export default async function Page(props: { params: Promise<{ id: string, }>, })
                 <Card>
                     <CardContent>
                         <Typography variant="h6" sx={{mb: 2,}}>Performance Indicator</Typography>
-                        <LessonPerformanceIndicatorForm lesson={lesson}/>
+                        <LessonPerformanceIndicatorForm lessonId={lesson.id} performanceIndicators={performanceIndicators}
+                                                        performanceIndicatorId={lesson.performanceIndicator?.templateId}/>
                     </CardContent>
                 </Card>
             </Grid>
@@ -112,7 +135,7 @@ export default async function Page(props: { params: Promise<{ id: string, }>, })
                 <Card sx={{height: '100%',}}>
                     <CardContent>
                         <Typography variant="h6" sx={{mb: 1,}}>Lesson Rubric Criteria</Typography>
-                        {!lesson.rubric || lesson.rubric.items.length === 0 &&
+                        {(!lesson.rubric || lesson.rubric.items.length === 0) &&
                             <Typography>No criteria found; create one below.</Typography>}
                         {lesson.rubric && lesson.rubric.items.length > 0 && <TableContainer>
                             <Table size="small">
@@ -128,7 +151,7 @@ export default async function Page(props: { params: Promise<{ id: string, }>, })
                                     {lesson.rubric?.items.map((criteria) => (
                                         <TableRow key={criteria.id}>
                                             <TableCell>{criteria.criteria}</TableCell>
-                                            <TableCell>{criteria.cells.length}</TableCell>
+                                            <TableCell>{criteria._count.cells}</TableCell>
                                             <TableCell>{criteria.maxPoints}</TableCell>
                                             <TableCell>
                                                 <Link

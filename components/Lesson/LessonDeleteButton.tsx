@@ -7,7 +7,7 @@ import {deleteLesson} from "@/actions/lesson";
 import {Tooltip} from "@mui/material";
 import {Lesson} from "@/generated/prisma/browser";
 
-export default function LessonDeleteButton({lesson}: { lesson: Lesson }) {
+export default function LessonDeleteButton({lesson}: { lesson: Pick<Lesson, 'id' | 'name'>, }) {
     const [clicked, setClicked] = useState(false);
 
     const handleDelete = async () => {

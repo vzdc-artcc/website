@@ -15,15 +15,14 @@ import {
     Typography
 } from "@mui/material";
 import LessonRubricCriteriaForm from "@/components/Lesson/LessonRubricCriteriaForm";
-import {LessonRubricCriteria} from "@/generated/prisma/client";
 import Link from "next/link";
 import {ArrowBack, Edit} from "@mui/icons-material";
 import LessonCriteriaCellDeleteButton from "@/components/Lesson/LessonCriteriaCellDeleteButton";
 import LessonCriteriaCellForm from "@/components/Lesson/LessonCriteriaCellForm";
-import {isTrainingStaff, verifyPagePermission} from "@/lib/permissions";
+import {isStaff, verifyPagePermission} from "@/lib/permissions";
 
 export default async function Page(props: { params: Promise<{ id: string, criteriaId: string }> }) {
-    await verifyPagePermission(isTrainingStaff);
+    await verifyPagePermission(isStaff);
 
     const params = await props.params;
 
@@ -35,8 +34,15 @@ export default async function Page(props: { params: Promise<{ id: string, criter
         },
         include: {
             rubric: {
-                include: {
-                    Lesson: true,
+                select: {
+                    Lesson: {
+                        select: {
+                            id: true,
+                            identifier: true,
+                            name: true,
+                            rubricId: true,
+                        },
+                    },
                 },
             },
             cells: {
@@ -47,11 +53,13 @@ export default async function Page(props: { params: Promise<{ id: string, criter
         },
     });
 
-    if (!criteria) {
+    const lesson = criteria?.rubric.Lesson;
+
+    if (!criteria || !lesson) {
         notFound();
     }
 
-    return criteria.rubric.Lesson && (
+    return (
         <Card>
             <CardContent>
                 <Stack direction="row" spacing={1} sx={{
@@ -65,8 +73,8 @@ export default async function Page(props: { params: Promise<{ id: string, criter
                     <Typography variant="h5">{criteria.criteria}</Typography>
                 </Stack>
                 <Typography variant="subtitle2"
-                            sx={{mb: 2,}}>{criteria.rubric.Lesson.identifier} - {criteria.rubric.Lesson.name}</Typography>
-                <LessonRubricCriteriaForm lesson={criteria.rubric.Lesson} criteria={criteria as LessonRubricCriteria}/>
+                            sx={{mb: 2,}}>{lesson.identifier} - {lesson.name}</Typography>
+                <LessonRubricCriteriaForm lesson={lesson} criteria={criteria}/>
                 <Stack direction="column" spacing={2} sx={{mt: 2,}}>
                     <Card variant="outlined">
                         <CardContent>
@@ -89,7 +97,7 @@ export default async function Page(props: { params: Promise<{ id: string, criter
                                                 <TableCell>{cell.points}</TableCell>
                                                 <TableCell>
                                                     <Link
-                                                        href={`/training/lessons/${criteria.rubric.Lesson?.id}/edit/${criteria.id}/${cell.id}`}>
+                                                        href={`/training/lessons/${lesson.id}/edit/${criteria.id}/${cell.id}`}>
                                                         <IconButton size="small">
                                                             <Edit/>
                                                         </IconButton>
@@ -106,7 +114,7 @@ export default async function Page(props: { params: Promise<{ id: string, criter
                     <Card variant="outlined">
                         <CardContent>
                             <Typography variant="h6" sx={{mb: 2,}}>New Criteria Cell</Typography>
-                            <LessonCriteriaCellForm lesson={criteria.rubric.Lesson} criteria={criteria}/>
+                            <LessonCriteriaCellForm lessonId={lesson.id} criteria={criteria}/>
                         </CardContent>
                     </Card>
 

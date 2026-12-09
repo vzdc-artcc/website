@@ -3,11 +3,13 @@ import {Button, Card, CardContent, Stack, Typography} from "@mui/material";
 import Link from "next/link";
 import {Add} from "@mui/icons-material";
 import PerformanceIndicatorTable from "@/components/PerformanceIndicator/PerformanceIndicatorTable";
-import {isTrainingStaff, verifyPagePermission} from "@/lib/permissions";
+import {isStaff, isTrainingStaff, verifyPagePermission} from "@/lib/permissions";
 
 export default async function Page() {
 
     const session = await verifyPagePermission(isTrainingStaff);
+
+    const allowEdit = isStaff(session.user);
 
     return (
         <Card>
@@ -22,11 +24,11 @@ export default async function Page() {
                     <Stack direction="column" spacing={1}>
                         <Typography variant="h5">Performance Indicators</Typography>
                     </Stack>
-                    {session?.user.roles.includes("STAFF") && <Link href="/training/indicators/new">
+                    {allowEdit && <Link href="/training/indicators/new">
                         <Button variant="contained" size="large" startIcon={<Add/>}>New Performance Indicator</Button>
                     </Link>}
                 </Stack>
-                <PerformanceIndicatorTable admin={session?.user.roles.includes("STAFF")}/>
+                <PerformanceIndicatorTable admin={allowEdit}/>
             </CardContent>
         </Card>
     );

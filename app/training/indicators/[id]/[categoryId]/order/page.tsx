@@ -4,10 +4,10 @@ import {notFound} from "next/navigation";
 import {Card, CardContent, Typography} from "@mui/material";
 import OrderList from "@/components/Order/OrderList";
 import {updateCriteriaOrder} from "@/actions/performanceIndicatorCriteria";
-import {isTrainingStaff, verifyPagePermission} from "@/lib/permissions";
+import {isStaff, verifyPagePermission} from "@/lib/permissions";
 
 export default async function Page({params}: { params: Promise<{ id: string, categoryId: string, }> }) {
-    await verifyPagePermission(isTrainingStaff);
+    await verifyPagePermission(isStaff);
 
     const {id, categoryId} = await params;
 
@@ -16,8 +16,15 @@ export default async function Page({params}: { params: Promise<{ id: string, cat
             id: categoryId,
             templateId: id,
         },
-        include: {
-            criteria: true,
+        select: {
+            id: true,
+            criteria: {
+                select: {
+                    id: true,
+                    name: true,
+                    order: true,
+                },
+            },
         },
     });
 
@@ -30,7 +37,7 @@ export default async function Page({params}: { params: Promise<{ id: string, cat
             <CardContent>
                 <Typography variant="h5" gutterBottom>Order - Performance Indicator Criteria</Typography>
                 <OrderList items={category.criteria.map((c) => ({id: c.id, name: c.name, order: c.order,}))}
-                           onSubmit={updateCriteriaOrder}/>
+                           onSubmit={updateCriteriaOrder.bind(null, category.id)}/>
             </CardContent>
         </Card>
     );

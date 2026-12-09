@@ -6,7 +6,7 @@ import {Delete} from "@mui/icons-material";
 import {LessonRubricCriteria} from "@/generated/prisma/browser";
 import {deleteLessonRubricCriteria} from "@/actions/lessonRubricCriteria";
 
-export default function LessonRubricCriteriaDeleteButton({rubricCriteria}: { rubricCriteria: LessonRubricCriteria, }) {
+export default function LessonRubricCriteriaDeleteButton({rubricCriteria}: { rubricCriteria: Pick<LessonRubricCriteria, 'id'>, }) {
     const [clicked, setClicked] = useState(false);
 
     const handleClick = async () => {
