@@ -5,61 +5,26 @@ import {Autocomplete, Box, Button, Card, CardContent, MenuItem, Stack, TextField
 import {z} from "zod";
 import {toast} from "react-toastify";
 import {User} from "next-auth";
+import {getMonth} from "@/lib/date";
 
 const months = [
     {
         value: -1,
         label: 'All Months',
     },
-    {
-        value: 0,
-        label: 'January',
-    },
-    {
-        value: 1,
-        label: 'February',
-    },
-    {
-        value: 2,
-        label: 'March',
-    },
-    {
-        value: 3,
-        label: 'April',
-    },
-    {
-        value: 4,
-        label: 'May',
-    },
-    {
-        value: 5,
-        label: 'June',
-    },
-    {
-        value: 6,
-        label: 'July',
-    },
-    {
-        value: 7,
-        label: 'August',
-    },
-    {
-        value: 8,
-        label: 'September',
-    },
-    {
-        value: 9,
-        label: 'October',
-    },
-    {
-        value: 10,
-        label: 'November',
-    },
-    {
-        value: 11,
-        label: 'December',
-    },
-]
+    ...Array.from({length: 12}, (_, month) => ({
+        value: month,
+        label: getMonth(month),
+    })),
+];
+
+const timeframeZ = z.object({
+    month: z.number().min(-2, "Month is invalid").max(11, "Month is invalid"),
+    year: z.number({
+        error: (issue) => issue.input === undefined ? "Year is required" : undefined
+    }).min(2000, "Year must be higher than 2000").max(new Date().getFullYear(), "Year cannot be after this year"),
+    cid: z.number().optional()
+});
 
 export default function TrainingStatsTimeSelector({trainingStaff}: { trainingStaff: User[], }) {
 
@@ -78,14 +43,6 @@ export default function TrainingStatsTimeSelector({trainingStaff}: { trainingSta
             toast("Year is required", {type: 'error'})
             return;
         }
-
-        const timeframeZ = z.object({
-            month: z.number().min(-2, "Month is invalid").max(11, "Month is invalid"),
-            year: z.number({
-                error: (issue) => issue.input === undefined ? "Year is required" : undefined
-            }).min(2000, "Year must be higher than 2000").max(new Date().getFullYear(), "Year cannot be after this year"),
-            cid: z.number().optional()
-        });
 
         const timeframe = timeframeZ.safeParse({
             month: Number(formData.get('month') as string),

@@ -1,11 +1,11 @@
 import React from 'react';
 import {Card, CardContent, Container, Grid, Stack, Typography} from "@mui/material";
 import {Metadata} from "next";
-import prisma from "@/lib/db";
 import {User} from "next-auth";
 import TrainingStatsTimeSelector from "@/components/TrainingStatistics/TrainingStatsTimeSelector";
 import {getAllTrainingHours} from "@/actions/trainingStats";
 import {isTrainingStaff, verifyPagePermission} from "@/lib/permissions";
+import {getTrainerOptions} from "@/lib/user";
 
 export const metadata: Metadata = {
     title: 'Training Statistics | vZDC',
@@ -15,24 +15,10 @@ export const metadata: Metadata = {
 export default async function Layout({children}: { children: React.ReactNode }) {
     await verifyPagePermission(isTrainingStaff);
 
-    const mentorsAndInstructors = await prisma.user.findMany({
-        where: {
-            OR: [
-                {
-                    roles: {
-                        has: "MENTOR",
-                    },
-                },
-                {
-                    roles: {
-                        has: "INSTRUCTOR",
-                    },
-                },
-            ],
-        },
-    });
-
-    const totalHours = await getAllTrainingHours()
+    const [trainingStaff, totalHours] = await Promise.all([
+        getTrainerOptions(),
+        getAllTrainingHours(),
+    ]);
 
     return (
         (<Container maxWidth="lg">
@@ -44,7 +30,7 @@ export default async function Layout({children}: { children: React.ReactNode }) 
                             sm: 2,
                             md: 3
                         }}>
-                        <TrainingStatsTimeSelector trainingStaff={mentorsAndInstructors as User[]}/>
+                        <TrainingStatsTimeSelector trainingStaff={trainingStaff as User[]}/>
                     </Grid>
                     <Grid
                         size={{
