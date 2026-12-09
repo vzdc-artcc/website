@@ -7,9 +7,9 @@ import {revalidatePath} from "next/cache";
 import {z} from "zod";
 import {writeDossier} from "@/actions/dossier";
 import {log} from "@/actions/log";
-import {getController} from "@/actions/vatusa/controller";
 import {after} from "next/server";
 import {isStaff, verifyPermission} from "@/lib/permissions";
+import {refreshAccountData as refreshUserAccountData} from "@/lib/user";
 
 export const updateOperatingInitials = async (user: User, initials: string,) => {
     await verifyPermission(isStaff);
@@ -98,27 +98,8 @@ export const updateSettings = async (formData: FormData) => {
 }
 
 export const refreshAccountData = async (user: User, silent?: boolean,) => {
+    // users can only refresh their own account, so the session user is used instead of the one sent by the client
+    const session = await verifyPermission((sessionUser) => sessionUser.id === user.id);
 
-    if (user.updatedAt && new Date().getTime() - new Date(user.updatedAt).getTime() < 300000) {
-        if (silent) return;
-        return 'Please wait at least 5 minutes before refreshing your account information.';
-    }
-
-    const controller = await getController(user.cid);
-    if (!controller) return;
-    await prisma.user.update({
-        data: {
-            rating: controller.rating,
-            email: controller.email,
-            firstName: controller.fname,
-            lastName: controller.lname,
-            fullName: `${controller.fname} ${controller.lname}`,
-            updatedAt: new Date(),
-        },
-        where: {
-            id: user.id,
-        }
-    });
-
-    revalidatePath('/', "layout");
+    return refreshUserAccountData(session.user, silent);
 }

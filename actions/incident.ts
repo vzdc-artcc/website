@@ -2,8 +2,7 @@
 
 import {z} from "zod";
 import prisma from "@/lib/db";
-import {getServerSession, User} from "next-auth";
-import {authOptions} from "@/auth/auth";
+import {User} from "next-auth";
 import {revalidatePath} from "next/cache";
 import {IncidentReport, Prisma} from "@/generated/prisma/client";
 import {sendIncidentReportClosedEmail} from "@/actions/mail/incident";
@@ -33,13 +32,13 @@ export const createIncident = async (formData: FormData) => {
         return {errors: result.error.issues};
     }
 
-    const session = await getServerSession(authOptions);
+    const session = await verifyPermission();
 
     const report = await prisma.incidentReport.create({
         data: {
             reporter: {
                 connect: {
-                    id: session?.user.id,
+                    id: session.user.id,
                 },
             },
             reportee: {

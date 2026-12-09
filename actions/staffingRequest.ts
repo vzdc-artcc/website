@@ -9,6 +9,7 @@ import {GridFilterItem, GridPaginationModel, GridSortModel} from "@mui/x-data-gr
 import {isEventStaff, verifyPermission} from "@/lib/permissions";
 
 export const createStaffingRequest = async (formData: FormData) => {
+    const session = await verifyPermission();
 
     const staffingRequestZ = z.object({
         userId: z.string(),
@@ -17,7 +18,7 @@ export const createStaffingRequest = async (formData: FormData) => {
     });
 
     const result = staffingRequestZ.safeParse({
-        userId: formData.get('userId'),
+        userId: session.user.id,
         name: formData.get('name') as string,
         description: formData.get('description') as string,
     });

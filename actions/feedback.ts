@@ -19,6 +19,7 @@ const operatorMapping: { [key: string]: keyof Prisma.IntFilter } = {
 };
 
 export const submitFeedback = async (formData: FormData) => {
+    const session = await verifyPermission();
 
     const feedbackZ = z.object({
         pilotId: z.string().min(1),
@@ -32,7 +33,7 @@ export const submitFeedback = async (formData: FormData) => {
     });
 
     const result = feedbackZ.safeParse({
-        pilotId: formData.get('pilotId') as string,
+        pilotId: session.user.id,
         pilotCallsign: formData.get('pilotCallsign') as string,
         controllerId: formData.get('controllerId') as string,
         controllerPosition: formData.get('controllerPosition') as string,

@@ -19,6 +19,14 @@ const canModify = (user: User) => user.staffPositions.includes("TA") || user.sta
 export const assignOts = async (id: string, instructor?: User) => {
     await verifyPermission(canModify);
 
+    if (instructor) {
+        instructor = await prisma.user.findUniqueOrThrow({
+            where: {
+                id: instructor.id,
+            },
+        }) as User;
+    }
+
     const oldRec = await prisma.otsRecommendation.findUnique({
         where: {id},
         include: {
@@ -57,6 +65,12 @@ export const assignOts = async (id: string, instructor?: User) => {
 
 export const manualCreateOtsRec = async (student: User, notes: string) => {
     await verifyPermission(isTrainingStaff);
+
+    student = await prisma.user.findUniqueOrThrow({
+        where: {
+            id: student.id,
+        },
+    }) as User;
 
     const rec = await prisma.otsRecommendation.create({
         data: {

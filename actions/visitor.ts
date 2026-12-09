@@ -13,7 +13,10 @@ import {sendProgressionAssignedEmail} from "@/actions/mail/progression";
 import {formatZuluDate} from "@/lib/date";
 import {isStaff, verifyPermission} from "@/lib/permissions";
 
+const DEV_MODE = process.env.NODE_ENV === "development";
+
 export const addVisitingApplication = async (formData: FormData) => {
+    const session = await verifyPermission((user) => user.controllerStatus === "NONE" && (DEV_MODE || user.rating >= 4));
 
     const visitorZ = z.object({
         userId: z.string(),
@@ -26,7 +29,7 @@ export const addVisitingApplication = async (formData: FormData) => {
     });
 
     const result = visitorZ.safeParse({
-        userId: formData.get('userId'),
+        userId: session.user.id,
         homeFacility: formData.get("homeFacility"),
         whyVisit: formData.get("whyVisit"),
         meetUsaReqs: formData.get("meetUsaReqs") === 'on',

@@ -6,6 +6,8 @@ import {getServerSession} from "next-auth";
 import {authOptions} from "@/auth/auth";
 import {GridFilterItem, GridPaginationModel, GridSortModel} from "@mui/x-data-grid";
 import {DEV_CIDS, isDebugCid} from "@/lib/key";
+import {isEventStaff, isStaff, isTrainingStaff, verifyPermission} from "@/lib/permissions";
+import {EVENT_ONLY_LOG_MODELS, TRAINING_ONLY_LOG_MODELS} from "@/lib/log";
 
 export const log = async (type: LogType, model: LogModel, message: string) => {
 
@@ -29,12 +31,26 @@ export const log = async (type: LogType, model: LogModel, message: string) => {
 }
 
 export const fetchLogs = async (pagination: GridPaginationModel, sort: GridSortModel, filter?: GridFilterItem, onlyModels?: LogModel[]) => {
+    const session = await verifyPermission((user) => isStaff(user) || isTrainingStaff(user) || isEventStaff(user));
+
+    // same as the training and events logs pages: only staff can see every log
+    if (!isStaff(session.user)) {
+        const allowedModels = [
+            ...(isTrainingStaff(session.user) ? TRAINING_ONLY_LOG_MODELS : []),
+            ...(isEventStaff(session.user) ? EVENT_ONLY_LOG_MODELS : []),
+        ];
+        onlyModels = (onlyModels || allowedModels).filter((model) => allowedModels.includes(model));
+    }
+
     const orderBy: Prisma.LogOrderByWithRelationInput = {};
     if (sort.length > 0) {
         orderBy.timestamp = sort[0].sort === 'asc' ? 'asc' : 'desc';
     }
 
-    const where = getWhere(filter, onlyModels);
+    // the filter must not remove the model restriction
+    const where: Prisma.LogWhereInput = {
+        AND: [getWhere(filter, onlyModels), {model: {in: onlyModels || Object.values(LogModel)}}],
+    };
 
     return prisma.$transaction([
         prisma.log.count({where}),
