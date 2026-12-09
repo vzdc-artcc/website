@@ -1,9 +1,9 @@
-import React from 'react';
+import React, {Suspense} from 'react';
 import {Alert, Button, Card, CardActions, CardContent, Chip, Grid, Stack, Typography} from "@mui/material";
 import ProfileCard from "@/components/Profile/ProfileCard";
 import CertificationsCard from "@/components/Profile/CertificationsCard";
 import FeedbackCard from "@/components/Profile/FeedbackCard";
-import TrainingCard from "@/components/Profile/TrainingCard";
+import TrainingCard, {TrainingCardSkeleton} from "@/components/Profile/TrainingCard";
 import LinksCard from "@/components/Profile/LinksCard";
 import EventsCard from "@/components/Profile/EventsCard";
 import prisma from "@/lib/db";
@@ -18,6 +18,7 @@ import CompletePreparationButton from "@/components/TrainingAppointment/Complete
 import SessionJoinInstructionsButton from "@/components/TrainingAppointment/SessionJoinInstructionsButton";
 import {verifyPagePermission} from "@/lib/permissions";
 import {getLessonsDuration} from "@/lib/training";
+import CardSkeleton from "@/components/Loading/CardSkeleton";
 
 export default async function Page() {
 
@@ -156,21 +157,27 @@ export default async function Page() {
                     xs: 6,
                     md: 2
                 }}>
-                <AssignedTrainersCard user={user}/>
+                <Suspense fallback={<CardSkeleton title="Assigned Trainers" titleVariant="h6" lines={3}/>}>
+                    <AssignedTrainersCard user={user}/>
+                </Suspense>
             </Grid>
             <Grid
                 size={{
                     xs: 6,
                     md: 2
                 }}>
-                <CertificationsCard cid={user.cid}/>
+                <Suspense fallback={<CardSkeleton title="Certifications" titleVariant="h6" lines={6}/>}>
+                    <CertificationsCard cid={user.cid}/>
+                </Suspense>
             </Grid>
             <Grid
                 size={{
                     xs: 6,
                     md: 4
                 }}>
-                <ProgressionCard user={user}/>
+                <Suspense fallback={<CardSkeleton title="Training Progression" titleVariant="h6" lines={4}/>}>
+                    <ProgressionCard user={user}/>
+                </Suspense>
             </Grid>
             <Grid
                 size={{
@@ -184,18 +191,24 @@ export default async function Page() {
                     xs: 6,
                     md: 4
                 }}>
-                <FeedbackCard user={user}/>
+                <Suspense fallback={<CardSkeleton title="Feedback" titleVariant="h6" lines={5}/>}>
+                    <FeedbackCard user={user}/>
+                </Suspense>
             </Grid>
             <Grid
                 size={{
                     xs: 6,
                     md: 2
                 }}>
-                <EventsCard user={user}/>
+                <Suspense fallback={<CardSkeleton title="Events" titleVariant="h6" lines={5}/>}>
+                    <EventsCard user={user}/>
+                </Suspense>
             </Grid>
             <Grid
                 size={8}>
-                <TrainingCard user={user}/>
+                <Suspense fallback={<TrainingCardSkeleton/>}>
+                    <TrainingCard user={user}/>
+                </Suspense>
             </Grid>
 
         </Grid>

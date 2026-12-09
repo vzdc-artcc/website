@@ -1,8 +1,15 @@
 import React from 'react';
-import {CircularProgress} from "@mui/material";
+import {Card, CardContent, Typography} from "@mui/material";
+import DataGridSkeleton from "@/components/Loading/DataGridSkeleton";
 
 export default function Loading() {
     return (
-        <CircularProgress/>
+        <Card>
+            <CardContent>
+                <Typography variant="h6">Training Tickets</Typography>
+                <Typography sx={{my: 1,}}>All times in GMT</Typography>
+                <DataGridSkeleton/>
+            </CardContent>
+        </Card>
     );
 }
