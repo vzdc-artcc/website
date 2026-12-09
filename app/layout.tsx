@@ -1,4 +1,4 @@
-import {ReactNode} from "react";
+import {ReactNode, Suspense} from "react";
 import type {Metadata} from "next";
 import {AppRouterCacheProvider} from "@mui/material-nextjs/v14-appRouter";
 import {Roboto} from 'next/font/google';
@@ -15,9 +15,9 @@ import Footer from "@/components/Footer/Footer";
 import {ToastContainer} from "react-toastify";
 import InitColorSchemeScript from "@mui/system/InitColorSchemeScript";
 import BroadcastViewer from "@/components/BroadcastViewer/BroadcastViewer";
-import {getSession} from "@/lib/permissions";
+import {getSession, isSeniorStaff} from "@/lib/permissions";
 import Onboarding from "@/components/Onboarding/Onboarding";
-import StaffTasksAlert from "@/components/Admin/StaffTasksAlert";
+import StaffTasksAlert, {StaffTasksAlertSkeleton} from "@/components/Admin/StaffTasksAlert";
 import LayoutContainerResolver from "@/components/Layout/LayoutContainerResolver";
 import {AdminSidebarProvider} from "@/components/Admin/AdminSidebarContext";
 
@@ -49,7 +49,10 @@ export default async function RootLayout({
         <ThemeProvider theme={theme}>
             <CssBaseline/>
             <div>
-                {session?.user && !session.user.showWelcomeMessage && <BroadcastViewer user={session.user}/>}
+                {session?.user && !session.user.showWelcomeMessage &&
+                    <Suspense fallback={null}>
+                        <BroadcastViewer user={session.user}/>
+                    </Suspense>}
                 {session?.user && session.user.controllerStatus !== 'NONE' &&
                     <Onboarding user={session.user}/>}
                 <AdminSidebarProvider>
@@ -57,7 +60,10 @@ export default async function RootLayout({
                         <Navbar/>
                         <Box component="main" sx={{flex: 1,}}>
                             <LayoutContainerResolver>
-                                <StaffTasksAlert/>
+                                {session?.user && isSeniorStaff(session.user) &&
+                                    <Suspense fallback={<StaffTasksAlertSkeleton/>}>
+                                        <StaffTasksAlert/>
+                                    </Suspense>}
                                 {children}
                             </LayoutContainerResolver>
                         </Box>

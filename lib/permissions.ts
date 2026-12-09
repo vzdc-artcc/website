@@ -14,6 +14,7 @@ export const isTaOrWm = (user: User) => user.staffPositions.some((sp) => ["TA", 
 export const isInstructorOrStaff = (user: User) => user.roles.some((r) => ["INSTRUCTOR", "STAFF"].includes(r));
 export const isInstructorOrWm = (user: User) => user.roles.includes("INSTRUCTOR") || user.staffPositions.includes("WM");
 export const isRostered = (user: User) => user.controllerStatus !== "NONE";
+export const isSeniorStaff = (user: User) => user.staffPositions.some((sp) => ["ATM", "DATM", "TA", "WM"].includes(sp));
 
 // the root layout, navbar, menus and page of one request all read the session, so it is only loaded once per request.
 // use this instead of getServerSession in server components.
