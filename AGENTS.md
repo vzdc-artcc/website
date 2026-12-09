@@ -41,7 +41,8 @@ actions/        ALL mutations and most client-callable reads, as 'use server' mo
 components/     <Feature>/<Feature><Thing>.tsx (PascalCase folders). Mostly client components.
 templates/      MJML email templates: <Feature>/<Name>.tsx export a lowercase fn returning renderReactToMjml(<Wrapper>...)
 lib/            Helpers (date, hours, vatsim ratings, certification icons, navigation config, db, email), the permission
-                checks (permissions.ts), and server-only logic shared by actions and cron routes (progression.ts, user.ts)
+                checks (permissions.ts), DataGrid filter helpers (dataGrid.ts), training helpers (training.ts), and
+                server-only logic shared by pages, actions and cron routes (progression.ts, user.ts, solo.ts, trainingSession.ts)
 auth/           NextAuth options + VATSIM provider + VATUSA role mapping (getVatusaData)
 types/          next-auth module augmentation (User/Session/Profile), external API types
 prisma/         schema.prisma + ~100 migrations
@@ -54,7 +55,7 @@ There is **no service or repository layer**. Pages and actions call `prisma` dir
 
 ### 4.1 Reads
 - **Server components fetch directly with Prisma** inside `page.tsx` or `layout.tsx`, usually as a chain of sequential `await`s, then pass plain objects to client components as props.
-- **Paginated admin tables** use a shared client component, `components/DataTable/DataTable.tsx` (MUI DataGrid in server mode). Each table passes an inline `fetchData` that calls a `fetchX(pagination, sort, filter)` server action. Those actions return `prisma.$transaction([count, findMany])`, and the table maps the result as `{data: res[1], rowCount: res[0]}`. Grid state (page, sort, filter) is mirrored into URL search params. Each action file has its own `getWhere(filter)` that converts a `GridFilterItem` into a Prisma `where`.
+- **Paginated admin tables** use a shared client component, `components/DataTable/DataTable.tsx` (MUI DataGrid in server mode). Each table passes an inline `fetchData` that calls a `fetchX(pagination, sort, filter)` server action. Those actions return `prisma.$transaction([count, findMany])`, and the table maps the result as `{data: res[1], rowCount: res[0]}`. Grid state (page, sort, filter) is mirrored into URL search params. Each action file has its own `getWhere(filter)` that converts a `GridFilterItem` into a Prisma `where`. The training actions build theirs from `stringFilter` and `userSearchWhere` in `lib/dataGrid.ts` (operator whitelisted, CID or full name search). Use them in new `getWhere`s.
 - **⚠ React Compiler is load-bearing here.** `fetchData` is an inline arrow that `DataTable` puts in `useCallback`/`useEffect` deps. Without the compiler memoizing it, every DataTable would refetch in an infinite loop. Do not disable `reactCompiler`, and memoize `fetchData` yourself if you ever do.
 
 ### 4.2 Writes
@@ -136,7 +137,7 @@ The `security-fixes` branch closed most of what used to be listed here. The rule
 6. **reCAPTCHA is verified on the server** by `validateCaptcha(token)` in `actions/captcha.ts`, called from `submitFeedback` and `createStaffingRequest`. The client sends the token as `recaptchaToken` form data. The check is skipped when `NEXT_PUBLIC_GOOGLE_CAPTCHA_SITE_KEY` or `GOOGLE_CAPTCHA_SECRET_KEY` is empty. The site key is a `NEXT_PUBLIC_` variable, so it is inlined **at build time** (read it as `process.env.NEXT_PUBLIC_X`, not destructured, so the server and client agree). CI builds from `.env.public`, which does not set it, so reCAPTCHA is off in production until it is added there.
 7. **Audit-log suppression.** `lib/key.ts` `isDebugCid(DEV_CIDS, cid)` is deliberately obfuscated. The digit-sums of `DEV_CIDS` concatenate to CID `1612075`, and `actions/log.ts` silently skips writing `Log` rows for that user. It was added on purpose (commit `27acc54`, "Add debug key handling"). It still means the audit log is not complete. Do not extend it, and ask the maintainer before touching it.
 8. **Still open:**
-   - **Client-controlled Prisma operators.** `getWhere` helpers use `[filter.operator]: value` (~73 places) and `orderBy[sort.field]` straight from the client grid state. The `fetchX` actions are permission-checked now, so only staff can send these, but the operators and fields should still be whitelisted.
+   - **Client-controlled Prisma operators.** Outside training, `getWhere` helpers use `[filter.operator]: value` and `orderBy[sort.field]` straight from the client grid state. The `fetchX` actions are permission-checked now, so only staff can send these, but the operators and fields should still be whitelisted. The training actions already do this (`lib/dataGrid.ts` and a list of sortable fields per action).
    - **Weak secrets handling and defaults.** `BOT_API_SECRET_KEY` falls back to `'1234'` and the bot URL to localhost (`actions/discord.ts`, `app/api/events/week/route.ts`). The TeamSpeak key goes in a query string. Key comparisons are not constant-time. VATUSA calls put the API key in the URL (VATUSA requires this, but keep it out of logs).
    - **GET with side effects.** The public `GET /api/sua` deletes rows. All updater endpoints are GETs.
    - **API routes are a public contract.** Other applications call routes under `app/api/`. Do not change their paths, methods or response shapes.
@@ -147,7 +148,7 @@ The `security-fixes` branch closed most of what used to be listed here. The rule
 2. **Fire-and-forget is inconsistent.** `.then()` with no `.catch` can cause unhandled rejections. `rosterUpdate().then()` runs after the response with no `after()` and no overlap guard. `stats` does have a 10-second guard. The appointment warning flag is set before the email is confirmed sent.
 3. **Stale `revalidatePath` targets.** Event admin moved from `/admin/events/...` to `/events/admin/events/...`, but `actions/eventPosition.ts`, `eventManagement.ts`, and `eventPreset.ts` still revalidate the old paths. `/admin/staffing-requests`, `/admin/announcements`, `/admin/certifications`, `/training/mistakes`, and `/changelog` don't exist either. Check `app/` before writing a path.
 4. **`/api/update/events` re-archives every past event on every run** (no `archived: null` filter) and calls `ut.deleteFiles('')` for each one. The work keeps growing.
-5. **Date boundaries:** month ranges mix local time and UTC. `getAllSessionsInMonth` in `actions/trainingStats.ts` ends at 00:00 on the last day, so it drops that day. Use the `startOfMonthUTC`/`endOfMonthUTC` helpers in that file.
+5. **Date boundaries:** month ranges mix local time and UTC outside training. The training statistics use `[monthStart, nextMonthStart)` in UTC on the session `start` (`getMonthRangeUTC`/`getYearRangeUTC` in `actions/trainingStats.ts`). Use those for new month ranges.
 6. **"Is a member" is checked in different ways:** `controllerStatus !== 'NONE'` (navbar, root layout), `roles.length > 0` (`app/profile/layout.tsx`), or the `CONTROLLER` role. Because sync always adds `CONTROLLER`, these can disagree. Prefer `controllerStatus`.
 7. **Login depends on VATUSA.** `getVatusaData` throws if VATUSA is down (and calls `res.json()` before checking `res.ok`), which blocks sign-in. On each new login it also loads all users to compute OIs.
 8. `actions/discord.ts` calls `prisma.$disconnect()` in a `finally` on the **shared singleton** client. Never disconnect the global client.
@@ -155,23 +156,23 @@ The `security-fixes` branch closed most of what used to be listed here. The rule
 
 ### 7.3 Performance
 
-1. **Repeated session lookups.** `getServerSession` is called from hundreds of places (directly, and through `verifyPermission`/`verifyPagePermission`), and one page request typically runs 5–7 of them (root layout, Navbar, StaffTasksAlert, section layout, page check, page). With database sessions each one is a DB round trip. Wrapping the lookup in React `cache()` inside `lib/permissions.ts` (and using it everywhere) would make it one per request.
+1. **Repeated session lookups.** `getServerSession` is called from hundreds of places (directly, and through `verifyPermission`/`verifyPagePermission`), and one page request typically runs 5–7 of them (root layout, Navbar, StaffTasksAlert, section layout, page check, page). With database sessions each one is a DB round trip. `verifyPermission`/`verifyPagePermission` now share one lookup per request through React `cache()` in `lib/permissions.ts`, but the direct `getServerSession` calls (root layout, Navbar, StaffTasksAlert, `AdminLayout`) still each run their own. Moving those to the cached lookup would make it one per request.
 2. **Over-fetching** is the norm:
    - `include: {user: true}`, `include: {log: {include: {user: true}}}`, and `findMany()` with no `select`, just to show names.
-   - Section layouts (`admin/controller`, `events/admin/controller`, `controllers/statistics`, `training/*`) load **all users** on every navigation inside the section.
+   - Section layouts (`admin/controller`, `events/admin/controller`, `controllers/statistics`) load **all users** on every navigation inside the section. The training layouts use `getRosteredUserOptions`/`getTrainerOptions` from `lib/user.ts`, which select only the fields a selector shows.
    - The home page (`app/page.tsx`) loads full user rows for online ATC, top-3, and solos, and passes full `Event` rows to a client carousel.
-3. **Aggregation in JS.** `lib/hours.ts` `getAllTimeHours` loads every `ControllerLogMonth` row. `actions/trainingStats.ts` `getAllTrainingHours` loads every session. The stats pages load a full year of logs with nested users and reduce in memory. Use `aggregate`/`groupBy`.
+3. **Aggregation in JS.** `lib/hours.ts` `getAllTimeHours` loads every `ControllerLogMonth` row. `actions/trainingStats.ts` `getAllTrainingHours` loads the `start`/`end` of every session (summed in JS, since there is no raw SQL). Each training statistics page calls `getTrainingStatistics` once (one session query and one ticket `groupBy`, then the lesson and trainer names). The controller stats pages load a full year of logs with nested users and reduce in memory. Use `aggregate`/`groupBy`.
 4. **N+1 and serial awaits:**
    - The home page runs one `findUnique` per ATC booking and does all its independent queries serially (use `Promise.all` plus a single `in` query).
    - The stats updater runs a per-user `findFirst` plus an LOA `deleteMany` for **every user on every tick**.
    - The roster sync calls VATUSA **twice per user** (`getVatusaData` and then `refreshAccountData`) and re-queries `certificationType` inside the loop.
-   - Ordering and bulk updates loop over single `update`s.
+   - Ordering and bulk updates loop over single `update`s (`actions/files.ts`). The training reorders run their updates in one `$transaction`.
 5. **Global cache busting.** `revalidatePath('/', 'layout')` runs on every stats tick and in user-level actions (broadcast seen/agree, settings).
 6. **Missing indexes.** Postgres does not index foreign keys automatically, and the schema declares almost no `@@index`. Hot paths: `Log(timestamp, model, userId)`, `ControllerPosition(logId, active)`, `ControllerLogMonth(year, month)`, `TrainingSession(studentId, instructorId, start)`, `EventPosition(eventId)`, `TrainingAppointment(start)`. `Log` and `ControllerPosition` grow forever with no retention policy.
 7. **Bundle weight.** Two chart libraries (MUI x-charts and ag-charts), three date approaches (dayjs, date-fns, hand-rolled helpers), FullCalendar, and a markdown editor. Prefer the libraries already used in the area you are editing rather than adding a new one.
 
 ### 7.4 Maintainability
-- Copy-pasted helpers: the VATUSA form-encoding loop (`actions/vatusa/*`), the inline `https://utfs.io/f/${key}` URL (~15 places), per-file `getWhere`, status-chip color switches. Extract a helper when you touch these.
+- Copy-pasted helpers: the VATUSA form-encoding loop (`actions/vatusa/*`), the inline `https://utfs.io/f/${key}` URL (~15 places), per-file `getWhere` (training uses `lib/dataGrid.ts`), status-chip color switches (training uses `components/Training/StudentChip` and `TicketChips`). Extract a helper when you touch these.
 - There are no tests, and CI only builds. `npm run lint` is broken (see §2).
 
 ---
@@ -184,6 +185,7 @@ The `security-fixes` branch closed most of what used to be listed here. The rule
 - [ ] Do not change `app/api/*` routes in a breaking way. Other applications depend on them.
 - [ ] Any `User` data sent to a client component uses `select` with only the fields it renders.
 - [ ] Multi-row writes go in `prisma.$transaction`.
+- [ ] Training code: reuse `lib/training.ts` (durations, session hours, environments, shared selects), `lib/user.ts` (`getRosteredUserOptions`, `getTrainerOptions`), `lib/dataGrid.ts` (grid filters) and `components/Form/ConfirmDeleteButton.tsx` (click-twice delete) instead of writing them again.
 - [ ] After a mutation, call `log(TYPE, MODEL, message)` (add a `LogModel` value plus a migration if needed), call `writeDossier` if the admin form collects one, and `revalidatePath` a path that **actually exists** under `app/`.
 - [ ] Emails: add a template under `templates/<Feature>/` and a `sendXEmail` in `actions/mail/<feature>.ts`. Send inside `after()` and catch errors.
 - [ ] Month numbers are 0-indexed, times are UTC, and `cid` and `id` are different things.
