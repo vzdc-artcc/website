@@ -6,8 +6,11 @@ import {revalidatePath} from "next/cache";
 import {after} from "next/server";
 import {log} from "@/actions/log";
 import {OrderItem} from "@/components/Order/OrderList";
+import {isStaff, verifyPermission} from "@/lib/permissions";
 
 export const createOrUpdatePerformanceIndicatorCategory = async (formData: FormData) => {
+    await verifyPermission(isStaff);
+
     const picZ = z.object({
         templateId: z.string(),
         id: z.string().optional(),
@@ -58,6 +61,7 @@ export const createOrUpdatePerformanceIndicatorCategory = async (formData: FormD
 }
 
 export const deletePerformanceIndicatorCategory = async (id: string) => {
+    await verifyPermission(isStaff);
 
     const category = await prisma.performanceIndicatorCriteriaCategory.delete({
         where: {
@@ -76,6 +80,8 @@ export const deletePerformanceIndicatorCategory = async (id: string) => {
 }
 
 export const updateCategoryOrder = async (order: OrderItem[]) => {
+    await verifyPermission(isStaff);
+
     for (const item of order) {
         await prisma.performanceIndicatorCriteriaCategory.update({
             where: {

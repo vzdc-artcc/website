@@ -7,20 +7,27 @@ import {log} from "@/actions/log";
 import {revalidatePath} from "next/cache";
 import {GridFilterItem, GridPaginationModel, GridSortModel} from "@mui/x-data-grid";
 import {Prisma} from "@/generated/prisma/client";
+import {isStaff, isTrainingStaff, verifyPermission} from "@/lib/permissions";
 
 export const getLessonPerformanceIndicator = async (lessonId: string) => {
+    await verifyPermission(isTrainingStaff);
+
     return prisma.lessonPerformanceIndicator.findUnique({
         where: {lessonId},
     });
 }
 
 export const fetchAllPerformanceIndicators = async () => {
+    await verifyPermission(isTrainingStaff);
+
     return prisma.performanceIndicatorTemplate.findMany({
         orderBy: {name: "asc"},
     });
 }
 
 export const fetchPerformanceIndicators = async (pagination: GridPaginationModel, sort: GridSortModel, filter?: GridFilterItem) => {
+    await verifyPermission(isTrainingStaff);
+
     const orderBy: Prisma.PerformanceIndicatorTemplateOrderByWithRelationInput = sort[0]?.field ? {[sort[0].field]: sort[0].sort} : {name: "asc"};
 
     return prisma.$transaction([
@@ -50,6 +57,8 @@ const getWhere = (filter?: GridFilterItem) => {
 }
 
 export const createOrUpdatePerformanceIndicator = async (formData: FormData) => {
+    await verifyPermission(isStaff);
+
     const piZ = z.object({
         id: z.string().optional(),
         name: z.string().min(1, "Name is required"),
@@ -84,6 +93,8 @@ export const createOrUpdatePerformanceIndicator = async (formData: FormData) => 
 }
 
 export const deletePerformanceIndicator = async (id: string) => {
+    await verifyPermission(isStaff);
+
     const pi = await prisma.performanceIndicatorTemplate.delete({where: {id}});
 
     after(async () => {

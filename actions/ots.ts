@@ -12,8 +12,13 @@ import {
 } from "@/actions/mail/training";
 import {log} from "@/actions/log";
 import {revalidatePath} from "next/cache";
+import {isTrainingStaff, verifyPermission} from "@/lib/permissions";
+
+const canModify = (user: User) => user.staffPositions.includes("TA") || user.staffPositions.includes("WM");
 
 export const assignOts = async (id: string, instructor?: User) => {
+    await verifyPermission(canModify);
+
     const oldRec = await prisma.otsRecommendation.findUnique({
         where: {id},
         include: {
@@ -51,6 +56,8 @@ export const assignOts = async (id: string, instructor?: User) => {
 }
 
 export const manualCreateOtsRec = async (student: User, notes: string) => {
+    await verifyPermission(isTrainingStaff);
+
     const rec = await prisma.otsRecommendation.create({
         data: {
             studentId: student.id,
@@ -64,6 +71,8 @@ export const manualCreateOtsRec = async (student: User, notes: string) => {
 }
 
 export const deleteOtsRec = async (id: string) => {
+    await verifyPermission(canModify);
+
     const rec = await prisma.otsRecommendation.delete({
         where: {id},
         include: {

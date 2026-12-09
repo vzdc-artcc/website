@@ -5,8 +5,11 @@ import {log} from "@/actions/log";
 import {z} from "zod";
 import {CertificationOption} from "@/generated/prisma/client";
 import {revalidatePath} from "next/cache";
+import {isStaff, verifyPermission} from "@/lib/permissions";
 
 export const createOrUpdateLessonRosterChange = async (formData: FormData) => {
+    await verifyPermission(isStaff);
+
     const rosterChangeZ = z.object({
         id: z.string().optional(),
         lessonId: z.string(),
@@ -56,6 +59,8 @@ export const createOrUpdateLessonRosterChange = async (formData: FormData) => {
 }
 
 export const deleteLessonRosterChange = async (id: string) => {
+    await verifyPermission(isStaff);
+
     const lrc = await prisma.lessonRosterChange.delete({
         where: {
             id,

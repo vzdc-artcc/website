@@ -6,8 +6,11 @@ import {z} from "zod";
 import {GridFilterItem, GridPaginationModel, GridSortModel} from "@mui/x-data-grid";
 import {Prisma} from "@/generated/prisma/client";
 import {after} from "next/server";
+import {isStaff, isTrainingStaff, verifyPermission} from "@/lib/permissions";
 
 export const deleteLesson = async (id: string) => {
+    await verifyPermission(isStaff);
+
     const lesson = await prisma.lesson.delete({
         where: {id}
     });
@@ -17,6 +20,8 @@ export const deleteLesson = async (id: string) => {
 }
 
 export const createOrUpdateLessonDetails = async (formData: FormData) => {
+    await verifyPermission(isStaff);
+
     const ldz = z.object({
         identifier: z.string(),
         name: z.string(),
@@ -99,6 +104,8 @@ export const createOrUpdateLessonDetails = async (formData: FormData) => {
 }
 
 export const fetchLessons = async (pagination: GridPaginationModel, sort: GridSortModel, filter?: GridFilterItem) => {
+    await verifyPermission(isTrainingStaff);
+
     const orderBy: Prisma.LessonOrderByWithRelationInput = {};
     if (sort.length > 0) {
         const sortField = sort[0].field as keyof Prisma.LessonOrderByWithRelationInput;
@@ -165,6 +172,7 @@ const getWhere = (filter?: GridFilterItem): Prisma.LessonWhereInput => {
 };
 
 export const updateLessonIndicator = async (lessonId: string, performanceIndicatorId?: string) => {
+    await verifyPermission(isStaff);
 
     if (!performanceIndicatorId) {
 

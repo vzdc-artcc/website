@@ -1,12 +1,11 @@
 'use server';
 
 import prisma from "@/lib/db";
-import {getServerSession} from "next-auth";
-import {authOptions} from "@/auth/auth";
+import {isTrainingStaff, verifyPermission} from "@/lib/permissions";
 
 export const getAllData = async () => {
 
-    const session = await getServerSession(authOptions);
+    const session = await verifyPermission(isTrainingStaff);
 
     const lessons = await prisma.lesson.findMany({
         orderBy: {
@@ -28,8 +27,8 @@ export const getAllData = async () => {
         where: {
             trainingAssignmentStudent: {
                 OR: [
-                    {primaryTrainerId: session?.user.id},
-                    {otherTrainers: {some: {id: session?.user.id}}}
+                    {primaryTrainerId: session.user.id},
+                    {otherTrainers: {some: {id: session.user.id}}}
                 ],
             },
         },
@@ -42,6 +41,8 @@ export const getAllData = async () => {
 }
 
 export const getCriteriaForLesson = async (lessonId: string) => {
+    await verifyPermission(isTrainingStaff);
+
     const criteria = await prisma.lessonRubricCriteria.findMany({
         where: {
             rubric: {
@@ -59,6 +60,8 @@ export const getCriteriaForLesson = async (lessonId: string) => {
 }
 
 export const getTicketsForSession = async (trainingSessionId: string) => {
+    await verifyPermission(isTrainingStaff);
+
     return prisma.trainingTicket.findMany({
         where: {
             sessionId: trainingSessionId,
@@ -71,6 +74,8 @@ export const getTicketsForSession = async (trainingSessionId: string) => {
 }
 
 export const getAdditionalTrainersForSession = async (trainingSessionId: string) => {
+    await verifyPermission(isTrainingStaff);
+
     return prisma.trainingSessionAdditionalTrainer.findMany({
         where: {
             sessionId: trainingSessionId,

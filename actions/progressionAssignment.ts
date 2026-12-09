@@ -1,21 +1,18 @@
 'use server';
 
 import {GridFilterItem, GridPaginationModel, GridSortModel} from "@mui/x-data-grid";
-import {
-    Lesson,
-    Prisma,
-    TrainingProgression,
-    TrainingProgressionStep,
-    TrainingSession,
-    TrainingTicket
-} from "@/generated/prisma/client";
+import {Prisma, TrainingProgression} from "@/generated/prisma/client";
 import prisma from "@/lib/db";
 import {log} from "@/actions/log";
 import {revalidatePath} from "next/cache";
 import {User} from "next-auth";
 import {sendProgressionAssignedEmail, sendProgressionRemovedEmail} from "@/actions/mail/progression";
+import {isStaff, isTrainingStaff, verifyPermission} from "@/lib/permissions";
+import {assignNextProgressionOrRemove, getProgressionStatus as getStatus} from "@/lib/progression";
 
 export const setProgressionAssignment = async (id: string, progressionId: string) => {
+    await verifyPermission(isStaff);
+
     const user = await prisma.user.update({
         where: {
             id,
@@ -40,6 +37,7 @@ export const setProgressionAssignment = async (id: string, progressionId: string
 }
 
 export const fetchProgressionAssignments = async (pagination: GridPaginationModel, sort: GridSortModel, filter?: GridFilterItem) => {
+    await verifyPermission(isTrainingStaff);
 
     const orderBy: Prisma.UserOrderByWithRelationInput = {};
 
@@ -116,6 +114,8 @@ const getWhere = (filter?: GridFilterItem): Prisma.UserWhereInput => {
 }
 
 export const deleteProgressionAssignment = async (id: string) => {
+    await verifyPermission(isStaff);
+
     const user = await prisma.user.update({
         where: {
             id,
@@ -135,107 +135,26 @@ export const deleteProgressionAssignment = async (id: string) => {
 }
 
 export const getProgressionStatus = async (id: string) => {
+    await verifyPermission((user) => isTrainingStaff(user) || user.id === id);
+
+    return getStatus(id);
+}
+
+export const completeProgression = async () => {
+    const session = await verifyPermission();
 
     const user = await prisma.user.findUnique({
         where: {
-            id,
-        },
-        include: {
-            trainingProgression: {
-                include: {
-                    steps: {
-                        include: {
-                            lesson: true,
-                        },
-                        orderBy: {
-                            order: 'asc',
-                        },
-                    },
-                },
-            },
-        },
-    });
-
-    if (!user?.trainingProgression) return [];
-
-    const steps = user.trainingProgression.steps;
-
-    const status: TrainingProgressionStepStatus[] = [];
-
-    for (const step of steps) {
-        const progression = user.trainingProgression;
-        const lesson = step.lesson;
-
-        const trainingTicket = await prisma.trainingTicket.findFirst({
-            where: {
-                lessonId: lesson.id,
-                session: {
-                    studentId: id,
-                },
-            },
-            include: {
-                session: true,
-            },
-            orderBy: {
-                session: {
-                    end: 'desc',
-                },
-            },
-        });
-
-        status.push({
-            step,
-            progression,
-            lesson,
-            trainingTicket: trainingTicket as TrainingTicket,
-            trainingSession: trainingTicket?.session,
-            passed: !!trainingTicket?.passed,
-        });
-    }
-
-    return status;
-}
-
-export type TrainingProgressionStepStatus = {
-    step: TrainingProgressionStep,
-    progression: TrainingProgression,
-    lesson: Lesson,
-    trainingTicket?: TrainingTicket,
-    trainingSession?: TrainingSession,
-    passed: boolean,
-}
-
-export const assignNextProgressionOrRemove = async (userId: string, currentProgression: TrainingProgression, userInitiated?: boolean) => {
-
-    const status = await getProgressionStatus(userId);
-
-    if (status.filter(step => !step.step.optional && !step.passed).length > 0) {
-        return;
-    }
-
-    const user = await prisma.user.update({
-        where: {
-            id: userId,
-        },
-        data: {
-            trainingProgressionId: currentProgression.nextProgressionId || null,
+            id: session.user.id,
         },
         include: {
             trainingProgression: true,
         },
     });
 
-    if (user.trainingProgression) {
-        if (userInitiated) {
-            await log("UPDATE", "TRAINING_PROGRESSION_ASSIGNMENT", `User forced assigned next progression ${user.trainingProgression.name} to themselves after passing all required training sessions in ${currentProgression.name}`)
-        } else {
-            await log("UPDATE", "TRAINING_PROGRESSION_ASSIGNMENT", `Automatically assigned next progression ${user.trainingProgression.name} to ${user.firstName} ${user.lastName} (${user.cid}) after passing final required training session in ${currentProgression.name}`)
-        }
-        sendProgressionAssignedEmail(user as User, user.trainingProgression).catch(console.error);
-    } else {
-        sendProgressionRemovedEmail(user as User).catch(console.error);
-        await log("DELETE", "TRAINING_PROGRESSION_ASSIGNMENT", `Removed progression ${currentProgression.name} from ${user.firstName} ${user.lastName} (${user.cid}) upon passing final required training session.`)
+    if (!user?.trainingProgression) {
+        return;
     }
 
-    revalidatePath('/profile/overview');
+    await assignNextProgressionOrRemove(user.id, user.trainingProgression, true);
 }

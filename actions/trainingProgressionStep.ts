@@ -7,8 +7,10 @@ import {log} from "@/actions/log";
 import {revalidatePath} from "next/cache";
 import {z} from "zod";
 import {OrderItem} from "@/components/Order/OrderList";
+import {isStaff, isTrainingStaff, verifyPermission} from "@/lib/permissions";
 
 export const createOrUpdateTrainingProgressionStep = async (formData: FormData) => {
+    await verifyPermission(isStaff);
 
     const stepZ = z.object({
         stepId: z.string().optional(),
@@ -70,6 +72,7 @@ export const createOrUpdateTrainingProgressionStep = async (formData: FormData) 
 }
 
 export const fetchTrainingProgressionSteps = async (progression: TrainingProgression, pagination: GridPaginationModel, sort: GridSortModel, filter?: GridFilterItem) => {
+    await verifyPermission(isTrainingStaff);
 
     const orderBy: Prisma.TrainingProgressionStepOrderByWithRelationInput = {};
 
@@ -141,6 +144,8 @@ const getWhere = (filter?: GridFilterItem): Prisma.TrainingProgressionStepWhereI
 }
 
 export const deleteTrainingProgressionStep = async (id: string) => {
+    await verifyPermission(isStaff);
+
     const tps = await prisma.trainingProgressionStep.delete({
         where: {
             id,
@@ -157,6 +162,8 @@ export const deleteTrainingProgressionStep = async (id: string) => {
 }
 
 export const updateTrainingProgressionStepOrder = async (items: OrderItem[]) => {
+    await verifyPermission(isStaff);
+
     let progression: TrainingProgression | null = null;
     for (const item of items) {
         const tps: any = await prisma.trainingProgressionStep.update({

@@ -12,12 +12,15 @@ import {
     sendTrainingRequestFulfilledEmail
 } from "@/actions/mail/training";
 import {User} from "next-auth";
+import {isTaOrAtaOrWm, isTrainingStaff, verifyPermission} from "@/lib/permissions";
 
 const BOT_API_BASE_URL = process.env.BOT_API_BASE_URL || 'http://localhost:5500';
 const BOT_API_SECRET_KEY = process.env.BOT_API_SECRET_KEY || '1234';
 const {DISCORD_GUILD_ID} = process.env;
 
 export const createDiscordTrainingChannel = async (student: User, primaryTrainer: User, otherTrainers: User[]) => {
+    await verifyPermission(isTaOrAtaOrWm);
+
     try {
         const res = await fetch(`${BOT_API_BASE_URL}/create_training_channel`, {
             method: 'POST',
@@ -46,6 +49,8 @@ export const createDiscordTrainingChannel = async (student: User, primaryTrainer
 }
 
 export const expressInterest = async (requestId: string, userId: string) => {
+    await verifyPermission((user) => isTrainingStaff(user) && user.id === userId);
+
     const request = await prisma.trainingAssignmentRequest.update({
         where: {
             id: requestId,
@@ -68,6 +73,8 @@ export const expressInterest = async (requestId: string, userId: string) => {
 }
 
 export const removeInterest = async (requestId: string, userId: string) => {
+    await verifyPermission((user) => isTrainingStaff(user) && user.id === userId);
+
     const request = await prisma.trainingAssignmentRequest.update({
         where: {
             id: requestId,
@@ -90,6 +97,8 @@ export const removeInterest = async (requestId: string, userId: string) => {
 }
 
 export const deleteTrainingAssignment = async (id: string) => {
+    await verifyPermission(isTaOrAtaOrWm);
+
     const request = await prisma.trainingAssignment.delete({
         where: {
             id,
@@ -108,6 +117,7 @@ export const deleteTrainingAssignment = async (id: string) => {
 }
 
 export const saveTrainingAssignment = async (formData: FormData) => {
+    await verifyPermission(isTaOrAtaOrWm);
 
     const assignmentZ = z.object({
         id: z.string().optional(),
@@ -215,6 +225,8 @@ export const saveTrainingAssignment = async (formData: FormData) => {
 }
 
 export const fetchTrainingAssignments = async (pagination: GridPaginationModel, sort: GridSortModel, filter?: GridFilterItem) => {
+    await verifyPermission(isTrainingStaff);
+
     const orderBy: Prisma.TrainingAssignmentOrderByWithRelationInput = {};
     if (sort.length > 0 && sort[0].field === 'rating') {
         orderBy['student'] = {
@@ -361,6 +373,8 @@ const getWhere = (filter?: GridFilterItem): Prisma.TrainingAssignmentWhereInput 
 };
 
 export const getPrimaryAndSecondaryStudentNumbers = async (trainerId: string) => {
+    await verifyPermission(isTrainingStaff);
+
     const primary = await prisma.trainingAssignment.count({
         where: {
             primaryTrainerId: trainerId,

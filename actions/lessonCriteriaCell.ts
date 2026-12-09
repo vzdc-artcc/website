@@ -4,8 +4,11 @@ import {z} from "zod";
 import prisma from "@/lib/db";
 import {log} from "@/actions/log";
 import {revalidatePath} from "next/cache";
+import {isStaff, verifyPermission} from "@/lib/permissions";
 
 export const createOrUpdateLessonCriteriaCell = async (formData: FormData) => {
+    await verifyPermission(isStaff);
+
     const cellZ = z.object({
         lessonId: z.string(),
         criteriaId: z.string(),
@@ -86,6 +89,8 @@ export const createOrUpdateLessonCriteriaCell = async (formData: FormData) => {
 }
 
 export const deleteLessonCriteriaCell = async (cellId: string) => {
+    await verifyPermission(isStaff);
+
     const cell = await prisma.lessonRubricCell.delete({
         where: {
             id: cellId,

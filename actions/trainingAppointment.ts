@@ -17,8 +17,14 @@ import {
 } from "@/actions/mail/trainingAppointment";
 import {createOrUpdateAtcBooking, deleteAtcBooking, fetchTrainingBooking} from "@/actions/atcBooking";
 import {TrainingAppointmentAdditionalTrainer} from "@/generated/prisma/browser";
+import {isTrainingStaff, verifyPermission} from "@/lib/permissions";
+
+// only the trainer of the appointment or the TA/ATA can change it (same as the training appointment pages)
+const canModify = (user: User, trainerId: string) => user.id === trainerId || ["TA", "ATA"].some((sp) => user.staffPositions.includes(sp as any));
 
 export const fetchTrainingAppointments = async (pagination: GridPaginationModel, sort: GridSortModel, filter?: GridFilterItem) => {
+    await verifyPermission(isTrainingStaff);
+
     const orderBy: Prisma.TrainingAppointmentOrderByWithRelationInput = {};
     if (sort.length > 0) {
         orderBy[sort[0].field as keyof Prisma.TrainingAppointmentOrderByWithRelationInput] = sort[0].sort === 'asc' ? 'asc' : 'desc';
@@ -116,12 +122,8 @@ const getWhere = (filter?: GridFilterItem): Prisma.TrainingAppointmentWhereInput
 
 export const createOrUpdateTrainingAppointment = async (studentId: string, start: string, lessonIds: string[], notes: string, additionalTrainers: TrainingAppointmentAdditionalTrainer[], id?: string) => {
 
-    const trainer = await getServerSession(authOptions);
-    const trainerId = trainer?.user.id;
-
-    if (!trainer || !trainerId) {
-        return {errors: [{message: 'User not authenticated'}]};
-    }
+    const trainer = await verifyPermission(isTrainingStaff);
+    const trainerId = trainer.user.id;
 
     const isAtLeastOneHourFromNow = (date: Date) => {
         const now = new Date();
@@ -190,6 +192,10 @@ export const createOrUpdateTrainingAppointment = async (studentId: string, start
 
         if (!oldTA) {
             return {errors: [{message: 'Training appointment not found'}]};
+        }
+
+        if (!canModify(trainer.user, oldTA.trainerId)) {
+            return {errors: [{message: 'You do not have permission to edit this training appointment.'}]};
         }
 
         await prisma.trainingAppointmentAdditionalTrainer.deleteMany({
@@ -304,6 +310,18 @@ export const createOrUpdateTrainingAppointment = async (studentId: string, start
 }
 
 export const deleteTrainingAppointment = async (id: string, fromAdmin?: boolean) => {
+    const session = await verifyPermission(isTrainingStaff);
+
+    const oldTA = await prisma.trainingAppointment.findUnique({
+        where: {
+            id,
+        },
+    });
+
+    if (!oldTA || !canModify(session.user, oldTA.trainerId)) {
+        throw new Error('You do not have permission to perform this action.');
+    }
+
     const ta = await prisma.trainingAppointment.delete({
         where: {
             id,

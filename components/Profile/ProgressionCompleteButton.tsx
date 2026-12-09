@@ -1,21 +1,16 @@
 'use client';
 import React, {useState} from 'react';
-import {TrainingProgression} from "@/generated/prisma/browser";
-import {User} from "next-auth";
 import {Done} from "@mui/icons-material";
-import {assignNextProgressionOrRemove} from "@/actions/progressionAssignment";
+import {completeProgression} from "@/actions/progressionAssignment";
 import {Button} from "@mui/material";
 
-export default function ProgressionCompleteButton({user, progression}: {
-    user: User,
-    progression: TrainingProgression
-}) {
+export default function ProgressionCompleteButton() {
 
     const [loading, setLoading] = useState(false);
 
     const handleClick = () => {
         setLoading(true);
-        assignNextProgressionOrRemove(user.id, progression, true).then(() => setLoading(false));
+        completeProgression().then(() => setLoading(false));
     }
 
     return (

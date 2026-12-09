@@ -17,7 +17,8 @@ import {
 } from "@mui/material";
 import {GridActionsCellItem} from "@mui/x-data-grid";
 import {ArrowDownward, Done, QueryStats} from "@mui/icons-material";
-import {getProgressionStatus, TrainingProgressionStepStatus} from "@/actions/progressionAssignment";
+import {getProgressionStatus} from "@/actions/progressionAssignment";
+import type {TrainingProgressionStepStatus} from "@/lib/progression";
 import {TrainingProgression, TrainingProgressionStep} from "@/generated/prisma/browser";
 import {formatZuluDate} from "@/lib/date";
 import Link from "next/link";

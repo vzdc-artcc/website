@@ -6,6 +6,7 @@ export const isStaff = (user: User) => user.roles.some((r) => ["STAFF"].includes
 export const isTrainingStaff = (user: User) => user.roles.some((r) => ["MENTOR", "INSTRUCTOR", "STAFF"].includes(r));
 export const isEventStaff = (user: User) => user.roles.some((r) => ["EVENT_STAFF", "STAFF"].includes(r));
 export const isWebSystemStaff = (user: User) => user.staffPositions.includes("WM") || user.roles.some((r) => ["WEB_TEAM"].includes(r));
+export const isTaOrAtaOrWm = (user: User) => user.staffPositions.some((sp) => ["TA", "ATA", "WM"].includes(sp));
 export const isRostered = (user: User) => user.controllerStatus !== "NONE";
 
 // server actions are public endpoints, so every action must check the session itself instead of relying on the page layout.

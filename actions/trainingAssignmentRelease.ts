@@ -8,6 +8,7 @@ import {revalidatePath} from "next/cache";
 import {GridFilterItem, GridPaginationModel, GridSortModel} from "@mui/x-data-grid";
 import {Prisma} from "@/generated/prisma/client";
 import {sendReleaseRequestApprovedEmail} from "@/actions/mail/training";
+import {isTaOrAtaOrWm, isTrainingStaff, verifyPermission} from "@/lib/permissions";
 
 export const releaseTrainingAssignment = async (student?: User) => {
 
@@ -15,6 +16,11 @@ export const releaseTrainingAssignment = async (student?: User) => {
 
     if (!session) {
         throw new Error('You must be logged in to release your training assignment.');
+    }
+
+    // only trainers can request a release on behalf of a student
+    if (student && !isTrainingStaff(session.user)) {
+        throw new Error('You do not have permission to perform this action.');
     }
 
     const releaseRequest = await prisma.trainerReleaseRequest.findFirst({
@@ -53,6 +59,16 @@ export const cancelReleaseRequest = async (releaseId: string,) => {
         throw new Error('You must be logged in to cancel your release request.');
     }
 
+    const releaseRequest = await prisma.trainerReleaseRequest.findUnique({
+        where: {
+            id: releaseId,
+        },
+    });
+
+    if (releaseRequest?.studentId !== session.user.id && !isTaOrAtaOrWm(session.user)) {
+        throw new Error('You do not have permission to cancel this release request.');
+    }
+
     await prisma.trainerReleaseRequest.delete({
         where: {
             id: releaseId,
@@ -65,6 +81,8 @@ export const cancelReleaseRequest = async (releaseId: string,) => {
 }
 
 export const fetchTrainerReleases = async (pagination: GridPaginationModel, sort: GridSortModel, filter?: GridFilterItem) => {
+    await verifyPermission(isTrainingStaff);
+
     const orderBy: Prisma.TrainerReleaseRequestOrderByWithRelationInput = {};
     if (sort.length > 0 && sort[0].field === 'submittedAt') {
         orderBy.submittedAt = sort[0].sort === 'asc' ? 'asc' : 'desc';
@@ -118,11 +136,7 @@ const getWhere = (filter?: GridFilterItem): Prisma.TrainerReleaseRequestWhereInp
 
 export const approveReleaseRequest = async (studentId: string) => {
 
-    const session = await getServerSession(authOptions);
-
-    if (!session) {
-        throw new Error('You must be logged in to approve a release request.');
-    }
+    await verifyPermission(isTaOrAtaOrWm);
 
     const assignment = await prisma.trainingAssignment.delete({
         where: {
@@ -150,11 +164,7 @@ export const approveReleaseRequest = async (studentId: string) => {
 }
 
 export const deleteTrainingRelease = async (studentId: string) => {
-    const session = await getServerSession(authOptions);
-
-    if (!session) {
-        throw new Error('You must be logged in to delete a release request.');
-    }
+    await verifyPermission(isTaOrAtaOrWm);
 
     const release = await prisma.trainerReleaseRequest.delete({
         where: {
