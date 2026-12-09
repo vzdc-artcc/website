@@ -46,8 +46,8 @@ export const fetchTrainingAppointments = async (pagination: GridPaginationModel,
     await verifyPermission(isTrainingStaff);
 
     const orderBy: Prisma.TrainingAppointmentOrderByWithRelationInput = {};
-    if (sort.length > 0) {
-        orderBy[sort[0].field as keyof Prisma.TrainingAppointmentOrderByWithRelationInput] = sort[0].sort === 'asc' ? 'asc' : 'desc';
+    if (sort.length > 0 && (sort[0].field === 'start' || sort[0].field === 'environment')) {
+        orderBy[sort[0].field] = sort[0].sort === 'asc' ? 'asc' : 'desc';
     }
 
     const where = getWhere(filter);

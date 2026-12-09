@@ -64,6 +64,7 @@ export default function TrainingAppointmentTable({sessionUser, canManage}: { ses
             renderCell: (params) => getLessonsDuration(params.row.lessons),
             headerName: 'Duration (mins)',
             filterable: false,
+            sortable: false,
         },
         {
             field: 'environment',
