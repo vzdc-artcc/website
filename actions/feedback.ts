@@ -9,6 +9,7 @@ import {sendNewFeedbackEmail} from "@/actions/mail/feedback";
 import {User} from "next-auth";
 import {GridFilterItem, GridPaginationModel, GridSortModel} from "@mui/x-data-grid";
 import {isStaff, verifyPermission} from "@/lib/permissions";
+import {validateCaptcha} from "@/actions/captcha";
 
 const operatorMapping: { [key: string]: keyof Prisma.IntFilter } = {
     '=': 'equals',
@@ -20,6 +21,10 @@ const operatorMapping: { [key: string]: keyof Prisma.IntFilter } = {
 
 export const submitFeedback = async (formData: FormData) => {
     const session = await verifyPermission();
+
+    if (!(await validateCaptcha(formData.get('recaptchaToken') as string))) {
+        return {errors: [{message: "Recaptcha validation failed"}]};
+    }
 
     const feedbackZ = z.object({
         pilotId: z.string().min(1),

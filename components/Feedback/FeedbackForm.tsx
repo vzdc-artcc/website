@@ -8,7 +8,6 @@ import {submitFeedback} from "@/actions/feedback";
 import {useRouter} from "next/navigation";
 import {useGoogleReCaptcha} from "react-google-recaptcha-v3";
 import FeedbackFormSubmitButton from "@/components/Feedback/FeedbackFormSubmitButton";
-import {checkCaptcha} from "@/lib/captcha";
 import Form from "next/form";
 
 const groupedPositions = [
@@ -79,7 +78,7 @@ export default function FeedbackForm({controllers, user}: { controllers: User[],
     const handleSubmit = async (formData: FormData) => {
 
         const recaptchaToken = await executeRecaptcha?.('submit_feedback');
-        await checkCaptcha(recaptchaToken);
+        formData.set('recaptchaToken', recaptchaToken || '');
 
         const {errors} = await submitFeedback(formData);
         if (errors) {

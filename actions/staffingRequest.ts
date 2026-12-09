@@ -6,10 +6,15 @@ import {log} from "@/actions/log";
 import {revalidatePath} from "next/cache";
 import {z} from "zod";
 import {GridFilterItem, GridPaginationModel, GridSortModel} from "@mui/x-data-grid";
+import {validateCaptcha} from "@/actions/captcha";
 import {isEventStaff, verifyPermission} from "@/lib/permissions";
 
 export const createStaffingRequest = async (formData: FormData) => {
     const session = await verifyPermission();
+
+    if (!(await validateCaptcha(formData.get('recaptchaToken') as string))) {
+        return {errors: [{message: "Recaptcha validation failed"}]};
+    }
 
     const staffingRequestZ = z.object({
         userId: z.string(),

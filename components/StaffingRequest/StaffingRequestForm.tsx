@@ -7,7 +7,6 @@ import RequestSubmitButton from "@/components/StaffingRequest/RequestSubmitButto
 import {toast} from "react-toastify";
 import {createStaffingRequest} from "@/actions/staffingRequest";
 import {useRouter} from "next/navigation";
-import {checkCaptcha} from "@/lib/captcha";
 
 export default function StaffingRequestForm({user}: { user: User, }) {
 
@@ -17,7 +16,7 @@ export default function StaffingRequestForm({user}: { user: User, }) {
     const handleSubmit = async (formData: FormData) => {
 
         const recaptchaToken = await executeRecaptcha?.('submit_feedback');
-        await checkCaptcha(recaptchaToken);
+        formData.set('recaptchaToken', recaptchaToken || '');
 
         const {errors} = await createStaffingRequest(formData);
         if (errors) {
