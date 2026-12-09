@@ -3,7 +3,6 @@ import {Button, Card, CardContent, IconButton, Stack, Tooltip, Typography} from 
 import prisma from "@/lib/db";
 import {notFound} from "next/navigation";
 import TrainingProgressionStepTable from "@/components/TrainingProgressionStep/TrainingProgressionStepTable";
-import TrainingProgressionStepForm from "@/components/TrainingProgressionStep/TrainingProgressionStepForm";
 import Link from "next/link";
 import {ArrowBack, Reorder} from "@mui/icons-material";
 import {isStaff, verifyPagePermission} from "@/lib/permissions";
@@ -65,12 +64,6 @@ export default async function Page({params}: { params: Promise<{ id: string }> }
                     </Link>
                 </Stack>
                 <TrainingProgressionStepTable progressionId={trainingProgression.id} allLessons={allLessons}/>
-                <Card sx={{mt: 4}} variant="outlined">
-                    <CardContent>
-                        <Typography variant="h6" gutterBottom>New Progression Step</Typography>
-                        <TrainingProgressionStepForm allLessons={allLessons} progressionId={trainingProgression.id}/>
-                    </CardContent>
-                </Card>
             </CardContent>
         </Card>
     );

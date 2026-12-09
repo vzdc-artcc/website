@@ -7,14 +7,17 @@ import {ChangeBroadcast} from "@/generated/prisma/browser";
 import {useState} from "react";
 import {toast} from "react-toastify";
 import {deleteBroadcast} from "@/actions/broadcast";
+import {useDataTableRefresh} from "@/components/DataTable/DataTable";
 
 export default function BroadcastDeleteButton({broadcast}: { broadcast: ChangeBroadcast }) {
     const [clicked, setClicked] = useState(false);
+    const refreshTable = useDataTableRefresh();
 
     const handleClick = async () => {
         if (clicked) {
             await deleteBroadcast(broadcast.id);
             toast(`Broadcast '${broadcast.title}' deleted successfully!`, {type: 'success'});
+            await refreshTable?.();
         } else {
             toast.warn(`Deleting this broadcast will remove it from all selected users.  Click again to confirm.`);
             setClicked(true);

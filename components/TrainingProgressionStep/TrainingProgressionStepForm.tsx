@@ -6,6 +6,7 @@ import {Autocomplete, Box, FormControlLabel, Stack, Switch, TextField} from "@mu
 import FormSaveButton from "@/components/Form/FormSaveButton";
 import {createOrUpdateTrainingProgressionStep} from "@/actions/trainingProgressionStep";
 import {toast} from "react-toastify";
+import {useDataTableRefresh} from "@/components/DataTable/DataTable";
 
 export type StepLesson = Pick<Lesson, 'id' | 'identifier' | 'name'>;
 
@@ -23,6 +24,8 @@ export default function TrainingProgressionStepForm({
 
     const [selectedLesson, setSelectedLesson] = useState(() => allLessons.find((l) => l.id === trainingProgressionStep?.lessonId) || null);
     const [optional, setOptional] = useState<boolean>(trainingProgressionStep?.optional || false);
+
+    const refreshTable = useDataTableRefresh();
 
     const handleSubmit = async (data: FormData) => {
         if (!selectedLesson) {
@@ -43,6 +46,7 @@ export default function TrainingProgressionStepForm({
         setSelectedLesson(null);
         setOptional(false);
         onSubmit?.();
+        await refreshTable?.();
     }
 
     return (

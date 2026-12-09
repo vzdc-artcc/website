@@ -1,5 +1,5 @@
 'use client';
-import React, {useCallback, useEffect, useState} from 'react';
+import React, {createContext, useCallback, useContext, useEffect, useState} from 'react';
 import {
     DataGrid,
     getGridStringOperators,
@@ -16,6 +16,11 @@ import {useRouter, useSearchParams} from "next/navigation";
 export const equalsOnlyFilterOperator = getGridStringOperators().filter((operator) => operator.value === 'equals');
 export const containsOnlyFilterOperator = getGridStringOperators().filter((operator) => operator.value === 'contains');
 
+// the rows are client state, so revalidatePath does not reach them. anything that changes a row calls this to fetch the page again.
+const DataTableRefreshContext = createContext<(() => Promise<void>) | undefined>(undefined);
+
+export const useDataTableRefresh = () => useContext(DataTableRefreshContext);
+
 export default function DataTable<T>(
     {
         columns,
@@ -23,7 +28,8 @@ export default function DataTable<T>(
         pageSizeOptions = [5, 10, 20],
         initialFilter,
         initialSort,
-        fetchData
+        fetchData,
+        children,
     }:
         {
             columns: GridColDef[],
@@ -35,6 +41,7 @@ export default function DataTable<T>(
                 data: T[],
                 rowCount: number,
             }>,
+            children?: React.ReactNode,
         }
 ) {
 
@@ -145,27 +152,30 @@ export default function DataTable<T>(
     };
 
     return (
-        <Box sx={{boxSizing: 'border-box', width: '100%',}}>
-            <DataGrid
-                sx={{mt: 2,}}
-                loading={!data}
-                rows={data || []}
-                autoHeight
-                columns={columns}
-                pagination
-                paginationMode="server"
-                filterMode="server"
-                sortingMode="server"
-                paginationModel={pagination}
-                rowCount={rowCount}
-                onPaginationModelChange={handlePaginationModelChange}
-                onFilterModelChange={handleFilterChange}
-                sortModel={sortModel}
-                onSortModelChange={handleSortChange}
-                pageSizeOptions={pageSizeOptions}
-                showToolbar
-                disableRowSelectionOnClick
-            />
-        </Box>
+        <DataTableRefreshContext value={getData}>
+            <Box sx={{boxSizing: 'border-box', width: '100%',}}>
+                <DataGrid
+                    sx={{mt: 2,}}
+                    loading={!data}
+                    rows={data || []}
+                    autoHeight
+                    columns={columns}
+                    pagination
+                    paginationMode="server"
+                    filterMode="server"
+                    sortingMode="server"
+                    paginationModel={pagination}
+                    rowCount={rowCount}
+                    onPaginationModelChange={handlePaginationModelChange}
+                    onFilterModelChange={handleFilterChange}
+                    sortModel={sortModel}
+                    onSortModelChange={handleSortChange}
+                    pageSizeOptions={pageSizeOptions}
+                    showToolbar
+                    disableRowSelectionOnClick
+                />
+            </Box>
+            {children}
+        </DataTableRefreshContext>
     );
 }

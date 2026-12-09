@@ -1,13 +1,13 @@
 'use client';
 import React from 'react';
 import {GridColDef} from "@mui/x-data-grid";
-import {Chip} from "@mui/material";
+import {Card, CardContent, Chip, Typography} from "@mui/material";
 import DataTable, {containsOnlyFilterOperator, equalsOnlyFilterOperator} from "@/components/DataTable/DataTable";
 import {fetchTrainingProgressionSteps} from "@/actions/trainingProgressionStep";
 import TrainingProgressionStepDeleteButton
     from "@/components/TrainingProgressionStep/TrainingProgressionStepDeleteButton";
 import TrainingProgressionStepEditButton from "@/components/TrainingProgressionStep/TrainingProgressionStepEditButton";
-import {StepLesson} from "@/components/TrainingProgressionStep/TrainingProgressionStepForm";
+import TrainingProgressionStepForm, {StepLesson} from "@/components/TrainingProgressionStep/TrainingProgressionStepForm";
 
 export default function TrainingProgressionStepTable({progressionId, allLessons}: {
     progressionId: string,
@@ -67,7 +67,14 @@ export default function TrainingProgressionStepTable({progressionId, allLessons}
                 const fetchedSteps = await fetchTrainingProgressionSteps(progressionId, pagination, sortModel, filter);
                 return {data: fetchedSteps[1], rowCount: fetchedSteps[0]};
             }}
-        />
+        >
+            <Card sx={{mt: 4}} variant="outlined">
+                <CardContent>
+                    <Typography variant="h6" gutterBottom>New Progression Step</Typography>
+                    <TrainingProgressionStepForm allLessons={allLessons} progressionId={progressionId}/>
+                </CardContent>
+            </Card>
+        </DataTable>
     );
 
 }

@@ -5,6 +5,7 @@ import {Delete} from "@mui/icons-material";
 import {GridActionsCellItem} from "@mui/x-data-grid";
 import {toast} from "react-toastify";
 import {useRouter} from "next/navigation";
+import {useDataTableRefresh} from "@/components/DataTable/DataTable";
 
 // the first click shows the warning, the second click deletes
 export default function ConfirmDeleteButton({
@@ -30,6 +31,7 @@ export default function ConfirmDeleteButton({
     const [clicked, setClicked] = useState(false);
     const [loading, setLoading] = useState(false);
     const router = useRouter();
+    const refreshTable = useDataTableRefresh();
 
     const handleClick = async () => {
         if (!clicked) {
@@ -44,6 +46,8 @@ export default function ConfirmDeleteButton({
             toast(successMessage, {type: 'success'});
             if (redirectTo) {
                 router.replace(redirectTo);
+            } else {
+                await refreshTable?.();
             }
         } catch {
             toast('Something went wrong while deleting.  Please try again.', {type: 'error'});

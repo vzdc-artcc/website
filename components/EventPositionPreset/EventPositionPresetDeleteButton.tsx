@@ -5,14 +5,17 @@ import {GridActionsCellItem} from "@mui/x-data-grid";
 import {EventPositionPreset} from "@/generated/prisma/browser";
 import {useState} from "react";
 import {toast} from "react-toastify";
+import {useDataTableRefresh} from "@/components/DataTable/DataTable";
 
 export function EventPositionPresetDeleteButton({ positionPreset }: { positionPreset: EventPositionPreset }) {
     const [clicked, setClicked] = useState(false);
+    const refreshTable = useDataTableRefresh();
 
     const handleClick = async () => {
         if (clicked) {
             await deleteEventPreset(positionPreset.id);
             toast(`Position preset '${positionPreset.name}' deleted successfully!`, {type: 'success'});
+            await refreshTable?.();
         } else {
             toast.warn(`Deleting this preset is not reversable.  Click again to confirm.`);
             setClicked(true);
