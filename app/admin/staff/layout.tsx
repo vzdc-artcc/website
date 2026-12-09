@@ -7,6 +7,12 @@ import {User} from "next-auth";
 export default async function Layout({children}: { children: React.ReactNode, }) {
 
     const controllers = await prisma.user.findMany({
+        select: {
+            id: true,
+            cid: true,
+            firstName: true,
+            lastName: true,
+        },
         where: {
             controllerStatus: {
                 not: 'NONE',

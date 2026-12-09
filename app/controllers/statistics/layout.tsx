@@ -15,6 +15,12 @@ export default async function Layout({children}: { children: React.ReactNode }) 
 
     const allTimeHours = await getAllTimeHours();
     const controllers = await prisma.user.findMany({
+        select: {
+            id: true,
+            cid: true,
+            firstName: true,
+            lastName: true,
+        },
         where: {
             controllerStatus: {
                 not: "NONE",

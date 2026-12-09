@@ -410,8 +410,22 @@ export const fetchTrainingSessions = async (pagination: GridPaginationModel, sor
             orderBy,
             where,
             include: {
-                student: true,
-                instructor: true,
+                student: {
+                    select: {
+                        id: true,
+                        cid: true,
+                        firstName: true,
+                        lastName: true,
+                    },
+                },
+                instructor: {
+                    select: {
+                        id: true,
+                        cid: true,
+                        firstName: true,
+                        lastName: true,
+                    },
+                },
                 tickets: {
                     include: {
                         lesson: true,
