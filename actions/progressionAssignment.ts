@@ -9,6 +9,14 @@ import {User} from "next-auth";
 import {sendProgressionAssignedEmail, sendProgressionRemovedEmail} from "@/actions/mail/progression";
 import {isStaff, isTrainingStaff, verifyPermission} from "@/lib/permissions";
 import {assignNextProgressionOrRemove, getProgressionStatus as getStatus} from "@/lib/progression";
+import {after} from "next/server";
+import {stringFilter, userSearchWhere} from "@/lib/dataGrid";
+import {trainingUserChipSelect} from "@/lib/training";
+
+const revalidateAssignmentPaths = () => {
+    revalidatePath('/training/progressions/assignments', 'layout');
+    revalidatePath('/profile/overview');
+}
 
 export const setProgressionAssignment = async (id: string, progressionId: string) => {
     await verifyPermission(isStaff);
@@ -31,9 +39,9 @@ export const setProgressionAssignment = async (id: string, progressionId: string
 
     await log("UPDATE", "TRAINING_PROGRESSION_ASSIGNMENT", `Assigned training progression ${user.trainingProgression?.name} to ${user.firstName} ${user.lastName} (${user.cid})`);
 
-    sendProgressionAssignedEmail(user as User, user.trainingProgression as TrainingProgression).catch(console.error);
+    after(() => sendProgressionAssignedEmail(user as User, user.trainingProgression as TrainingProgression).catch(console.error));
 
-    revalidatePath('/training/progressions/assignments', 'layout');
+    revalidateAssignmentPaths();
 }
 
 export const fetchProgressionAssignments = async (pagination: GridPaginationModel, sort: GridSortModel, filter?: GridFilterItem) => {
@@ -51,15 +59,23 @@ export const fetchProgressionAssignments = async (pagination: GridPaginationMode
     }
 
 
+    const where = getWhere(filter);
+
     return prisma.$transaction([
         prisma.user.count({
-            where: getWhere(filter),
+            where,
         }),
         prisma.user.findMany({
             orderBy,
-            where: getWhere(filter),
-            include: {
-                trainingProgression: true,
+            where,
+            select: {
+                ...trainingUserChipSelect,
+                trainingProgression: {
+                    select: {
+                        id: true,
+                        name: true,
+                    },
+                },
             },
             take: pagination.pageSize,
             skip: pagination.page * pagination.pageSize,
@@ -68,48 +84,26 @@ export const fetchProgressionAssignments = async (pagination: GridPaginationMode
 }
 
 const getWhere = (filter?: GridFilterItem): Prisma.UserWhereInput => {
-    if (!filter) return {
+    const hasProgression: Prisma.UserWhereInput = {
         trainingProgression: {
             isNot: null,
         },
     };
 
-    switch (filter.field) {
+    switch (filter?.field) {
         case 'student':
             return {
-                trainingProgression: {
-                    isNot: null,
-                },
-                OR: [
-                    {
-                        cid: {
-                            [filter.operator]: filter.value as string,
-                            mode: 'insensitive',
-                        }
-                    },
-                    {
-                        fullName: {
-                            [filter.operator]: filter.value as string,
-                            mode: 'insensitive',
-                        }
-                    },
-                ],
+                ...hasProgression,
+                ...userSearchWhere(filter),
             };
-        case 'progression':
+        case 'trainingProgression':
             return {
                 trainingProgression: {
-                    name: {
-                        [filter.operator]: filter.value as string,
-                        mode: 'insensitive',
-                    },
+                    name: stringFilter(filter),
                 },
             };
         default:
-            return {
-                trainingProgression: {
-                    isNot: null,
-                },
-            };
+            return hasProgression;
     }
 }
 
@@ -129,9 +123,9 @@ export const deleteProgressionAssignment = async (id: string) => {
 
     await log("DELETE", "TRAINING_PROGRESSION_ASSIGNMENT", `Deleted training progression assignment for ${user.firstName} ${user.lastName} (${user.cid})`);
 
-    sendProgressionRemovedEmail(user as User).catch(console.error);
+    after(() => sendProgressionRemovedEmail(user as User).catch(console.error));
 
-    revalidatePath('/training/progressions/assignments', 'layout');
+    revalidateAssignmentPaths();
 }
 
 export const getProgressionStatus = async (id: string) => {
@@ -147,7 +141,8 @@ export const completeProgression = async () => {
         where: {
             id: session.user.id,
         },
-        include: {
+        select: {
+            id: true,
             trainingProgression: true,
         },
     });

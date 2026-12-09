@@ -1,17 +1,15 @@
 'use client';
 import React, {useState} from 'react';
-import {Lesson, TrainingProgression} from "@/generated/prisma/browser";
+import {TrainingProgressionStep} from "@/generated/prisma/browser";
 import {GridActionsCellItem} from "@mui/x-data-grid";
 import {Edit} from "@mui/icons-material";
 import {Button, Dialog, DialogActions, DialogContent, DialogContentText, DialogTitle, Tooltip} from "@mui/material";
-import TrainingProgressionStepForm, {
-    TrainingProgressionStepWithLesson
-} from "@/components/TrainingProgressionStep/TrainingProgressionStepForm";
+import TrainingProgressionStepForm, {StepLesson} from "@/components/TrainingProgressionStep/TrainingProgressionStepForm";
 
-export default function TrainingProgressionStepEditButton({trainingProgression, trainingProgressionStep, allLessons}: {
-    trainingProgression: TrainingProgression,
-    trainingProgressionStep: TrainingProgressionStepWithLesson,
-    allLessons: Lesson[],
+export default function TrainingProgressionStepEditButton({progressionId, trainingProgressionStep, allLessons}: {
+    progressionId: string,
+    trainingProgressionStep: Pick<TrainingProgressionStep, 'id' | 'lessonId' | 'optional'>,
+    allLessons: StepLesson[],
 }) {
 
     const [open, setOpen] = useState(false);
@@ -31,7 +29,7 @@ export default function TrainingProgressionStepEditButton({trainingProgression, 
                     <DialogContentText gutterBottom>
                         Lesson has to be unique to the training progression.
                     </DialogContentText>
-                    <TrainingProgressionStepForm allLessons={allLessons} trainingProgression={trainingProgression}
+                    <TrainingProgressionStepForm allLessons={allLessons} progressionId={progressionId}
                                                  trainingProgressionStep={trainingProgressionStep}
                                                  onSubmit={() => setOpen(false)}/>
                 </DialogContent>

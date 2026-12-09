@@ -14,9 +14,9 @@ import {
     Typography
 } from "@mui/material";
 import {ArrowBack, ArrowDownward, Circle, Done} from "@mui/icons-material";
-import {TrainingProgressionStepWithLesson} from "@/components/TrainingProgressionStep/TrainingProgressionStepForm";
 import Link from "next/link";
 import {isTrainingStaff, verifyPagePermission} from "@/lib/permissions";
+import {getLastRequiredStep} from "@/lib/training";
 
 export default async function Page({params}: { params: Promise<{ id: string }> }) {
     await verifyPagePermission(isTrainingStaff);
@@ -27,10 +27,18 @@ export default async function Page({params}: { params: Promise<{ id: string }> }
         where: {
             id,
         },
-        include: {
+        select: {
+            name: true,
             steps: {
-                include: {
-                    lesson: true,
+                select: {
+                    id: true,
+                    optional: true,
+                    lesson: {
+                        select: {
+                            identifier: true,
+                            name: true,
+                        },
+                    },
                 },
                 orderBy: {
                     order: 'asc',
@@ -74,13 +82,4 @@ export default async function Page({params}: { params: Promise<{ id: string }> }
             </CardContent>
         </Card>
     );
-}
-
-const getLastRequiredStep = (steps: TrainingProgressionStepWithLesson[]) => {
-    return steps.reduce((lastRequiredStep: TrainingProgressionStepWithLesson | null, step) => {
-        if (!step.optional) {
-            return step;
-        }
-        return lastRequiredStep;
-    }, null);
 }

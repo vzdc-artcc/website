@@ -1,30 +1,18 @@
 import React from 'react';
-import {Card, CardContent, Stack, Typography} from "@mui/material";
+import {Card, CardContent, Typography} from "@mui/material";
 import TrainingProgressionForm from "@/components/TrainingProgression/TrainingProgressionForm";
 import prisma from "@/lib/db";
-import {Info} from "@mui/icons-material";
-import {isTrainingStaff, verifyPagePermission} from "@/lib/permissions";
+import {isStaff, verifyPagePermission} from "@/lib/permissions";
 
 export default async function Page() {
 
-    const session = await verifyPagePermission(isTrainingStaff);
-
-    if (!session || !session.user.roles.includes("STAFF")) {
-        return (
-            <Card>
-                <CardContent>
-                    <Stack direction="row" spacing={1} sx={{
-                        alignItems: "center"
-                    }}>
-                        <Info color="error"/>
-                        <Typography>You do not have access to this page.</Typography>
-                    </Stack>
-                </CardContent>
-            </Card>
-        );
-    }
+    await verifyPagePermission(isStaff);
 
     const allProgressions = await prisma.trainingProgression.findMany({
+        select: {
+            id: true,
+            name: true,
+        },
         orderBy: {
             name: 'asc',
         },

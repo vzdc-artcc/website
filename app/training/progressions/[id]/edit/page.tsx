@@ -5,24 +5,29 @@ import {notFound} from "next/navigation";
 import TrainingProgressionForm from "@/components/TrainingProgression/TrainingProgressionForm";
 import {ArrowBack} from "@mui/icons-material";
 import Link from "next/link";
-import {isTrainingStaff, verifyPagePermission} from "@/lib/permissions";
+import {isStaff, verifyPagePermission} from "@/lib/permissions";
 
 export default async function Page({params}: { params: Promise<{ id: string }> }) {
-    await verifyPagePermission(isTrainingStaff);
+    await verifyPagePermission(isStaff);
 
     const {id} = await params;
 
-    const trainingProgression = await prisma.trainingProgression.findUnique({
-        where: {
-            id,
-        }
-    });
-
-    const allProgressions = await prisma.trainingProgression.findMany({
-        orderBy: {
-            name: 'asc',
-        },
-    });
+    const [trainingProgression, allProgressions] = await Promise.all([
+        prisma.trainingProgression.findUnique({
+            where: {
+                id,
+            }
+        }),
+        prisma.trainingProgression.findMany({
+            select: {
+                id: true,
+                name: true,
+            },
+            orderBy: {
+                name: 'asc',
+            },
+        }),
+    ]);
 
     if (!trainingProgression) {
         notFound();

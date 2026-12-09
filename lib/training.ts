@@ -33,6 +33,9 @@ export const getLastSessionColor = (date: Date): 'success' | 'warning' | 'error'
     return 'success';
 }
 
+// the step a student has to pass to finish a progression
+export const getLastRequiredStep = <T extends { optional: boolean, }>(steps: T[]) => steps.findLast((step) => !step.optional);
+
 const appointmentUserSelect = {
     select: {
         id: true,

@@ -6,28 +6,38 @@ import TrainingProgressionStepTable from "@/components/TrainingProgressionStep/T
 import TrainingProgressionStepForm from "@/components/TrainingProgressionStep/TrainingProgressionStepForm";
 import Link from "next/link";
 import {ArrowBack, Reorder} from "@mui/icons-material";
-import {isTrainingStaff, verifyPagePermission} from "@/lib/permissions";
+import {isStaff, verifyPagePermission} from "@/lib/permissions";
 
 export default async function Page({params}: { params: Promise<{ id: string }> }) {
-    await verifyPagePermission(isTrainingStaff);
+    await verifyPagePermission(isStaff);
 
     const {id} = await params;
 
-    const trainingProgression = await prisma.trainingProgression.findUnique({
-        where: {
-            id,
-        }
-    });
+    const [trainingProgression, allLessons] = await Promise.all([
+        prisma.trainingProgression.findUnique({
+            where: {
+                id,
+            },
+            select: {
+                id: true,
+                name: true,
+            },
+        }),
+        prisma.lesson.findMany({
+            select: {
+                id: true,
+                identifier: true,
+                name: true,
+            },
+            orderBy: {
+                identifier: 'asc',
+            },
+        }),
+    ]);
 
     if (!trainingProgression) {
         notFound();
     }
-
-    const allLessons = await prisma.lesson.findMany({
-        orderBy: {
-            identifier: 'asc',
-        },
-    });
 
     return (
         <Card>
@@ -54,11 +64,11 @@ export default async function Page({params}: { params: Promise<{ id: string }> }
                                 sx={{mr: 1,}}>Order</Button>
                     </Link>
                 </Stack>
-                <TrainingProgressionStepTable trainingProgression={trainingProgression} allLessons={allLessons}/>
+                <TrainingProgressionStepTable progressionId={trainingProgression.id} allLessons={allLessons}/>
                 <Card sx={{mt: 4}} variant="outlined">
                     <CardContent>
                         <Typography variant="h6" gutterBottom>New Progression Step</Typography>
-                        <TrainingProgressionStepForm allLessons={allLessons} trainingProgression={trainingProgression}/>
+                        <TrainingProgressionStepForm allLessons={allLessons} progressionId={trainingProgression.id}/>
                     </CardContent>
                 </Card>
             </CardContent>

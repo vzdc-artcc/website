@@ -28,7 +28,7 @@ export default function ProgressionAssignmentsTable({allowEdit}: { allowEdit: bo
                               style={{textDecoration: 'none',}}>
                             <Chip
                                 key={params.row.id}
-                                label={`${params.row.firstName} ${params.row.lastName}` || 'Unknown'}
+                                label={`${params.row.firstName} ${params.row.lastName}`}
                                 size="small"
                                 color={color}
                             />
@@ -61,18 +61,17 @@ export default function ProgressionAssignmentsTable({allowEdit}: { allowEdit: bo
             flex: 1,
             getActions: (params) => [
                 <ProgressionAssignmentStatusButton user={params.row} progression={params.row.trainingProgression}
-                                                   key={`${params.row.id}-stat`}/>,
-                 allowEdit ? (
-                     <Tooltip title="Edit" key={`${params.row.id}-edit`}>
+                                                   key="status"/>,
+                ...(allowEdit ? [
+                    <Tooltip title="Edit" key="edit">
                         <GridActionsCellItem
-                            icon={<Edit />}
+                            icon={<Edit/>}
                             label="Edit"
                             onClick={() => router.push(`/training/progressions/assignments/${params.row.cid}`)}
                         />
-                    </Tooltip>
-                ) : <></>,
-                allowEdit ?
-                    <ProgressionAssignmentDeleteButton user={params.row} key={`${params.row.id}-delete`}/> : <></>,
+                    </Tooltip>,
+                    <ProgressionAssignmentDeleteButton user={params.row} key="delete"/>,
+                ] : []),
             ],
         }
     ];

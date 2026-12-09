@@ -5,10 +5,9 @@ import {Tooltip} from "@mui/material";
 import {Delete} from "@mui/icons-material";
 import {GridActionsCellItem} from "@mui/x-data-grid";
 import {deleteProgressionAssignment} from "@/actions/progressionAssignment";
-import {User} from "next-auth";
 
 export default function ProgressionAssignmentDeleteButton({user}: {
-    user: User,
+    user: { id: string, },
 }) {
     const [clicked, setClicked] = useState(false);
 
