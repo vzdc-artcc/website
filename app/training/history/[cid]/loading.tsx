@@ -1,8 +1,12 @@
 import React from 'react';
-import {CircularProgress} from "@mui/material";
+import {Box, Typography} from "@mui/material";
+import DataGridSkeleton from "@/components/Loading/DataGridSkeleton";
 
 export default function Loading() {
     return (
-        <CircularProgress/>
+        <Box>
+            <Typography variant="h5" sx={{mb: 1,}}>Training Sessions</Typography>
+            <DataGridSkeleton/>
+        </Box>
     );
 }

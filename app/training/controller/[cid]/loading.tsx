@@ -1,8 +1,8 @@
 import React from 'react';
-import {CircularProgress} from "@mui/material";
+import AdminControllerInformationSkeleton from "@/components/Controller/AdminControllerInformationSkeleton";
 
 export default function Loading() {
     return (
-        <CircularProgress/>
+        <AdminControllerInformationSkeleton/>
     );
 }

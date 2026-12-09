@@ -1,8 +1,8 @@
 import React from 'react';
-import {CircularProgress} from "@mui/material";
+import TrainingSessionInformationSkeleton from "@/components/TrainingSession/TrainingSessionInformationSkeleton";
 
 export default function Loading() {
     return (
-        <CircularProgress/>
+        <TrainingSessionInformationSkeleton/>
     );
 }

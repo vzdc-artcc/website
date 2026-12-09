@@ -1,10 +1,8 @@
 import React from 'react';
-import {Skeleton} from "@mui/material";
+import DataTablePageSkeleton from "@/components/Loading/DataTablePageSkeleton";
 
 export default function Loading() {
-
     return (
-        <Skeleton variant="rectangular" height="100%" width="100%"/>
+        <DataTablePageSkeleton/>
     );
-
 }
