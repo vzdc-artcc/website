@@ -8,11 +8,18 @@ import {Event} from "@/generated/prisma/client";
 import {revalidatePath} from "next/cache";
 import {sendEventPositionEmail, sendEventPositionRemovalEmail, sendEventPostedEmail} from "./mail/event";
 import {UTApi} from "uploadthing/server";
+import {isEventStaff, verifyPermission} from "@/lib/permissions";
 
 const ut = new UTApi();
 
 export const toggleEventHidden = async (event: Event) => {
-    
+    await verifyPermission(isEventStaff);
+
+    // use the event from the database, not the one sent by the client
+    event = await prisma.event.findUniqueOrThrow({
+        where: {id: event.id},
+    });
+
     await prisma.event.update({
         where: {
             id: event.id,
@@ -47,7 +54,13 @@ export const toggleEventHidden = async (event: Event) => {
 }
 
 export const toggleEventArchived = async (event: Event) => {
-        
+        await verifyPermission(isEventStaff);
+
+        // use the event from the database, not the one sent by the client
+        event = await prisma.event.findUniqueOrThrow({
+            where: {id: event.id},
+        });
+
         const updatedEvent = await prisma.event.update({
             where: {
                 id: event.id,

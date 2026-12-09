@@ -15,8 +15,15 @@ import {
 } from "./mail/event";
 import {ZodErrorSlimResponse} from "@/types";
 import dayjs from "dayjs";
+import {isEventStaff, isRostered, verifyPermission} from "@/lib/permissions";
 
 export const toggleManualPositionOpen = async (event: Event) => {
+    await verifyPermission(isEventStaff);
+
+    // use the event from the database, not the one sent by the client
+    event = await prisma.event.findUniqueOrThrow({
+        where: {id: event.id},
+    });
 
     await prisma.event.update({
         where: { id: event.id },
@@ -33,6 +40,12 @@ export const toggleManualPositionOpen = async (event: Event) => {
 }
 
 export const togglePositionsLocked = async (event: Event) => {
+    await verifyPermission(isEventStaff);
+
+    // use the event from the database, not the one sent by the client
+    event = await prisma.event.findUniqueOrThrow({
+        where: {id: event.id},
+    });
 
     await prisma.event.update({
         where: { id: event.id },
@@ -60,7 +73,21 @@ export const saveEventPosition = async (event: Event, formData: FormData, admin?
         return { errors: [{ message: 'You do not have permission to perform this action' }] };
     }
 
-    if (!admin && (await prisma.event.findUnique({ where: { id: event.id } }))?.positionsLocked) {
+    // same as the event page: only rostered controllers that are allowed to sign up can request a position
+    if (!admin && (!isRostered(session.user) || session.user.noEventSignup)) {
+        return { errors: [{ message: 'You do not have permission to perform this action' }] };
+    }
+
+    // use the event from the database, not the one sent by the client
+    const dbEvent = await prisma.event.findUnique({ where: { id: event.id } });
+
+    if (!dbEvent || (!admin && (dbEvent.hidden || dbEvent.archived))) {
+        return { errors: [{ message: 'Event not found' }] };
+    }
+
+    event = dbEvent;
+
+    if (!admin && event.positionsLocked) {
         return { errors: [{ message: 'Positions are locked for this event' }] };
     }
 
@@ -180,6 +207,11 @@ export const deleteEventPosition = async (event: Event, eventPositionId: string,
         if (!session.user.roles.includes('STAFF') && eventPosition.userId !== session.user.id) {
             return { errors: [{ message: 'You do not have permission to perform this action' }] };
         }
+
+        // use the event of the position from the database, not the one sent by the client
+        event = await prisma.event.findUniqueOrThrow({
+            where: {id: eventPosition.eventId},
+        });
     
         const deletedPosition = await prisma.eventPosition.delete({
             where: {
@@ -204,6 +236,7 @@ export const deleteEventPosition = async (event: Event, eventPositionId: string,
 }
 
 export const validateFinalEventPosition = async (event: Event, formData: FormData, zodResponse?: boolean): Promise<ZodErrorSlimResponse | ZodSafeParseResult<any>> => {
+    await verifyPermission(isEventStaff);
 
     const minStart = event.enableBufferTimes ? dayjs.utc(event.start).subtract(2, 'hour').toDate() : event.start;
     const maxEnd = event.enableBufferTimes ? dayjs.utc(event.end).add(2, 'hour').toDate() : event.end;
@@ -284,6 +317,12 @@ export const validateFinalEventPosition = async (event: Event, formData: FormDat
 }
 
 export const adminSaveEventPosition = async (event: Event, position: EventPosition, formData: FormData) => {
+    await verifyPermission(isEventStaff);
+
+    // use the event from the database, not the one sent by the client
+    event = await prisma.event.findUniqueOrThrow({
+        where: {id: event.id},
+    });
 
     const result = await validateFinalEventPosition(event, formData, true) as ZodSafeParseResult<any>;
 
@@ -327,6 +366,15 @@ export const adminSaveEventPosition = async (event: Event, position: EventPositi
 }
 
 export const publishEventPosition = async (event: Event, position: EventPosition) => {
+    await verifyPermission(isEventStaff);
+
+    // use the event from the database, not the one sent by the client
+    event = await prisma.event.findUniqueOrThrow({
+        where: {id: event.id},
+    });
+    position = await prisma.eventPosition.findUniqueOrThrow({
+        where: {id: position.id},
+    });
 
     const formData = new FormData();
     let finalPosition = position.finalPosition || '';
@@ -385,6 +433,13 @@ export const publishEventPosition = async (event: Event, position: EventPosition
 }
 
 export const unpublishEventPosition = async (event: Event, position: EventPosition) => {
+    await verifyPermission(isEventStaff);
+
+    // use the event from the database, not the one sent by the client
+    event = await prisma.event.findUniqueOrThrow({
+        where: {id: event.id},
+    });
+
     const eventPosition = await prisma.eventPosition.update({
         where: {
             id: position.id,
@@ -411,6 +466,8 @@ export const unpublishEventPosition = async (event: Event, position: EventPositi
 }
 
 export const fetchAllUsers = async () => {
+    await verifyPermission(isEventStaff);
+
     return prisma.user.findMany({
         select: {
             id: true,
@@ -525,7 +582,7 @@ export const saveOpsPlanFreeText = async (event: Event, formData: FormData, admi
         return { errors: [{ message: "You must be logged in to perform this action" }] };
     }
 
-    const allowed = session.user.roles.includes("STAFF") || session.user.roles.includes("EVENT_STAFF") || !!admin;
+    const allowed = session.user.roles.includes("STAFF") || session.user.roles.includes("EVENT_STAFF");
     if (!allowed) {
         return { errors: [{ message: "You do not have permission to perform this action" }] };
     }

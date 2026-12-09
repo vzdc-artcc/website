@@ -1,11 +1,9 @@
 'use server';
 import {Event} from '@/generated/prisma/client';
-import {getServerSession} from 'next-auth';
-import {authOptions} from "@/auth/auth";
 import {log} from "@/actions/log";
 import {EventPositionWithSolo} from "@/app/events/admin/events/[id]/manager/page";
 import prisma from "@/lib/db";
-import {isStaff, verifyPermission} from "@/lib/permissions";
+import {isEventStaff, isStaff, verifyPermission} from "@/lib/permissions";
 
 const BOT_API_BASE_URL = process.env.BOT_API_BASE_URL || 'http://localhost:5500';
 const BOT_API_SECRET_KEY = process.env.BOT_API_SECRET_KEY || '1234';
@@ -116,6 +114,7 @@ export async function sendAnnouncement(
 }
 
 export const sendDiscordEventPositionData = async (event: Event, positions: EventPositionWithSolo[], ping: boolean) => {
+    await verifyPermission(isEventStaff);
 
     const publishedPositions = positions.filter((position) => position.published);
 
@@ -155,11 +154,7 @@ export const sendDiscordEventPositionData = async (event: Event, positions: Even
 
 export const sendEventPromotionalMessage = async (title: string, body: string, bannerKey: string) => {
 
-    const session = await getServerSession(authOptions);
-
-    if (!session?.user) {
-        throw new Error();
-    }
+    const session = await verifyPermission(isEventStaff);
 
     try {
         const res = await fetch(`${BOT_API_BASE_URL}/announcements`, {

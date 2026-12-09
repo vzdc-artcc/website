@@ -11,12 +11,14 @@ import {revalidatePath} from "next/cache";
 import {sendEventPositionRemovalEmail} from "./mail/event";
 import {User} from "next-auth";
 import {ZodErrorSlimResponse} from "@/types";
+import {isEventStaff, verifyPermission} from "@/lib/permissions";
 
 const MAX_FILE_SIZE = 1024 * 1024 * 4;
 const ALLOWED_FILE_TYPES = ['image/jpeg', 'image/png', 'image/gif'];
 const ut = new UTApi();
 
 export const fetchEvents = async (pagination: GridPaginationModel, sort: GridSortModel, filter?: GridFilterItem, archived?: boolean) => {
+    await verifyPermission(isEventStaff);
 
     const orderBy: Prisma.EventOrderByWithRelationInput = {};
 
@@ -77,6 +79,8 @@ const getWhere = (filter?: GridFilterItem, archived?: boolean): Prisma.EventWher
 export const validateEvent = async (input: {
     [key: string]: any
 }, zodResponse?: boolean): Promise<ZodErrorSlimResponse | ZodSafeParseResult<any>> => {
+    await verifyPermission(isEventStaff);
+
     
     const isAfterToday = (date: Date) => {
         const today = new Date();
@@ -166,6 +170,7 @@ export const validateEvent = async (input: {
 }
 
 export const upsertEvent = async (formData: FormData) => {
+    await verifyPermission(isEventStaff);
 
     const result = await validateEvent({
         id: formData.get('id'),
@@ -267,6 +272,7 @@ export const upsertEvent = async (formData: FormData) => {
 }
 
 export const deleteEvent = async (id: string) => {
+    await verifyPermission(isEventStaff);
 
     const event = await prisma.event.delete({
         where: {
@@ -293,6 +299,8 @@ export const deleteEvent = async (id: string) => {
 }
 
 export const updateEventPresetPositions = async (eventId: string, positions: string[]) => {
+    await verifyPermission(isEventStaff);
+
     const event = await prisma.event.update({
         where: {
             id: eventId,
