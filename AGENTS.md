@@ -72,7 +72,14 @@ The external `website_updater` container calls `GET /api/update/{stats,roster,lo
 - `appointments`: assigns training sweatbox environments (`TRAINING_ENVIRONMENTS`, `BUFFER_TIME`), flags double bookings, and sends 12-hour warning emails.
 
 ### 4.4 Rendering and caching reality
-The root layout (`app/layout.tsx`), `Navbar`, `StaffTasksAlert`, and every `AdminLayout` call `getServerSession`, which reads cookies. That makes **every route dynamic**. ISR hints like `export const revalidate = 300` (`app/controllers/roster/layout.tsx`) do nothing. The many `revalidatePath(...)` calls mostly just bust the client router cache. `fetch(..., {next: {revalidate}})` data-cache hints still work.
+The root layout (`app/layout.tsx`), `Navbar`, `StaffTasksAlert`, and every `AdminLayout` read the session (`getSession` from `lib/permissions.ts`, a `cache()`d `getServerSession`), which reads cookies. That makes **every route dynamic**. ISR hints like `export const revalidate = 300` (`app/controllers/roster/layout.tsx`) do nothing. The many `revalidatePath(...)` calls mostly just bust the client router cache. `fetch(..., {next: {revalidate}})` data-cache hints still work.
+
+**Loading states.** Without `cacheComponents`, navigation blocks until every layout above the page has rendered, and a `loading.tsx` never covers the layout in its own folder. The training and profile sections follow these rules. Keep to them in new code:
+- Layouts await nothing but the session. Anything else a layout shows (menu badges, alerts, selectors, totals) is a small async component in its own `<Suspense>` (see `TrainingMenu`, `DoubleBookingAlert`, `RosteredCidForm`, `app/training/statistics/layout.tsx`).
+- Every page segment has its own `loading.tsx`, because Next only shows the one whose segment changes. It draws the page's outline at its real size with the real headings, built from `components/Loading/` (`DataTablePageSkeleton`, `FormPageSkeleton`, `CardSkeleton`, `TableSkeleton`, `DataGridSkeleton`, `StatCardsSkeleton`, `OrderListSkeleton`). A bare `CircularProgress` or a `height="100%"` skeleton makes the page jump when it arrives.
+- A page with several independent async parts wraps each in `<Suspense>` with a skeleton of that part (`app/profile/overview/page.tsx`). Dialogs can use `fallback={null}` because they cannot move the page.
+- Read the session with `getSession()` from `lib/permissions.ts`, not `getServerSession(authOptions)`, so a request loads it once.
+- `notFound()` after a fallback has rendered still shows the not-found page, but with status 200 (and `noindex`).
 
 ## 5. Domain model and semantics (read before touching data)
 
@@ -157,7 +164,7 @@ The `security-fixes` branch closed most of what used to be listed here. The rule
 
 ### 7.3 Performance
 
-1. **Repeated session lookups.** `getServerSession` is called from hundreds of places (directly, and through `verifyPermission`/`verifyPagePermission`), and one page request typically runs 5–7 of them (root layout, Navbar, StaffTasksAlert, section layout, page check, page). With database sessions each one is a DB round trip. `verifyPermission`/`verifyPagePermission` now share one lookup per request through React `cache()` in `lib/permissions.ts`, but the direct `getServerSession` calls (root layout, Navbar, StaffTasksAlert, `AdminLayout`) still each run their own. Moving those to the cached lookup would make it one per request.
+1. **Repeated session lookups.** `getServerSession` is called from hundreds of places (directly, and through `verifyPermission`/`verifyPagePermission`), and one page request typically runs 5–7 of them (root layout, Navbar, StaffTasksAlert, section layout, page check, page). With database sessions each one is a DB round trip. The root layout, Navbar, Footer, StaffTasksAlert, `AdminLayout`, `MenuWrapper`, the profile layout and `verifyPermission`/`verifyPagePermission` now share one lookup per request through `getSession` (React `cache()`) in `lib/permissions.ts`. About 20 other components and pages still call `getServerSession(authOptions)` directly. Move them to `getSession` when you touch them.
 2. **Over-fetching** is the norm:
    - `include: {user: true}`, `include: {log: {include: {user: true}}}`, and `findMany()` with no `select`, just to show names.
    - Section layouts (`admin/controller`, `events/admin/controller`, `controllers/statistics`) load **all users** on every navigation inside the section. The training layouts use `getRosteredUserOptions`/`getTrainerOptions` from `lib/user.ts`, which select only the fields a selector shows.
