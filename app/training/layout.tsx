@@ -4,13 +4,13 @@ import TrainingMenu from "@/components/Admin/TrainingMenu";
 import {Metadata} from "next";
 import prisma from "@/lib/db";
 import AdminLayout from "@/components/Admin/AdminLayout";
+import {isTrainingStaff} from "@/lib/permissions";
+import {BUFFER_TIME} from "@/lib/training";
 
 export const metadata: Metadata = {
     title: 'Training | vZDC',
     description: 'vZDC training admin page',
 };
-
-const {BUFFER_TIME} = process.env;
 
 export default async function Layout({children}: { children: React.ReactNode }) {
     const numDoubleBookedAppointments = await prisma.trainingAppointment.count({
@@ -24,7 +24,7 @@ export default async function Layout({children}: { children: React.ReactNode }) 
 
     return (
         <AdminLayout name="Training Administration" sidebar={<TrainingMenu/>}
-                     allowed={(user) => user.roles.some(r => ["MENTOR", "INSTRUCTOR", "STAFF"].includes(r))}>
+                     allowed={isTrainingStaff}>
             <Stack direction="column" spacing={2}>
                 {numDoubleBookedAppointments > 0 &&
                     <Alert severity="warning">There are one or more double booked training

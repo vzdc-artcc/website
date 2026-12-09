@@ -23,34 +23,46 @@ import {
 import prisma from "@/lib/db";
 import MenuWrapper from './MenuWrapper';
 import AdminListItemButton from "@/components/Admin/AdminListItemButton";
+import {cache} from "react";
 
-export default async function TrainingMenu() {
-
-    const soloCertifications = await prisma.soloCertification.count();
-
-    const homeTrainingRequests = await prisma.trainingAssignmentRequest.count({
+// the admin layout renders the menu twice (drawer and permanent sidebar), so the counts are loaded once per request
+const getMenuData = cache(() => Promise.all([
+    prisma.soloCertification.count(),
+    prisma.trainingAssignmentRequest.count({
         where: {student: {controllerStatus: "HOME"}},
-    });
-
-    const visitorTrainingRequests = await prisma.trainingAssignmentRequest.count({
+    }),
+    prisma.trainingAssignmentRequest.count({
         where: {student: {controllerStatus: "VISITOR"}},
-    });
-
-    const trainingReleaseRequests = await prisma.trainerReleaseRequest.count();
-
-    const ta = await prisma.user.findFirst({
+    }),
+    prisma.trainerReleaseRequest.count(),
+    prisma.user.findFirst({
         where: {
             staffPositions: {
                 has: "TA",
             },
         },
-    });
-
-    const pendingOtsRecs = await prisma.otsRecommendation.count({
+        select: {
+            firstName: true,
+            lastName: true,
+        },
+    }),
+    prisma.otsRecommendation.count({
         where: {
             assignedInstructorId: null,
         },
-    });
+    }),
+]));
+
+export default async function TrainingMenu() {
+
+    const [
+        soloCertifications,
+        homeTrainingRequests,
+        visitorTrainingRequests,
+        trainingReleaseRequests,
+        ta,
+        pendingOtsRecs,
+    ] = await getMenuData();
 
     const taName = ta ? `${ta.firstName} ${ta.lastName || 'N/A'}` : 'N/A';
 
