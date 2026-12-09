@@ -1,0 +1,211 @@
+# AGENTS.md: vZDC Website
+
+A guide for AI agents (and new humans) working on this repository. It covers **how the codebase thinks**: architecture, conventions, domain meanings, and the systemic issues to watch for. It does not walk through each feature. Where a problem shows up in many places, it is described once and a few locations are named as examples.
+
+---
+
+## 1. What this is
+
+The website for the **Virtual Washington ARTCC (vZDC)**, a VATSIM air-traffic-control community. It covers the public site (events, roster, stats, publications, feedback) and three staff back offices: Facility Administration (`/admin`), Training Administration (`/training`), Events Administration (`/events/admin`), plus a Web System area (`/web-system`) for webmasters.
+
+Primary author: Aneesh Reddy (~50% of commits). Other contributors include Harry Xu, Vainnor, Carson Berget, BeABraveDude, and some Copilot commits. You can see this in the code: there are two clearly different styles (see §6.9).
+
+## 2. Stack and runtime
+
+| Concern | Choice |
+|---|---|
+| Framework | Next.js 16 App Router, React 19, **React Compiler enabled** (`next.config.ts: reactCompiler: true`), `output: 'standalone'` |
+| Language | TypeScript `strict`, path alias `@/*` → repo root |
+| DB / ORM | PostgreSQL + Prisma 7 (`prisma-client` generator, output `generated/prisma`, driver adapter `@prisma/adapter-pg`), singleton in `lib/db.ts` |
+| Auth | NextAuth **v4** with a custom VATSIM OAuth provider (`auth/vatsimProvider.ts`), Prisma adapter, **database sessions** (the default when an adapter is set) |
+| UI | MUI v9 (+ x-data-grid, x-date-pickers, x-charts), Emotion, `sx` styling only, plus ag-charts and FullCalendar. No Tailwind and no CSS modules. Theme in `theme/theme.ts` (CSS-variable light/dark schemes, primary `#500E0E`) |
+| Validation | Zod v4 (the `{error: ...}` param style) |
+| Email | MJML templates written as React (`@faire/mjml-react`), rendered in `actions/mjml.ts`, sent with nodemailer over AWS SES (`lib/email.ts`) |
+| Files | UploadThing, server-side via `UTApi` inside server actions (server action body limit is 20 MB). Only the `key` is stored. URL = `https://utfs.io/f/${key}` |
+| External APIs | VATUSA v2 (roster, roles, solo certs, training records), VATSIM data feed (live controllers), VATSIM ATC Bookings API, Discord bot HTTP API, Discord OAuth, Google reCAPTCHA v3 |
+| Notifications | `react-toastify` |
+| Deploy | Docker multi-stage → GHCR (`.github/workflows/docker-build-push.yml`) → DigitalOcean k8s `kubectl set image` on `master`. CI on PRs only runs `npm run build`. `docker-compose.yaml` has a separate `migrations_website` service (`prisma migrate deploy`) and a separate **`website_updater`** container that drives the cron endpoints |
+
+Scripts: `npm run dev` (turbopack), `npm run build` (runs `prisma generate` first), `npm run db:migrate|db:deploy|db:reset|studio` (these read `.env.local` through `dotenv-cli`). **There are no tests.** `npm run lint` calls `next lint`, which **Next 16 removed**, so the script is broken. The ESLint setup is also the legacy `.eslintrc.json`. Use `npm run build` to verify changes (it type-checks).
+
+## 3. Repository layout (where things go)
+
+```
+app/            Routes. Server components query Prisma directly. Section layouts gate access.
+  api/          Route handlers: NextAuth, cron/updater endpoints (api/update/*), bot/integration endpoints.
+actions/        ALL mutations and most client-callable reads, as 'use server' modules, one file per domain
+  mail/         One file per domain of "sendXEmail" functions (also 'use server')
+  vatusa/       Thin VATUSA API wrappers
+  lib/          oi.ts (operating initials), sync.ts (SyncTimes singleton). Server-only, not actions
+  captcha.ts    validateCaptcha (server-side reCAPTCHA check). Server-only
+components/     <Feature>/<Feature><Thing>.tsx (PascalCase folders). Mostly client components.
+templates/      MJML email templates: <Feature>/<Name>.tsx export a lowercase fn returning renderReactToMjml(<Wrapper>...)
+lib/            Helpers (date, hours, vatsim ratings, certification icons, navigation config, db, email), the permission
+                checks (permissions.ts), and server-only logic shared by actions and cron routes (progression.ts, user.ts)
+auth/           NextAuth options + VATSIM provider + VATUSA role mapping (getVatusaData)
+types/          next-auth module augmentation (User/Session/Profile), external API types
+prisma/         schema.prisma + ~100 migrations
+generated/      Prisma client output (gitignored; produced by `prisma generate`)
+```
+
+There is **no service or repository layer**. Pages and actions call `prisma` directly. There is **no `middleware.ts`/`proxy.ts`**. Access control lives in layouts (the "no access" message), pages, and actions. All three check, because a layout does not protect the pages or actions under it (§7.1).
+
+## 4. Architecture and data flow
+
+### 4.1 Reads
+- **Server components fetch directly with Prisma** inside `page.tsx` or `layout.tsx`, usually as a chain of sequential `await`s, then pass plain objects to client components as props.
+- **Paginated admin tables** use a shared client component, `components/DataTable/DataTable.tsx` (MUI DataGrid in server mode). Each table passes an inline `fetchData` that calls a `fetchX(pagination, sort, filter)` server action. Those actions return `prisma.$transaction([count, findMany])`, and the table maps the result as `{data: res[1], rowCount: res[0]}`. Grid state (page, sort, filter) is mirrored into URL search params. Each action file has its own `getWhere(filter)` that converts a `GridFilterItem` into a Prisma `where`.
+- **⚠ React Compiler is load-bearing here.** `fetchData` is an inline arrow that `DataTable` puts in `useCallback`/`useEffect` deps. Without the compiler memoizing it, every DataTable would refetch in an infinite loop. Do not disable `reactCompiler`, and memoize `fetchData` yourself if you ever do.
+
+### 4.2 Writes
+- Client components post native `<form action={handleSubmit}>` built from **uncontrolled** MUI inputs (`name=`, `defaultValue`, hidden `<input name="id">`). `handleSubmit` calls a server action with `FormData`, then toasts errors or calls `router.push(...)`/`toast(...)` on success. `components/Form/FormSaveButton.tsx` uses `useFormStatus` for pending state.
+- Some actions take typed arguments, including **whole Prisma entities** from the client (`saveEventPosition(event, ...)`, the event `toggle*(event)` actions). The signatures were kept so callers did not change, but the actions now re-load the entity from the DB by its id and trust only that copy. (`releaseFeedback(feedback)` still takes the staff comments from its argument, which is fine because only staff can call it.) Do the same in new code: accept ids (§7.1).
+- The typical action body: `await verifyPermission(...)` (§7.1), build an inline zod schema (named `xZ`, e.g. `loaZ`, `feedbackZ`), call `safeParse`, `return {errors: result.error.issues}` on failure, run the Prisma write, `await log(...)`, optionally `writeDossier(...)`, optionally send an email, `revalidatePath(...)`, then `return {entity}`.
+
+### 4.3 Background and sync work ("updater")
+The external `website_updater` container calls `GET /api/update/{stats,roster,loa,solo,events,appointments}` and `/api/events/week` on a schedule, with an `API-Key: $UPDATER_KEY` header. A logged-in WM session is also accepted (`lib/update.ts`). Each endpoint stamps the `SyncTimes` singleton.
+- `stats`: polls the VATSIM data feed and opens or closes `ControllerPosition` rows for callsigns that match `StatisticsPrefixes`. On logoff it adds hours into `ControllerLogMonth`. **Controlling during an approved LOA deletes that LOA.**
+- `roster`: runs as fire-and-forget after the response. Re-pulls VATUSA status, roles, and staff positions for **every user**, assigns operating initials, auto-grants `autoAssignUnrestricted` certifications, auto-assigns and advances training progressions, and refreshes name, email, and rating.
+- `events`: locks position signups 24 h before start, archives events 24 h after end, and deletes their UploadThing banners.
+- `appointments`: assigns training sweatbox environments (`TRAINING_ENVIRONMENTS`, `BUFFER_TIME`), flags double bookings, and sends 12-hour warning emails.
+
+### 4.4 Rendering and caching reality
+The root layout (`app/layout.tsx`), `Navbar`, `StaffTasksAlert`, and every `AdminLayout` call `getServerSession`, which reads cookies. That makes **every route dynamic**. ISR hints like `export const revalidate = 300` (`app/controllers/roster/layout.tsx`) do nothing. The many `revalidatePath(...)` calls mostly just bust the client router cache. `fetch(..., {next: {revalidate}})` data-cache hints still work.
+
+## 5. Domain model and semantics (read before touching data)
+
+- **Identity:** `User.id` is a cuid. **`User.cid` is the VATSIM CID (a string)** and is what URLs, logs, and external APIs use (`/controllers/[cid]`, `/admin/controller/[cid]`). The VATSIM profile sets `id: cid`, but the adapter generates a cuid anyway. Never assume `id === cid`.
+- **The `User` type everywhere is `next-auth`'s `User`** (augmented in `types/next-auth.d.ts`), not Prisma's. Prisma results get cast `as User` / `as User[]` / `as unknown as User` all over the code. The session callback sets `session.user = <full DB user row>`, so `session.user` has every column.
+- **Ratings** are integers that index `lib/vatsim.ts` `RATINGS` (`1=OBS, 2=S1, 3=S2, 4=S3, 5=C1, 7=C3, 8=I1, ...`). Comparisons like `rating < 4` mean "below S3".
+- **Membership:** `controllerStatus` is `HOME | VISITOR | NONE`. `NONE` means off the roster (never joined, or purged). Purging (`actions/controller.ts`) sets `NONE` and clears roles and positions.
+- **Permissions have two parallel concepts:**
+  - `roles: Role[]` (site permission groups): `CONTROLLER, MENTOR, INSTRUCTOR, STAFF, EVENT_STAFF, WEB_TEAM`.
+  - `staffPositions: StaffPosition[]` (VATUSA titles): `ATM, DATM, TA, EC, FE, WM, A*` assistants, `INS, MTR, FC, EP`. Any staff position implies the `STAFF` role (`actions/role.ts`).
+  - Gates used across the app: Facility Admin = `STAFF`. Training = `MENTOR|INSTRUCTOR|STAFF`. Events = `EVENT_STAFF|STAFF`. Web System = position `WM` or role `WEB_TEAM`. "Senior staff" alerts = `ATM|DATM|TA|WM`. Purge = `ATM|DATM`. Inside training: lessons, performance indicators and progressions = `STAFF`; training assignments, releases and request deletion = `TA|ATA|WM`; OTS assign/delete = `TA|WM`; adding solos = `INSTRUCTOR` role or `WM`.
+  - These gates exist as predicates in `lib/permissions.ts`: `isStaff`, `isTrainingStaff`, `isEventStaff`, `isWebSystemStaff`, `isTaOrAtaOrWm`, `isRostered`. Reuse them instead of writing the role list again.
+  - **Roles and positions are re-derived from VATUSA by the roster sync** (`auth/vatsimProvider.ts#getRolesAndStaffPositions`). Manual edits made in the admin UI are **overwritten on the next sync** unless the user has `excludedFromVatusaRosterUpdate`. `getRolesAndStaffPositions` always adds `CONTROLLER`, even for `NONE` users.
+  - NextAuth's adapter writes profile data **only at first sign-in**. After that, rating, roles, and email change only through the roster cron or the "Refresh VATUSA Account Information" button.
+- **`no*` boolean columns** (`noRequestLoas`, `noEventSignup`, `noEditProfile`, ...) are nullable *restrictions*. `null`/`false` means allowed. The settings form inverts them (`formData.get('allowedX') !== 'on'`).
+- **Operating initials (OI):** two letters, unique **by application logic only** (no DB unique constraint). Generated in `actions/lib/oi.ts`.
+- **Hours/stats:** `ControllerLogMonth.month` is **0-indexed (JS `getMonth()`)**. 0 = January. UI selectors use `-1` for "all months". Hours are split into delivery/ground/tower/approach/center using the VATSIM `facility` code (2..6).
+- **Dates** are stored in UTC and usually displayed as Zulu with `formatZuluDate` (`MM/DD/YY HHmmz`), or in the user's `timezone` with `formatTimezoneDate`. Some code builds month ranges in server-local time (`new Date(y, m, 1)`), so the code assumes the server runs in UTC.
+- **Singleton tables** are read with `findFirst()` and upserted by hand: `SyncTimes`, `StatisticsPrefixes`, `WelcomeMessages`.
+- **Audit trail:** `log(type, model, message)` (`actions/log.ts`) writes a `Log` row for the current session user. `LogModel` is a large enum, so add a value when you add a domain. `lib/log.ts` groups models into training-only and event-only views. **Dossier** (`writeDossier(message, cid)`) is the per-controller staff notebook. Many admin forms *require* a dossier message.
+- **Training:** `Lesson` (`location` 0 = classroom, 1 = live, otherwise sweatbox) → `TrainingSession` with one `TrainingTicket` per lesson, plus rubric scores, common mistakes, and a **snapshot copy** of the lesson's performance-indicator template (`TrainingSessionPerformanceIndicator*`). Passing a lesson can auto-apply `LessonRosterChange` certifications, create a trainer release request, or create an OTS recommendation. Sessions are mirrored to VATUSA training records (`vatusaId`). `TrainingProgression` is a linked list of lesson steps that gets auto-assigned to new HOME OBS controllers.
+- **Events:** `EventPosition` holds the controller's `requested*` fields and staff-set `final*` fields, plus `published`. Positions lock 24 h before start (unless `manualPositionsOpen`). Events archive 24 h after end. `ChangeBroadcast` uses three M2M lists, `unseenBy`/`seenBy`/`agreedBy`, to track who has acknowledged a document change.
+- **Env "dev modes" (there are two, and they differ):**
+  - `NODE_ENV === 'development'` (`next dev`): **every login gets all roles and the `ATM` position** (`auth/vatsimProvider.ts`), you can edit your own roles (`actions/role.ts`), and the visitor rating check is skipped.
+  - `DEV_MODE=true` env: uses VATSIM's auth-dev server, the roster sync makes **everyone** HOME + `ATM`, and the footer shows a dev badge. Never deploy with `DEV_MODE=true`.
+
+## 6. Coding style and conventions (match these)
+
+1. **Formatting:** 4-space indent, mostly double quotes, semicolons, no spaces inside import braces (`import {a, b} from "x"`), trailing commas even in one-line objects (`sx={{mt: 2,}}`). Always import with the `@/` alias.
+2. **Exports:** actions are `export const doThing = async (...) => {}`. Pages are `export default async function Page(props: { params: Promise<{ id: string }> })` followed by `const params = await props.params;` (Next 15+ async params). Layouts are `export default async function Layout({children})`. Each section has a `loading.tsx` (MUI `Skeleton`) and often a `not-found.tsx`.
+3. **Naming:** CRUD actions are `createOrUpdateX` (often using `upsert({where: {id: id || ''}})`), `deleteX`, `fetchX` (DataGrid), `toggleX`. Mail functions are `sendXEmail`. Templates are lowercase `xY(...)` functions. Zod schemas are `xZ`.
+4. **Form parsing:** checkboxes are `formData.get('x') === 'on'`. Multi-selects arrive as a comma-joined string and are `split(',')`. Dates use `new Date(formData.get('start') as string)`.
+5. **Action return contract:** usually `{errors: {message}[]}` or `{entity}`. Some actions return a bare string error (`actions/profile.ts`, `actions/user.ts`), some throw, and some return `undefined`. Check the caller before changing a return shape.
+6. **Client feedback:** `toast(errors.map(e => e.message).join('. '), {type: 'error'})`. On success, either `router.push('/.../success')` or a success toast.
+7. **Side effects:** `after(async () => ...)` from `next/server` is used for logs and emails in newer code. Older code uses un-awaited `promise.then()` (fire-and-forget, no `.catch`). Many places just `await` everything inline.
+8. **Types:** server code imports Prisma types and enums from `@/generated/prisma/client`. **Client components must import enums from `@/generated/prisma/browser`.** `types/next-auth.d.ts` imports `Role`/`StaffPosition`/`ControllerStatus` from `@prisma/client`, which does not resolve with the custom generator output. Under `skipLibCheck` those types probably degrade to `any`, so role strings like `roles.includes("STAF")` are probably **not** type-checked. Point that import at `@/generated/prisma/client` if you touch it.
+9. **Two authoring styles exist.** The original style is described above. Newer Discord, TMI, and ops-plan code (`actions/discordLink.ts`, `actions/tmi.ts`, `app/api/discord/*`, some `events/admin` pages) uses spaced import braces, `function` declarations, `try/catch` with `console.error`, and generic comments. Match the style of the file you are editing. For new files, use the original style.
+10. **Comments** are sparse. Dead code is often left commented out (`app/loading.tsx`, `app/api/update/appointments/route.ts`). The README is partly stale: it documents `/api/seed`, which does not exist.
+11. **Release hygiene:** bump `package.json` `version` per release. User-facing changelog lives in `changeLog.md` and the `Version`/`ChangeDetail` tables (`/web-system` changelog). Branches: PRs go to `master` (prod) or `next`.
+
+---
+
+## 7. Known issues (systemic). Read before adding code.
+
+These are patterns, not one-off bugs. New code should **not** copy them. Fix them opportunistically when you are in the area.
+
+### 7.1 Security
+
+The `security-fixes` branch closed most of what used to be listed here. The rules below are how the code works now. Keep new code to them.
+
+1. **Every server action checks permissions inside the action.** Every export of a `'use server'` file that the client graph can reach is a public POST endpoint, and a page or layout gate does **not** protect it.
+   - Use `await verifyPermission(predicate?)` from `lib/permissions.ts` as the first line. It loads the session, throws `'You do not have permission to perform this action.'` when the user is logged out or fails the predicate, and returns the session. With no predicate it only requires login.
+   - Match the predicate to the page that uses the action. For a mixed rule write it inline, e.g. `verifyPermission((user) => user.cid === cid || isStaff(user))`.
+   - Older code (and the newer-style files in §6.9) checks inline with `getServerSession` and returns `{errors}` instead of throwing. Both are fine. Keep the style of the file.
+   - Actions only referenced from server code are still registered as endpoints. Their ids are not in the client bundle, but check them anyway.
+2. **Every page checks permissions too, not just its layout.** A layout that renders "You do not have access to this page" instead of `children` does not stop the page from running, and the page's Prisma data still goes to the browser in the RSC payload. (Before the fix, a logged-out user could read `/admin/feedback/<id>` with staff comments and the pilot's email.)
+   - Every async page and nested layout under `/admin`, `/training`, `/events/admin`, `/web-system` and `/profile` starts with `await verifyPagePermission(predicate?)`, which calls `notFound()` when the check fails. Use the same predicate as the section layout. Pages that load the session use `const session = await verifyPagePermission(...)` instead.
+   - Keep the section root layouts (`AdminLayout`'s `allowed`, `app/profile/layout.tsx`) as they are. They show the "no access" / "please log in" message.
+   - Next 16's docs say the same: checks belong next to the data (`node_modules/next/dist/docs/app/guides/authentication.md`).
+3. **Take the actor from the session, never from the client.** Self-service actions (`updateCurrentProfile`, `refreshAccountData`, `completeProgression`, broadcast seen/agree, LOAs, feedback `pilotId`, visitor applications, incident reporter, staffing requests, bookings) use `session.user`. Ownership is checked in the `where` (`update({where: {id, userId: session.user.id}})`) or after re-loading the row. `admin?: boolean` parameters can only narrow what a caller may do. They never grant permission.
+4. **`'use server'` is only for auth-checked entry points.** Helper modules use `import 'server-only'` (built into Next's compiler, no package needed): `actions/mail/*` (except `general.ts`, whose `sendMail` is a staff-only action), `actions/vatusa/*`, `actions/mjml.ts`, `actions/lib/*`, `actions/captcha.ts`, `lib/progression.ts`, `lib/user.ts`. When a cron route and the client both need the same logic, put the core in a server-only `lib/` module and keep a thin checked action wrapper (`lib/user.ts` + `actions/user.ts#refreshAccountData`).
+5. **`select` only the fields a client component renders.** The controller selectors (`CidForm` layouts, statistics, `/feedback/new`, `/incident/new`) and the training session tables now `select` `id, cid, firstName, lastName`. Still open: the session callback (`auth/auth.ts`) puts the whole DB row into the session, so `/api/auth/session` returns the user's own email, Discord/TeamSpeak IDs and restriction flags. Several pages (e.g. `app/page.tsx`) still load full rows on the server.
+6. **reCAPTCHA is verified on the server** by `validateCaptcha(token)` in `actions/captcha.ts`, called from `submitFeedback` and `createStaffingRequest`. The client sends the token as `recaptchaToken` form data. The check is skipped when `NEXT_PUBLIC_GOOGLE_CAPTCHA_SITE_KEY` or `GOOGLE_CAPTCHA_SECRET_KEY` is empty. The site key is a `NEXT_PUBLIC_` variable, so it is inlined **at build time** (read it as `process.env.NEXT_PUBLIC_X`, not destructured, so the server and client agree). CI builds from `.env.public`, which does not set it, so reCAPTCHA is off in production until it is added there.
+7. **Audit-log suppression.** `lib/key.ts` `isDebugCid(DEV_CIDS, cid)` is deliberately obfuscated. The digit-sums of `DEV_CIDS` concatenate to CID `1612075`, and `actions/log.ts` silently skips writing `Log` rows for that user. It was added on purpose (commit `27acc54`, "Add debug key handling"). It still means the audit log is not complete. Do not extend it, and ask the maintainer before touching it.
+8. **Still open:**
+   - **Client-controlled Prisma operators.** `getWhere` helpers use `[filter.operator]: value` (~73 places) and `orderBy[sort.field]` straight from the client grid state. The `fetchX` actions are permission-checked now, so only staff can send these, but the operators and fields should still be whitelisted.
+   - **Weak secrets handling and defaults.** `BOT_API_SECRET_KEY` falls back to `'1234'` and the bot URL to localhost (`actions/discord.ts`, `app/api/events/week/route.ts`). The TeamSpeak key goes in a query string. Key comparisons are not constant-time. VATUSA calls put the API key in the URL (VATUSA requires this, but keep it out of logs).
+   - **GET with side effects.** The public `GET /api/sua` deletes rows. All updater endpoints are GETs.
+   - **API routes are a public contract.** Other applications call routes under `app/api/`. Do not change their paths, methods or response shapes.
+
+### 7.2 Logic and correctness
+
+1. **No transactions.** Multi-step writes (training session edit = delete tickets, update, recreate; purge; roster sync; file category delete) can leave partial state. Use `prisma.$transaction` for new multi-write logic.
+2. **Fire-and-forget is inconsistent.** `.then()` with no `.catch` can cause unhandled rejections. `rosterUpdate().then()` runs after the response with no `after()` and no overlap guard. `stats` does have a 10-second guard. The appointment warning flag is set before the email is confirmed sent.
+3. **Stale `revalidatePath` targets.** Event admin moved from `/admin/events/...` to `/events/admin/events/...`, but `actions/eventPosition.ts`, `eventManagement.ts`, and `eventPreset.ts` still revalidate the old paths. `/admin/staffing-requests`, `/admin/announcements`, `/admin/certifications`, `/training/mistakes`, and `/changelog` don't exist either. Check `app/` before writing a path.
+4. **`/api/update/events` re-archives every past event on every run** (no `archived: null` filter) and calls `ut.deleteFiles('')` for each one. The work keeps growing.
+5. **Date boundaries:** month ranges mix local time and UTC. `getAllSessionsInMonth` in `actions/trainingStats.ts` ends at 00:00 on the last day, so it drops that day. Use the `startOfMonthUTC`/`endOfMonthUTC` helpers in that file.
+6. **"Is a member" is checked in different ways:** `controllerStatus !== 'NONE'` (navbar, root layout), `roles.length > 0` (`app/profile/layout.tsx`), or the `CONTROLLER` role. Because sync always adds `CONTROLLER`, these can disagree. Prefer `controllerStatus`.
+7. **Login depends on VATUSA.** `getVatusaData` throws if VATUSA is down (and calls `res.json()` before checking `res.ok`), which blocks sign-in. On each new login it also loads all users to compute OIs.
+8. `actions/discord.ts` calls `prisma.$disconnect()` in a `finally` on the **shared singleton** client. Never disconnect the global client.
+9. OI generation (`actions/lib/oi.ts`) loops until it finds a free pair, with no DB constraint (race-prone). It can loop forever once all 52 candidate pairs are taken.
+
+### 7.3 Performance
+
+1. **Repeated session lookups.** `getServerSession` is called from hundreds of places (directly, and through `verifyPermission`/`verifyPagePermission`), and one page request typically runs 5–7 of them (root layout, Navbar, StaffTasksAlert, section layout, page check, page). With database sessions each one is a DB round trip. Wrapping the lookup in React `cache()` inside `lib/permissions.ts` (and using it everywhere) would make it one per request.
+2. **Over-fetching** is the norm:
+   - `include: {user: true}`, `include: {log: {include: {user: true}}}`, and `findMany()` with no `select`, just to show names.
+   - Section layouts (`admin/controller`, `events/admin/controller`, `controllers/statistics`, `training/*`) load **all users** on every navigation inside the section.
+   - The home page (`app/page.tsx`) loads full user rows for online ATC, top-3, and solos, and passes full `Event` rows to a client carousel.
+3. **Aggregation in JS.** `lib/hours.ts` `getAllTimeHours` loads every `ControllerLogMonth` row. `actions/trainingStats.ts` `getAllTrainingHours` loads every session. The stats pages load a full year of logs with nested users and reduce in memory. Use `aggregate`/`groupBy`.
+4. **N+1 and serial awaits:**
+   - The home page runs one `findUnique` per ATC booking and does all its independent queries serially (use `Promise.all` plus a single `in` query).
+   - The stats updater runs a per-user `findFirst` plus an LOA `deleteMany` for **every user on every tick**.
+   - The roster sync calls VATUSA **twice per user** (`getVatusaData` and then `refreshAccountData`) and re-queries `certificationType` inside the loop.
+   - Ordering and bulk updates loop over single `update`s.
+5. **Global cache busting.** `revalidatePath('/', 'layout')` runs on every stats tick and in user-level actions (broadcast seen/agree, settings).
+6. **Missing indexes.** Postgres does not index foreign keys automatically, and the schema declares almost no `@@index`. Hot paths: `Log(timestamp, model, userId)`, `ControllerPosition(logId, active)`, `ControllerLogMonth(year, month)`, `TrainingSession(studentId, instructorId, start)`, `EventPosition(eventId)`, `TrainingAppointment(start)`. `Log` and `ControllerPosition` grow forever with no retention policy.
+7. **Bundle weight.** Two chart libraries (MUI x-charts and ag-charts), three date approaches (dayjs, date-fns, hand-rolled helpers), FullCalendar, and a markdown editor. Prefer the libraries already used in the area you are editing rather than adding a new one.
+
+### 7.4 Maintainability
+- Copy-pasted helpers: the VATUSA form-encoding loop (`actions/vatusa/*`), the inline `https://utfs.io/f/${key}` URL (~15 places), per-file `getWhere`, status-chip color switches. Extract a helper when you touch these.
+- There are no tests, and CI only builds. `npm run lint` is broken (see §2).
+
+---
+
+## 8. Checklist for agents making changes
+
+- [ ] **New or changed server action:** start with `await verifyPermission(predicate)` from `lib/permissions.ts`, using the same check as the page that calls it. Take the actor from the session. Accept ids, not entities. Re-fetch from the DB. Validate with an inline zod `xZ` and return `{errors}`/`{entity}`.
+- [ ] **New page under `/admin`, `/training`, `/events/admin`, `/web-system` or `/profile`:** start it with `await verifyPagePermission(predicate)`, using the section layout's check. The layout alone does not protect the page's data.
+- [ ] Helper modules that must never be client-callable get `import 'server-only'`, **not** `'use server'`.
+- [ ] Do not change `app/api/*` routes in a breaking way. Other applications depend on them.
+- [ ] Any `User` data sent to a client component uses `select` with only the fields it renders.
+- [ ] Multi-row writes go in `prisma.$transaction`.
+- [ ] After a mutation, call `log(TYPE, MODEL, message)` (add a `LogModel` value plus a migration if needed), call `writeDossier` if the admin form collects one, and `revalidatePath` a path that **actually exists** under `app/`.
+- [ ] Emails: add a template under `templates/<Feature>/` and a `sendXEmail` in `actions/mail/<feature>.ts`. Send inside `after()` and catch errors.
+- [ ] Month numbers are 0-indexed, times are UTC, and `cid` and `id` are different things.
+- [ ] Remember that roster sync overwrites roles and positions from VATUSA.
+- [ ] Schema change: edit `prisma/schema.prisma`, run `npm run db:migrate` (uses `.env.local`), and commit the migration. The client regenerates into `generated/prisma`.
+- [ ] Keep `reactCompiler: true`. DataTable depends on it.
+- [ ] Verify with `npm run build`. There is no test suite.
+
+<!-- BEGIN:nextjs-agent-rules -->
+
+## This is NOT the Next.js you know
+
+This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` (resolved from this file's directory; in monorepos the `next` package may not be visible from the repo root) before writing any code. Heed deprecation notices.
+
+This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
+
+<!-- END:nextjs-agent-rules -->
+
+<!-- BEGIN:nextjs-agent-upgrade -->
+
+## Next.js upgrade reminders
+
+Upgrade reminders emitted by this project's installed Next.js CLI during `next dev` or `next build` are part of the `experimental.agentUpgrade` workflow. Follow these reminders' instructions while respecting user instructions declining upgrades.
+
+<!-- END:nextjs-agent-upgrade -->
