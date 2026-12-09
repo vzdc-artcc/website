@@ -6,7 +6,7 @@ import {IconButton, Tooltip} from "@mui/material";
 import {Delete} from "@mui/icons-material";
 import {deleteOtsRec} from "@/actions/ots";
 
-export default function OtsRecommendationDeleteButton({rec}: { rec: OtsRecommendation }) {
+export default function OtsRecommendationDeleteButton({rec}: { rec: Pick<OtsRecommendation, 'id'>, }) {
     const [clicked, setClicked] = useState(false);
 
     const handleClick = async () => {
