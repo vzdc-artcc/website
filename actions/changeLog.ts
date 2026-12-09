@@ -5,8 +5,11 @@ import prisma from "@/lib/db";
 import {z} from "zod";
 import {revalidatePath} from "next/cache";
 import {Prisma} from '@/generated/prisma/client'
+import {isWebSystemStaff, verifyPermission} from "@/lib/permissions";
 
 export async function createChangeLog(versionNumber: string, changeLogDetails: string, id?: string) {
+    await verifyPermission(isWebSystemStaff);
+
 
     const changeLogZ = z.object({
         versionNumber: z.string().min(1, {
@@ -99,6 +102,8 @@ export async function createChangeLog(versionNumber: string, changeLogDetails: s
 }
 
 export async function deleteChangeLog(id: string){
+    await verifyPermission(isWebSystemStaff);
+
     await prisma.version.delete({
         where: {id},
         include: {

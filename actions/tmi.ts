@@ -6,8 +6,11 @@ import { authOptions } from '@/auth/auth';
 import { after } from 'next/server';
 import { log } from './log';
 import {TmiCategory, EventTmi} from '@/generated/prisma/client';
+import {isEventStaff, verifyPermission} from '@/lib/permissions';
 
 export const fetchTmis = async (eventId: string): Promise<EventTmi[]> => {
+    await verifyPermission(isEventStaff);
+
     const tmis = await prisma.eventTmi.findMany({
         where: { eventId },
         orderBy: { createdAt: 'asc' },

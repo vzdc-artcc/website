@@ -191,6 +191,8 @@ export const deleteBroadcast = async (id: string) => {
 }
 
 export const deleteStaleBroadcasts = async () => {
+    await verifyPermission(isStaff);
+
     await prisma.changeBroadcast.deleteMany({
         where: {
             timestamp: {

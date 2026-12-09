@@ -485,6 +485,8 @@ export const fetchAllUsers = async () => {
 }
 
 export const fetchCertificationsForUsers = async (userIds: string[]): Promise<Record<string, any[]>> => {
+    await verifyPermission(isEventStaff);
+
     if (!userIds || userIds.length === 0) {
         return {};
     }
@@ -509,6 +511,8 @@ export const fetchCertificationsForUsers = async (userIds: string[]): Promise<Re
 };
 
 export const fetchLastControlledEventForUser = async (userId: string) => {
+    await verifyPermission(isEventStaff);
+
     if (!userId) return null;
 
     const pos = await prisma.eventPosition.findFirst({
@@ -545,6 +549,8 @@ export const fetchLastControlledEventsForUsers = async (userIds: string[]) : Pro
     assignedPosition: string | null;
     eventPositionId: string;
 }>> => {
+    await verifyPermission(isEventStaff);
+
     if (!userIds || userIds.length === 0) return {};
 
     const positions = await prisma.eventPosition.findMany({
