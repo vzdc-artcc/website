@@ -8,10 +8,13 @@ import {writeDossier} from "@/actions/dossier";
 import {log} from "@/actions/log";
 import {revalidatePath} from "next/cache";
 import {authOptions} from "@/auth/auth";
+import {isStaff, verifyPermission} from "@/lib/permissions";
 
 const DEV_MODE = process.env.NODE_ENV === 'development';
 
 export const saveStaffPositions = async (formData: FormData) => {
+    await verifyPermission(isStaff);
+
     const staffPositionsZ = z.object({
         userId: z.string(),
         staffPositions: z.array(z.string()),
@@ -57,6 +60,8 @@ export const saveStaffPositions = async (formData: FormData) => {
 }
 
 export const saveRoles = async (formData: FormData) => {
+    await verifyPermission(isStaff);
+
     const rolesZ = z.object({
         userId: z.string(),
         roles: z.array(z.string()),

@@ -7,10 +7,13 @@ import {log} from "@/actions/log";
 import {revalidatePath} from "next/cache";
 import {OrderItem} from "@/components/Order/OrderList";
 import {FileCategory, HighlightColorType} from "@/generated/prisma/client";
+import {isStaff, verifyPermission} from "@/lib/permissions";
 
 const ut = new UTApi();
 
 export const createOrUpdateFileCategory = async (formData: FormData) => {
+    await verifyPermission(isStaff);
+
     const fileCategoryZ = z.object({
         id: z.string().optional(),
         name: z.string().min(1, 'Name is required').max(100, 'Name is too long'),
@@ -46,6 +49,8 @@ export const createOrUpdateFileCategory = async (formData: FormData) => {
 }
 
 export const updateFileCategoryOrder = async (order: OrderItem[]) => {
+    await verifyPermission(isStaff);
+
     for (const item of order) {
         await prisma.fileCategory.update({
             where: {id: item.id},
@@ -62,6 +67,8 @@ export const updateFileCategoryOrder = async (order: OrderItem[]) => {
 }
 
 export const deleteFileCategory = async (id: string) => {
+    await verifyPermission(isStaff);
+
     const fileCategory = await prisma.fileCategory.findUnique({
         where: {id},
         include: {
@@ -89,6 +96,8 @@ export const deleteFileCategory = async (id: string) => {
 }
 
 export const createOrUpdateFile = async (formData: FormData) => {
+    await verifyPermission(isStaff);
+
     const fileZ = z.object({
         categoryId: z.string(),
         id: z.string().optional(),
@@ -193,6 +202,8 @@ export const createOrUpdateFile = async (formData: FormData) => {
 }
 
 export const updateFileOrder = async (category: FileCategory, order: OrderItem[]) => {
+    await verifyPermission(isStaff);
+
     for (const item of order) {
         await prisma.file.update({
             where: {id: item.id},
@@ -209,6 +220,8 @@ export const updateFileOrder = async (category: FileCategory, order: OrderItem[]
 }
 
 export const deleteFile = async (id: string) => {
+    await verifyPermission(isStaff);
+
     const file = await prisma.file.findUnique({
         where: {id},
         include: {

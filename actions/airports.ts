@@ -4,8 +4,10 @@ import prisma from "@/lib/db";
 import {log} from "@/actions/log";
 import {revalidatePath} from "next/cache";
 import {z} from "zod";
+import {isStaff, verifyPermission} from "@/lib/permissions";
 
 export const upsertInstruction = async (formData: FormData) => {
+    await verifyPermission(isStaff);
 
     const runwayZ = z.object({
         id: z.string().optional(),
@@ -51,6 +53,7 @@ export const upsertInstruction = async (formData: FormData) => {
     return {instruction};
 }
 export const upsertRunway = async (formData: FormData) => {
+    await verifyPermission(isStaff);
 
     const runwayZ = z.object({
         id: z.string().optional(),
@@ -89,6 +92,7 @@ export const upsertRunway = async (formData: FormData) => {
     return {runway};
 }
 export const upsertAirport = async (formData: FormData) => {
+    await verifyPermission(isStaff);
 
     const airportZ = z.object({
         id: z.string().optional(),
@@ -139,6 +143,8 @@ export const upsertAirport = async (formData: FormData) => {
 }
 
 export const upsertTraconGroup = async (formData: FormData) => {
+    await verifyPermission(isStaff);
+
     const traconGroupZ = z.object({
         id: z.string().optional(),
         name: z.string().min(1, "Name must not be empty"),
@@ -171,6 +177,8 @@ export const upsertTraconGroup = async (formData: FormData) => {
 }
 
 export const deleteTraconGroup = async (traconGroupId: string) => {
+    await verifyPermission(isStaff);
+
     const traconGroup = await prisma.traconGroup.delete({
         where: {
             id: traconGroupId,
@@ -182,6 +190,8 @@ export const deleteTraconGroup = async (traconGroupId: string) => {
     return traconGroup;
 }
 export const deleteAirport = async (icao: string) => {
+    await verifyPermission(isStaff);
+
     const airport = await prisma.airport.delete({
         where: {
             icao,
@@ -195,6 +205,8 @@ export const deleteAirport = async (icao: string) => {
 }
 
 export const deleteRunway = async (runwayId: string) => {
+    await verifyPermission(isStaff);
+
     const runway = await prisma.runway.delete({
         where: {
             id: runwayId,
@@ -212,6 +224,8 @@ export const deleteRunway = async (runwayId: string) => {
 }
 
 export const deleteProcedure = async (procedureId: string) => {
+    await verifyPermission(isStaff);
+
     const procedure = await prisma.runwayInstruction.delete({
         where: {
             id: procedureId,

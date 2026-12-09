@@ -11,6 +11,7 @@ import {sendVisitorApplicationAcceptedEmail, sendVisitorApplicationRejectedEmail
 import {GridFilterItem, GridPaginationModel, GridSortModel} from "@mui/x-data-grid";
 import {sendProgressionAssignedEmail} from "@/actions/mail/progression";
 import {formatZuluDate} from "@/lib/date";
+import {isStaff, verifyPermission} from "@/lib/permissions";
 
 export const addVisitingApplication = async (formData: FormData) => {
 
@@ -84,6 +85,8 @@ export const addVisitingApplication = async (formData: FormData) => {
 }
 
 export const addVisitor = async (application: VisitorApplication, user: User) => {
+    await verifyPermission(isStaff);
+
     if (application.status !== "PENDING") return;
 
     const visitorProgression = await prisma.trainingProgression.findFirst({
@@ -131,6 +134,8 @@ export const addVisitor = async (application: VisitorApplication, user: User) =>
 }
 
 export const rejectVisitor = async (application: VisitorApplication, user: User) => {
+    await verifyPermission(isStaff);
+
     if (application.status !== "PENDING") return;
     await prisma.visitorApplication.update({
         where: {
@@ -155,6 +160,8 @@ export const rejectVisitor = async (application: VisitorApplication, user: User)
 }
 
 export const fetchVisitorApplications = async (pagination: GridPaginationModel, sort: GridSortModel, filter?: GridFilterItem) => {
+    await verifyPermission(isStaff);
+
     const orderBy: Prisma.VisitorApplicationOrderByWithRelationInput = {};
     if (sort.length > 0) {
         const sortField = sort[0].field as keyof Prisma.VisitorApplicationOrderByWithRelationInput;

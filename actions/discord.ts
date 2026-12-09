@@ -5,6 +5,7 @@ import {authOptions} from "@/auth/auth";
 import {log} from "@/actions/log";
 import {EventPositionWithSolo} from "@/app/events/admin/events/[id]/manager/page";
 import prisma from "@/lib/db";
+import {isStaff, verifyPermission} from "@/lib/permissions";
 
 const BOT_API_BASE_URL = process.env.BOT_API_BASE_URL || 'http://localhost:5500';
 const BOT_API_SECRET_KEY = process.env.BOT_API_SECRET_KEY || '1234';
@@ -21,7 +22,7 @@ export async function sendAnnouncement(
     title: string,
     body: string,
 ): Promise<SendAnnouncementResult> {
-    const session = await getServerSession(authOptions);
+    const session = await verifyPermission(isStaff);
 
     let authorName: string | undefined;
     let authorRating: number | undefined;

@@ -3,8 +3,11 @@
 import {z} from "zod";
 import prisma from "@/lib/db";
 import {log} from "@/actions/log";
+import {isStaff, verifyPermission} from "@/lib/permissions";
 
 export const updatePrefixes = async (formData: FormData) => {
+    await verifyPermission(isStaff);
+
     const prefixesZ = z.object({
         id: z.string().optional(),
         prefixes: z.array(z.string().toUpperCase()),

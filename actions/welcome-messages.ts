@@ -2,8 +2,11 @@
 
 import prisma from "@/lib/db";
 import {log} from "@/actions/log";
+import {isStaff, verifyPermission} from "@/lib/permissions";
 
 export const updateWelcomeMessages = async (home: string, visitor: string) => {
+    await verifyPermission(isStaff);
+
     await prisma.welcomeMessages.deleteMany();
     await prisma.welcomeMessages.create({
         data: {

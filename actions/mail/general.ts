@@ -4,8 +4,10 @@ import {FROM_EMAIL, mailTransport} from "@/lib/email";
 import {z} from "zod";
 import {log} from "@/actions/log";
 import {customEmail} from "@/templates/CustomEmail";
+import {isStaff, verifyPermission} from "@/lib/permissions";
 
 export const sendMail = async (to: string[], subject: string, replyTo: string, body: string) => {
+    await verifyPermission(isStaff);
 
     const emailZ = z.object({
         to: z.string().array().min(1, "At least one recipient is required"),

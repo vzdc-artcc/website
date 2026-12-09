@@ -8,6 +8,7 @@ import {revalidatePath} from "next/cache";
 import {IncidentReport, Prisma} from "@/generated/prisma/client";
 import {sendIncidentReportClosedEmail} from "@/actions/mail/incident";
 import {GridFilterItem, GridPaginationModel, GridSortModel} from "@mui/x-data-grid";
+import {isStaff, verifyPermission} from "@/lib/permissions";
 
 export const createIncident = async (formData: FormData) => {
     const reportZ = z.object({
@@ -60,6 +61,8 @@ export const createIncident = async (formData: FormData) => {
 }
 
 export const closeIncident = async (report: IncidentReport) => {
+    await verifyPermission(isStaff);
+
     const incident = await prisma.incidentReport.update({
         where: {
             id: report.id,
@@ -81,6 +84,8 @@ export const closeIncident = async (report: IncidentReport) => {
 }
 
 export const fetchIncidents = async (pagination: GridPaginationModel, sort: GridSortModel, filter?: GridFilterItem) => {
+    await verifyPermission(isStaff);
+
     const orderBy: Prisma.IncidentReportOrderByWithRelationInput = {};
     if (sort.length > 0) {
         const sortField = sort[0].field as keyof Prisma.IncidentReportOrderByWithRelationInput;

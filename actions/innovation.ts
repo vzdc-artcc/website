@@ -6,8 +6,11 @@ import {revalidatePath} from "next/cache";
 import {InnovationLabProject} from "@/generated/prisma/client";
 import {z} from "zod";
 import {after} from "next/server";
+import {isStaff, verifyPermission} from "@/lib/permissions";
 
 export const updateInnovationLabProjectOrder = async (items: OrderItem[]) => {
+    await verifyPermission(isStaff);
+
     for (const item of items) {
         await prisma.innovationLabProject.update({
             data: {
@@ -25,6 +28,8 @@ export const updateInnovationLabProjectOrder = async (items: OrderItem[]) => {
 }
 
 export const createOrUpdateInnovationLabProject = async (data: Partial<InnovationLabProject>) => {
+    await verifyPermission(isStaff);
+
     const projectZ = z.object({
         id: z.string().optional(),
         name: z.string().min(1, "Name is required"),
@@ -76,6 +81,8 @@ export const createOrUpdateInnovationLabProject = async (data: Partial<Innovatio
 }
 
 export const deleteInnovationLabProject = async (id: string) => {
+    await verifyPermission(isStaff);
+
     const project = await prisma.innovationLabProject.delete({
         where: {id},
     });

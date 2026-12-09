@@ -9,6 +9,7 @@ import {revalidatePath} from "next/cache";
 import {sendLoaApprovedEmail, sendLoaDeletedEmail, sendLoaDeniedEmail, sendLoaExpiredEmail,} from "@/actions/mail/loa";
 import {GridFilterItem, GridPaginationModel, GridSortModel} from "@mui/x-data-grid";
 import {LOAStatus, Prisma} from "@/generated/prisma/client";
+import {isStaff, verifyPermission} from "@/lib/permissions";
 
 export const createOrUpdateLoa = async (formData: FormData) => {
     const loaZ = z.object({
@@ -99,6 +100,7 @@ export const deleteLoa = async (loaId: string) => {
 }
 
 export const approveLoa = async (loaId: string) => {
+    await verifyPermission(isStaff);
 
     const loa = await prisma.lOA.update({
         where: {
@@ -120,6 +122,7 @@ export const approveLoa = async (loaId: string) => {
 }
 
 export const denyLoa = async (loaId: string) => {
+    await verifyPermission(isStaff);
 
     const loa = await prisma.lOA.update({
         where: {
@@ -175,6 +178,8 @@ export const deleteExpiredLoas = async () => {
 }
 
 export const fetchLoas = async (pagination: GridPaginationModel, sort: GridSortModel, filter?: GridFilterItem) => {
+    await verifyPermission(isStaff);
+
     const orderBy: Prisma.LOAOrderByWithRelationInput = {};
     if (sort.length > 0) {
         const sortField = sort[0].field as keyof Prisma.LOAOrderByWithRelationInput;

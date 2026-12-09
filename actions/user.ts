@@ -9,8 +9,10 @@ import {writeDossier} from "@/actions/dossier";
 import {log} from "@/actions/log";
 import {getController} from "@/actions/vatusa/controller";
 import {after} from "next/server";
+import {isStaff, verifyPermission} from "@/lib/permissions";
 
 export const updateOperatingInitials = async (user: User, initials: string,) => {
+    await verifyPermission(isStaff);
 
     const existing = await prisma.user.findFirst({
         where: {
@@ -39,6 +41,7 @@ export const updateOperatingInitials = async (user: User, initials: string,) => 
 }
 
 export const updateSettings = async (formData: FormData) => {
+    await verifyPermission(isStaff);
 
     const session = await getServerSession(authOptions);
 
