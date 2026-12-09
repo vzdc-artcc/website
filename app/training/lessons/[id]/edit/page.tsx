@@ -25,8 +25,11 @@ import LessonPerformanceIndicatorForm from "@/components/Lesson/LessonPerformanc
 import RosterChangeDeleteButton from "@/components/LessonRosterChange/RosterChangeDeleteButton";
 import RosterChangeForm from "@/components/LessonRosterChange/RosterChangeForm";
 import RosterChangeEditButton from "@/components/LessonRosterChange/RosterChangeEditButton";
+import {isTrainingStaff, verifyPagePermission} from "@/lib/permissions";
 
 export default async function Page(props: { params: Promise<{ id: string, }>, }) {
+    await verifyPagePermission(isTrainingStaff);
+
     const params = await props.params;
 
     const {id} = params;

@@ -4,8 +4,10 @@ import {notFound} from "next/navigation";
 import {MailGroup} from "@/app/admin/mail/page";
 import {Card, CardContent, Typography} from "@mui/material";
 import BroadcastForm from "@/components/Broadcast/BroadcastForm";
+import {isStaff, verifyPagePermission} from "@/lib/permissions";
 
 export default async function Page({params}: { params: Promise<{ id: string, }>, }) {
+    await verifyPagePermission(isStaff);
 
     const {id} = await params;
 

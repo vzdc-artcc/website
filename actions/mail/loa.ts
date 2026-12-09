@@ -1,4 +1,4 @@
-'use server';
+import 'server-only';
 
 import {User} from "next-auth";
 import {LOA} from "@/generated/prisma/client";

@@ -1,14 +1,13 @@
 import React from 'react';
-import {getServerSession} from "next-auth";
-import {authOptions} from "@/auth/auth";
 import prisma from "@/lib/db";
 import {Card, CardContent, Typography} from "@mui/material";
 import LoaForm from "@/components/LOA/LOAForm";
 import ErrorCard from "@/components/Error/ErrorCard";
+import {verifyPagePermission} from "@/lib/permissions";
 
 export default async function Page() {
 
-    const session = await getServerSession(authOptions);
+    const session = await verifyPagePermission();
 
     const loa = await prisma.lOA.findFirst({
         where: {

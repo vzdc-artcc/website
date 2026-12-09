@@ -3,6 +3,7 @@ import prisma from "@/lib/db";
 import {Card, CardContent, Typography} from "@mui/material";
 import MailForm from "@/components/Mail/MailForm";
 import {User} from "next-auth";
+import {isStaff, verifyPagePermission} from "@/lib/permissions";
 
 export type MailGroup = {
     name: string;
@@ -10,6 +11,7 @@ export type MailGroup = {
 }
 
 export default async function Page() {
+    await verifyPagePermission(isStaff);
 
     const users = await prisma.user.findMany({
         where: {

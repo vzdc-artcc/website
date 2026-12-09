@@ -1,7 +1,5 @@
 import React from 'react';
 import prisma from "@/lib/db";
-import {authOptions} from "@/auth/auth";
-import {getServerSession} from "next-auth";
 import {
     Box,
     Button,
@@ -20,10 +18,11 @@ import {
 } from "@mui/material";
 import Link from "next/link";
 import {KeyboardArrowLeft, Visibility} from "@mui/icons-material";
+import {verifyPagePermission} from "@/lib/permissions";
 
 export default async function Page() {
 
-    const session = await getServerSession(authOptions);
+    const session = await verifyPagePermission();
 
     const feedback = await prisma.feedback.findMany({
         where: {

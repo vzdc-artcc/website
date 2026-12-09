@@ -1,4 +1,4 @@
-'use server';
+import 'server-only';
 import {renderToMjml} from "@faire/mjml-react/utils/renderToMjml";
 import mjml2html from "mjml";
 import {MJMLParseResults} from "mjml-core";

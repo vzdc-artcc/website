@@ -6,8 +6,11 @@ import { authOptions } from '@/auth/auth';
 import { after } from 'next/server';
 import { log } from './log';
 import {TmiCategory, EventTmi} from '@/generated/prisma/client';
+import {isEventStaff, verifyPermission} from '@/lib/permissions';
 
 export const fetchTmis = async (eventId: string): Promise<EventTmi[]> => {
+    await verifyPermission(isEventStaff);
+
     const tmis = await prisma.eventTmi.findMany({
         where: { eventId },
         orderBy: { createdAt: 'asc' },
@@ -22,7 +25,7 @@ export const addTmi = async (eventId: string, formData: FormData, admin?: boolea
     if (!session?.user) {
         return { errors: [{ message: 'You must be logged in to perform this action' }] };
     }
-    const allowed = session.user.roles.includes('STAFF') || session.user.roles.includes('EVENT_STAFF') || admin;
+    const allowed = session.user.roles.includes('STAFF') || session.user.roles.includes('EVENT_STAFF');
     if (!allowed) return { errors: [{ message: 'You do not have permission to perform this action' }] };
 
     const text = (formData.get('text') as string) || '';
@@ -54,7 +57,7 @@ export const addTmi = async (eventId: string, formData: FormData, admin?: boolea
 export const updateTmi = async (tmiId: string, formData: FormData, admin?: boolean) => {
     const session = await getServerSession(authOptions);
     if (!session?.user) return { errors: [{ message: 'You must be logged in to perform this action' }] };
-    const allowed = session.user.roles.includes('STAFF') || session.user.roles.includes('EVENT_STAFF') || admin;
+    const allowed = session.user.roles.includes('STAFF') || session.user.roles.includes('EVENT_STAFF');
     if (!allowed) return { errors: [{ message: 'You do not have permission to perform this action' }] };
 
     const text = (formData.get('text') as string) || '';
@@ -84,7 +87,7 @@ export const deleteTmi = async (tmiId: string, admin?: boolean) => {
     
     const session = await getServerSession(authOptions);
     if (!session?.user) return { errors: [{ message: 'You must be logged in to perform this action' }] };
-    const allowed = session.user.roles.includes('STAFF') || session.user.roles.includes('EVENT_STAFF') || admin;
+    const allowed = session.user.roles.includes('STAFF') || session.user.roles.includes('EVENT_STAFF');
     if (!allowed) return { errors: [{ message: 'You do not have permission to perform this action' }] };
 
     try {

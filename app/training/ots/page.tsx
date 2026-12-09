@@ -23,8 +23,10 @@ import OtsRecommendationDeleteButton from "@/components/OtsRecommendation/OtsRec
 import Link from "next/link";
 import {Add} from "@mui/icons-material";
 import {formatZuluDate, getTimeIn} from "@/lib/date";
+import {isTrainingStaff, verifyPagePermission} from "@/lib/permissions";
 
 export default async function Page() {
+    await verifyPagePermission(isTrainingStaff);
 
     const otsRecommendations = await prisma.otsRecommendation.findMany({
         orderBy: {

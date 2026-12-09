@@ -1,12 +1,11 @@
 import React from 'react';
-import {getServerSession} from "next-auth";
-import {authOptions} from "@/auth/auth";
 import {Card, CardContent, Typography} from "@mui/material";
 import TrainingSessionTable from "@/components/TrainingSession/TrainingSessionTable";
+import {verifyPagePermission} from "@/lib/permissions";
 
 export default async function Page() {
 
-    const session = await getServerSession(authOptions);
+    const session = await verifyPagePermission();
 
     return session && (
         <Card>

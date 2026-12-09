@@ -2,13 +2,13 @@ import React from 'react';
 import {Card, CardContent, Typography} from "@mui/material";
 import TrainingAssignmentForm from "@/components/TrainingAssignment/TrainingAssignmentForm";
 import prisma from "@/lib/db";
-import {getServerSession, User} from "next-auth";
-import {authOptions} from "@/auth/auth";
+import {User} from "next-auth";
 import {permanentRedirect} from "next/navigation";
+import {isTrainingStaff, verifyPagePermission} from "@/lib/permissions";
 
 export default async function Page() {
 
-    const session = await getServerSession(authOptions);
+    const session = await verifyPagePermission(isTrainingStaff);
 
     if (!session || (!session.user.staffPositions.includes("TA") && !session.user.staffPositions.includes("ATA"))) {
         permanentRedirect('/training/assignments');

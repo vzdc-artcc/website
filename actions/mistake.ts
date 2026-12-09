@@ -6,8 +6,11 @@ import {revalidatePath} from "next/cache";
 import {z} from "zod";
 import {GridFilterItem, GridPaginationModel, GridSortModel} from "@mui/x-data-grid";
 import {Prisma} from "@/generated/prisma/client";
+import {isTrainingStaff, verifyPermission} from "@/lib/permissions";
 
 export const deleteMistake = async (id: string) => {
+    await verifyPermission(isTrainingStaff);
+
     const mistake = await prisma.commonMistake.delete({
         where: {
             id,
@@ -19,6 +22,8 @@ export const deleteMistake = async (id: string) => {
 }
 
 export const createOrUpdateMistake = async (formData: FormData) => {
+    await verifyPermission(isTrainingStaff);
+
     const mistakeZ = z.object({
         name: z.string().min(1, "Name is required"),
         facility: z.string().optional(),
@@ -69,6 +74,8 @@ export const createOrUpdateMistake = async (formData: FormData) => {
 }
 
 export const fetchCommonMistakes = async (pagination: GridPaginationModel, sort: GridSortModel, filter?: GridFilterItem) => {
+    await verifyPermission(isTrainingStaff);
+
     const orderBy: Prisma.CommonMistakeOrderByWithRelationInput = {};
     if (sort.length > 0) {
         const sortField = sort[0].field as keyof Prisma.CommonMistakeOrderByWithRelationInput;

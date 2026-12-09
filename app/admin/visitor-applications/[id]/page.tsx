@@ -6,8 +6,11 @@ import VisitorApplicationDecisionForm from "@/components/VisitorApplication/Visi
 import {VisitorApplicationStatus} from "@/generated/prisma/client";
 import {getRating} from "@/lib/vatsim";
 import {User} from "next-auth";
+import {isStaff, verifyPagePermission} from "@/lib/permissions";
 
 export default async function Page(props: { params: Promise<{ id: string }> }) {
+    await verifyPagePermission(isStaff);
+
     const params = await props.params;
 
     const {id} = params;

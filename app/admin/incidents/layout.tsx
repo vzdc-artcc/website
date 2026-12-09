@@ -1,7 +1,10 @@
 import React from 'react';
 import {Stack, Typography} from "@mui/material";
+import {isStaff, verifyPagePermission} from "@/lib/permissions";
 
 export default async function Layout({children}: { children: React.ReactNode }) {
+    await verifyPagePermission(isStaff);
+
     return (
         <Stack direction="column" spacing={1}>
             <Typography

@@ -1,15 +1,14 @@
 import React from 'react';
 import {Card, CardContent, IconButton, Stack, Tooltip, Typography} from "@mui/material";
 import ProfileEditCard from "@/components/Profile/ProfileEditCard";
-import {getServerSession} from "next-auth";
-import {authOptions} from "@/auth/auth";
 import {ArrowBack} from "@mui/icons-material";
 import Link from "next/link";
+import {verifyPagePermission} from "@/lib/permissions";
 
 
 export default async function Page() {
 
-    const session = await getServerSession(authOptions);
+    const session = await verifyPagePermission();
 
     if (session?.user.noEditProfile) {
         return (

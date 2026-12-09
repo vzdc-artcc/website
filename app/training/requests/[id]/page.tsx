@@ -11,8 +11,11 @@ import TrainingAssignmentForm from "@/components/TrainingAssignment/TrainingAssi
 import {getRating} from "@/lib/vatsim";
 import TrainingAssignmentToggleExpressInterestButton
     from "@/components/TrainingAssignment/TrainingAssignmentToggleExpressInterestButton";
+import {isTrainingStaff, verifyPagePermission} from "@/lib/permissions";
 
 export default async function Page(props: { params: Promise<{ id: string, }> }) {
+    await verifyPagePermission(isTrainingStaff);
+
     const params = await props.params;
 
     const {id} = params;

@@ -19,8 +19,11 @@ import Link from "next/link";
 import {Edit} from "@mui/icons-material";
 import RunwayDeleteButton from "@/components/Airports/RunwayDeleteButton";
 import RunwayForm from "@/components/Airports/RunwayForm";
+import {isStaff, verifyPagePermission} from "@/lib/permissions";
 
 export default async function Page(props: { params: Promise<{ airportId: string, }>, }) {
+    await verifyPagePermission(isStaff);
+
     const params = await props.params;
 
     const {airportId} = params;

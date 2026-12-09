@@ -10,8 +10,11 @@ import {revalidatePath} from "next/cache";
 import {GridFilterItem, GridPaginationModel, GridSortModel} from "@mui/x-data-grid";
 import {Prisma} from "@/generated/prisma/client";
 import {handleAgreeBroadcast} from "@/actions/broadcastViewer";
+import {isStaff, verifyPermission} from "@/lib/permissions";
 
 export const fetchBroadcasts = async (pagination: GridPaginationModel, sort: GridSortModel, filter?: GridFilterItem) => {
+    await verifyPermission(isStaff);
+
     let orderBy: Prisma.ChangeBroadcastOrderByWithRelationInput = {};
     if (sort.length > 0) {
         if (sort[0].field === 'file') {
@@ -76,6 +79,8 @@ const getWhere = (filter?: GridFilterItem) => {
 }
 
 export const createOrUpdateBroadcast = async (formData: FormData) => {
+    await verifyPermission(isStaff);
+
     const broadcastZ = z.object({
         id: z.string().optional(),
         title: z.string().min(1, 'Title must be at least 1 character long.'),
@@ -170,6 +175,8 @@ export const createOrUpdateBroadcast = async (formData: FormData) => {
 }
 
 export const deleteBroadcast = async (id: string) => {
+    await verifyPermission(isStaff);
+
     const broadcast = await prisma.changeBroadcast.delete({
         where: {
             id,
@@ -184,6 +191,8 @@ export const deleteBroadcast = async (id: string) => {
 }
 
 export const deleteStaleBroadcasts = async () => {
+    await verifyPermission(isStaff);
+
     await prisma.changeBroadcast.deleteMany({
         where: {
             timestamp: {

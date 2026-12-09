@@ -8,6 +8,7 @@ import {revalidatePath} from 'next/cache';
 import {LogModel} from '@/generated/prisma/client';
 import {getServerSession} from 'next-auth';
 import {authOptions} from '@/auth/auth';
+import {isEventStaff} from '@/lib/permissions';
 
 const ut = new UTApi();
 
@@ -128,6 +129,16 @@ export const deleteOpsPlanFile = async (id: string) => {
 };
 
 export const fetchOpsPlanFiles = async (eventId?: string) => {
+    const session = await getServerSession(authOptions);
+
+    // files are public only on a published ops plan (/events/[id]/ops)
+    if (!session?.user || !isEventStaff(session.user)) {
+        const event = eventId ? await prisma.event.findUnique({ where: { id: eventId } }) : null;
+        if (!event?.opsPlanPublished || event.hidden || event.archived) {
+            return [];
+        }
+    }
+
     if (!eventId) {
         return prisma.opsPlanFile.findMany({ orderBy: { updatedAt: 'desc' } });
     }

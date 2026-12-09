@@ -7,8 +7,10 @@ import {after} from "next/server";
 import {log} from "./log";
 import {z} from "zod";
 import {revalidatePath} from "next/cache";
+import {isEventStaff, verifyPermission} from "@/lib/permissions";
 
 export const fetchEventPresets = async (pagination: GridPaginationModel, sort: GridSortModel, filter?: GridFilterItem) => {
+    await verifyPermission(isEventStaff);
 
     const orderBy: Prisma.EventPositionPresetOrderByWithRelationInput = {};
 
@@ -55,6 +57,8 @@ const getWhere = (filter?: GridFilterItem): Prisma.EventPositionPresetWhereInput
 }
 
 export const deleteEventPreset = async (id: string) => {
+    await verifyPermission(isEventStaff);
+
     const positionPreset = await prisma.eventPositionPreset.delete({
         where: {
             id,
@@ -69,6 +73,7 @@ export const deleteEventPreset = async (id: string) => {
 }
 
 export const createOrUpdateEventPreset = async (formData: FormData) => {
+    await verifyPermission(isEventStaff);
 
     const presetZ = z.object({
         id: z.string().optional(),

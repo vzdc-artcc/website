@@ -1,4 +1,4 @@
-'use server';
+import 'server-only';
 
 import {Lesson, OtsRecommendation, TrainingSession} from "@/generated/prisma/client";
 import {User} from "next-auth";

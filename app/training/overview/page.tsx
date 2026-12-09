@@ -18,10 +18,12 @@ import prisma from "@/lib/db";
 import {TRAINING_ONLY_LOG_MODELS} from "@/lib/log";
 import {Lesson} from "@/generated/prisma/client";
 import {Info, PendingOutlined} from "@mui/icons-material";
+import {isTrainingStaff, verifyPagePermission} from "@/lib/permissions";
 
 const TRAINING_ENVIRONMENTS = process.env.TRAINING_ENVIRONMENTS?.split(",") || ["ERR-CONFIG"];
 
 export default async function Page() {
+    await verifyPagePermission(isTrainingStaff);
 
     const now = new Date();
     const users = await prisma.user.findMany();

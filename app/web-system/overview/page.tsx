@@ -14,8 +14,10 @@ import {
 } from "@mui/material";
 import prisma from "@/lib/db";
 import {getChipColor, getMinutesAgo, getTimeAgo} from "@/lib/date";
+import {isWebSystemStaff, verifyPagePermission} from "@/lib/permissions";
 
 export default async function Page() {
+    await verifyPagePermission(isWebSystemStaff);
 
 
     const recentLogs = await prisma.log.findMany({

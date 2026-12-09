@@ -80,7 +80,7 @@ export default async function ProgressionCard({user}: { user: User }) {
                         </>
                     ))}
                     {!user.noForceProgressionFinish && allRequiredCompleted && <Grid size={11} sx={{mt: 2,}}>
-                        <ProgressionCompleteButton user={user} progression={status[0].progression}/>
+                        <ProgressionCompleteButton/>
                         <Typography variant="subtitle2" sx={{mt: 1,}}>Even though you meet all the requirements to
                             complete this progression, we strongly encourage you to complete all of the optional steps
                             to reinforce your understanding. The next progression (if applicable) will automatically be

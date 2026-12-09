@@ -4,8 +4,10 @@ import Link from "next/link";
 import {Add} from "@mui/icons-material";
 import BroadcastTable from "@/components/Broadcast/BroadcastTable";
 import {deleteStaleBroadcasts} from "@/actions/broadcast";
+import {isStaff, verifyPagePermission} from "@/lib/permissions";
 
 export default async function Page() {
+    await verifyPagePermission(isStaff);
 
     await deleteStaleBroadcasts();
 

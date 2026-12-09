@@ -1,12 +1,12 @@
 import prisma from "@/lib/db";
 import {getVatusaData} from "@/auth/vatsimProvider";
 import {User} from "next-auth";
-import {refreshAccountData} from "@/actions/user";
+import {refreshAccountData} from "@/lib/user";
 import {updateSyncTime} from "@/actions/lib/sync";
 import {getOperatingInitials} from "@/actions/lib/oi";
 import {getRating} from "@/lib/vatsim";
 import {sendProgressionAssignedEmail} from "@/actions/mail/progression";
-import {assignNextProgressionOrRemove, getProgressionStatus} from "@/actions/progressionAssignment";
+import {assignNextProgressionOrRemove, getProgressionStatus} from "@/lib/progression";
 import {verifyUpdaterKey} from "@/lib/update";
 import {NextRequest} from "next/server";
 

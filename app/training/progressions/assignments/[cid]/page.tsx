@@ -7,8 +7,10 @@ import prisma from "@/lib/db";
 import {TrainingProgression} from "@/generated/prisma/client";
 import {notFound} from "next/navigation";
 import ProgressionAssignmentForm from "@/components/ProgressionAssignment/ProgressionAssignmentForm";
+import {isTrainingStaff, verifyPagePermission} from "@/lib/permissions";
 
 export default async function Page({params}: { params: Promise<{ cid: string }> }) {
+    await verifyPagePermission(isTrainingStaff);
 
     const {cid} = await params;
 

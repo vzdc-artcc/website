@@ -3,8 +3,10 @@ import {Card, CardContent, Typography} from "@mui/material";
 import BroadcastForm from "@/components/Broadcast/BroadcastForm";
 import prisma from "@/lib/db";
 import {MailGroup} from "@/app/admin/mail/page";
+import {isStaff, verifyPagePermission} from "@/lib/permissions";
 
 export default async function Page() {
+    await verifyPagePermission(isStaff);
 
     const users = await prisma.user.findMany({
         where: {

@@ -6,8 +6,11 @@ import prisma from "@/lib/db";
 import {log} from "@/actions/log";
 import {z} from "zod";
 import {revalidatePath} from "next/cache";
+import {isStaff, isTrainingStaff, verifyPermission} from "@/lib/permissions";
 
 export const createOrUpdateTrainingProgression = async (formData: FormData) => {
+    await verifyPermission(isStaff);
+
     const trainingProgressionZ = z.object({
         id: z.string().optional(),
         name: z.string().min(1, {
@@ -64,6 +67,8 @@ export const createOrUpdateTrainingProgression = async (formData: FormData) => {
 }
 
 export const fetchTrainingProgressions = async (pagination: GridPaginationModel, sort: GridSortModel, filter?: GridFilterItem) => {
+    await verifyPermission(isTrainingStaff);
+
     const orderBy: Prisma.TrainingProgressionOrderByWithRelationInput = {};
 
     if (sort.length > 0) {
@@ -180,6 +185,8 @@ const getWhere = (filter?: GridFilterItem): Prisma.TrainingProgressionWhereInput
 }
 
 export const deleteTrainingProgression = async (id: string) => {
+    await verifyPermission(isStaff);
+
     const tp = await prisma.trainingProgression.delete({
         where: {id},
     });

@@ -1,6 +1,4 @@
 import React from 'react';
-import {getServerSession} from "next-auth";
-import {authOptions} from "@/auth/auth";
 import prisma from "@/lib/db";
 import {
     Box,
@@ -18,10 +16,11 @@ import {
 import {formatTimezoneDate} from "@/lib/date";
 import {KeyboardArrowLeft} from "@mui/icons-material";
 import Link from "next/link";
+import {verifyPagePermission} from "@/lib/permissions";
 
 export default async function Page() {
 
-    const session = await getServerSession(authOptions);
+    const session = await verifyPagePermission();
 
     const events = await prisma.eventPosition.findMany({
         where: {

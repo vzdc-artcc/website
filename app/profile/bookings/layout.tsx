@@ -1,8 +1,11 @@
 import React from 'react';
 import {Accordion, AccordionDetails, AccordionSummary, Stack, Typography} from "@mui/material";
 import {ExpandMore, Info} from "@mui/icons-material";
+import {verifyPagePermission} from "@/lib/permissions";
 
 export default async function Layout({children}: { children: React.ReactNode }) {
+    await verifyPagePermission();
+
     return (
         <Stack direction="column" spacing={2}>
             <Accordion>

@@ -4,8 +4,10 @@ import {Box, Card, CardContent, Grid, Stack, Tooltip, Typography} from "@mui/mat
 import Link from "next/link";
 import OperatingInitialAssignmentItem from '@/components/OperatingInitials/OperatingInitialAssignmentItem';
 import {User} from 'next-auth';
+import {isStaff, verifyPagePermission} from "@/lib/permissions";
 
 export default async function Page() {
+    await verifyPagePermission(isStaff);
 
     const allControllers = await prisma.user.findMany({
         where: {

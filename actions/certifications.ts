@@ -5,8 +5,10 @@ import prisma from "@/lib/db";
 import {revalidatePath} from "next/cache";
 import {writeDossier} from "@/actions/dossier";
 import {log} from "@/actions/log";
+import {isStaff, isTrainingStaff, verifyPermission} from "@/lib/permissions";
 
 export const saveCertifications = async (cid: string, certifications: Certification[], dossierMessage: string) => {
+    await verifyPermission(isTrainingStaff);
 
     const user = await prisma.user.findUnique({
         where: {
@@ -48,6 +50,9 @@ export const saveCertifications = async (cid: string, certifications: Certificat
 }
 
 export const fetchCertifications = async (cid: string) => {
+    // used by onboarding to show the user's own certifications
+    await verifyPermission((user) => user.cid === cid || isStaff(user));
+
     const user = await prisma.user.findUnique({
         where: {
             cid,

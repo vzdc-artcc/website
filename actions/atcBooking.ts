@@ -3,8 +3,25 @@
 import {AtcBooking} from "@/lib/atcBooking";
 import {revalidatePath} from "next/cache";
 import prisma from "@/lib/db";
+import {User} from "next-auth";
+import {isTrainingStaff, verifyPermission} from "@/lib/permissions";
 
 const {ATC_BOOKING_TOKEN: token} = process.env;
+
+// training bookings are made by the training staff for training appointments, every other booking must be your own
+const canModifyBooking = (user: User, booking: { cid: number, type?: string, }) => {
+    return booking.type === 'training' ? isTrainingStaff(user) : Number(user.cid) === Number(booking.cid);
+}
+
+const getBooking = async (id: number) => {
+    const booking = await fetchAtcBooking(id) as AtcBooking | AtcBooking[] | string;
+
+    if (typeof booking === 'string') {
+        return null;
+    }
+
+    return Array.isArray(booking) ? booking[0] || null : booking;
+}
 
 export const fetchTrainingBooking = async (id: string): Promise<AtcBooking | null> => {
     const res = await fetch(`https://atc-bookings.vatsim.net/api/booking/${id}`, {
@@ -79,7 +96,17 @@ export const fetchAtcBooking = async (id: number): Promise<AtcBooking | string> 
 export const createOrUpdateAtcBooking = async (
     booking: Omit<AtcBooking, 'id'> & { id?: number },
 ): Promise<AtcBooking | string> => {
+    const session = await verifyPermission((user) => canModifyBooking(user, booking));
+
     const isUpdate = typeof booking.id === 'number';
+
+    if (isUpdate) {
+        const oldBooking = await getBooking(booking.id as number);
+
+        if (oldBooking && !canModifyBooking(session.user, oldBooking)) {
+            return 'You do not have permission to edit this booking.';
+        }
+    }
     const url = isUpdate
         ? `https://atc-bookings.vatsim.net/api/booking/${booking.id}`
         : `https://atc-bookings.vatsim.net/api/booking`;
@@ -145,6 +172,14 @@ export const createOrUpdateAtcBooking = async (
 }
 
 export const deleteAtcBooking = async (id: string): Promise<boolean> => {
+    const session = await verifyPermission();
+
+    const booking = await getBooking(Number(id));
+
+    if (!booking || !canModifyBooking(session.user, booking)) {
+        return false;
+    }
+
     const res = await fetch(`https://atc-bookings.vatsim.net/api/booking/${id}`, {
         method: 'DELETE',
         headers: {

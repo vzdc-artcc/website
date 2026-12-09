@@ -1,4 +1,4 @@
-'use server';
+import 'server-only';
 import {User} from "next-auth";
 import {FROM_EMAIL, mailTransport} from "@/lib/email";
 import {Feedback} from "@/generated/prisma/client";

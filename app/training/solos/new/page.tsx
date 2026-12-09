@@ -5,8 +5,10 @@ import SoloForm from "@/components/SoloCertification/SoloForm";
 import {getServerSession, User} from "next-auth";
 import {authOptions} from "@/auth/auth";
 import ErrorCard from "@/components/Error/ErrorCard";
+import {isTrainingStaff, verifyPagePermission} from "@/lib/permissions";
 
 export default async function Page() {
+    await verifyPagePermission(isTrainingStaff);
 
     const controllers = await prisma.user.findMany({
         orderBy: {

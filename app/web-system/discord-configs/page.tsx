@@ -24,8 +24,11 @@ import ChannelDeleteButton from "@/components/DiscordConfig/ChannelDeleteButton"
 import DiscordConfigDeleteButton from "@/components/DiscordConfig/DiscordConfigDeleteButton";
 import RoleDeleteButton from "@/components/DiscordConfig/RoleDeleteButton";
 import CategoryDeleteButton from "@/components/DiscordConfig/CategoryDeleteButton";
+import {isWebSystemStaff, verifyPagePermission} from "@/lib/permissions";
 
 export default async function Page() {
+    await verifyPagePermission(isWebSystemStaff);
+
     const configs = await prisma.discordConfig.findMany({
         orderBy: { guildId: "asc" },
         include: { channels: true, roles: true, categories: true },

@@ -7,8 +7,11 @@ import {
     Typography
 } from "@mui/material";
 import DiscordRoleForm from "@/components/DiscordConfig/DiscordRoleForm";
+import {isWebSystemStaff, verifyPagePermission} from "@/lib/permissions";
 
 export default async function Page(props: { params: Promise<{ roleId: string, }>, }) {
+    await verifyPagePermission(isWebSystemStaff);
+
     const params = await props.params;
 
     const {roleId} = params;

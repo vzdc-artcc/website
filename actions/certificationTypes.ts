@@ -6,8 +6,11 @@ import prisma from "@/lib/db";
 import {revalidatePath} from "next/cache";
 import {log} from "@/actions/log";
 import {OrderItem} from "@/components/Order/OrderList";
+import {isStaff, verifyPermission} from "@/lib/permissions";
 
 export const createOrUpdateCertificationType = async (formData: FormData) => {
+    await verifyPermission(isStaff);
+
     const certificationTypeZ = z.object({
         id: z.string().optional(),
         name: z.string().min(1, "Name is required").max(20, "Name cannot be longer than 20 characters"),
@@ -72,6 +75,8 @@ export const createOrUpdateCertificationType = async (formData: FormData) => {
 }
 
 export const updateCertificationTypeOrder = async (items: OrderItem[]) => {
+    await verifyPermission(isStaff);
+
     for (const item of items) {
         await prisma.certificationType.update({
             data: {
@@ -90,6 +95,8 @@ export const updateCertificationTypeOrder = async (items: OrderItem[]) => {
 }
 
 export const deleteCertificationType = async (id: string) => {
+    await verifyPermission(isStaff);
+
     revalidatePath('/admin/certifications');
     const data = await prisma.certificationType.delete({
         where: {

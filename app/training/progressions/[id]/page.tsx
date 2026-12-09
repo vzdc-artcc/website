@@ -16,8 +16,10 @@ import {
 import {ArrowBack, ArrowDownward, Circle, Done} from "@mui/icons-material";
 import {TrainingProgressionStepWithLesson} from "@/components/TrainingProgressionStep/TrainingProgressionStepForm";
 import Link from "next/link";
+import {isTrainingStaff, verifyPagePermission} from "@/lib/permissions";
 
 export default async function Page({params}: { params: Promise<{ id: string }> }) {
+    await verifyPagePermission(isTrainingStaff);
 
     const {id} = await params;
 

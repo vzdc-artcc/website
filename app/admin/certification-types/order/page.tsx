@@ -3,8 +3,10 @@ import prisma from "@/lib/db";
 import {Card, CardContent, Typography} from "@mui/material";
 import OrderList from "@/components/Order/OrderList";
 import {updateCertificationTypeOrder} from "@/actions/certificationTypes";
+import {isStaff, verifyPagePermission} from "@/lib/permissions";
 
 export default async function Page() {
+    await verifyPagePermission(isStaff);
 
     const certificationTypes = await prisma.certificationType.findMany({
         orderBy: {

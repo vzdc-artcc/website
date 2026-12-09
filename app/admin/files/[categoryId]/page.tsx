@@ -5,8 +5,11 @@ import {notFound} from "next/navigation";
 import FileCategoryForm from "@/components/Files/FileCategoryForm";
 import FileTable from "@/components/Files/FileTable";
 import FileForm from "@/components/Files/FileForm";
+import {isStaff, verifyPagePermission} from "@/lib/permissions";
 
 export default async function Page(props: { params: Promise<{ categoryId: string }> }) {
+    await verifyPagePermission(isStaff);
+
     const params = await props.params;
 
     const fileCategory = await prisma.fileCategory.findUnique({

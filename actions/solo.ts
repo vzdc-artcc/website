@@ -9,8 +9,10 @@ import {sendSoloAddedEmail, sendSoloDeletedEmail, sendSoloExpiredEmail} from "@/
 import {User} from "next-auth";
 import {Prisma} from "@/generated/prisma/client";
 import {GridFilterItem, GridPaginationModel, GridSortModel} from "@mui/x-data-grid";
+import {isTrainingStaff, verifyPermission} from "@/lib/permissions";
 
 export const addSolo = async (formData: FormData) => {
+    await verifyPermission((user) => user.roles.includes("INSTRUCTOR") || user.staffPositions.includes("WM"));
 
     const soloZ = z.object({
         controller: z.string(),
@@ -79,6 +81,8 @@ export const addSolo = async (formData: FormData) => {
 }
 
 export const deleteSolo = async (id: string) => {
+    await verifyPermission(isTrainingStaff);
+
     const ss = await prisma.soloCertification.delete({
         where: {
             id,
@@ -184,6 +188,8 @@ export const deleteExpiredSolos = async () => {
 }
 
 export const fetchSoloCertifications = async (pagination: GridPaginationModel, sort: GridSortModel, filter?: GridFilterItem) => {
+    await verifyPermission(isTrainingStaff);
+
     const orderBy: Prisma.SoloCertificationOrderByWithRelationInput = {};
     if (sort.length > 0) {
         const sortField = sort[0].field as keyof Prisma.SoloCertificationOrderByWithRelationInput;

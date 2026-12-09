@@ -8,6 +8,8 @@ import {log} from "@/actions/log";
 import {sendNewFeedbackEmail} from "@/actions/mail/feedback";
 import {User} from "next-auth";
 import {GridFilterItem, GridPaginationModel, GridSortModel} from "@mui/x-data-grid";
+import {isStaff, verifyPermission} from "@/lib/permissions";
+import {validateCaptcha} from "@/actions/captcha";
 
 const operatorMapping: { [key: string]: keyof Prisma.IntFilter } = {
     '=': 'equals',
@@ -18,6 +20,11 @@ const operatorMapping: { [key: string]: keyof Prisma.IntFilter } = {
 };
 
 export const submitFeedback = async (formData: FormData) => {
+    const session = await verifyPermission();
+
+    if (!(await validateCaptcha(formData.get('recaptchaToken') as string))) {
+        return {errors: [{message: "Recaptcha validation failed"}]};
+    }
 
     const feedbackZ = z.object({
         pilotId: z.string().min(1),
@@ -31,7 +38,7 @@ export const submitFeedback = async (formData: FormData) => {
     });
 
     const result = feedbackZ.safeParse({
-        pilotId: formData.get('pilotId') as string,
+        pilotId: session.user.id,
         pilotCallsign: formData.get('pilotCallsign') as string,
         controllerId: formData.get('controllerId') as string,
         controllerPosition: formData.get('controllerPosition') as string,
@@ -72,6 +79,8 @@ export const submitFeedback = async (formData: FormData) => {
 }
 
 export const releaseFeedback = async (feedback: Feedback) => {
+    await verifyPermission(isStaff);
+
     const releasedFeedback = await prisma.feedback.update({
         where: {
             id: feedback.id,
@@ -94,6 +103,8 @@ export const releaseFeedback = async (feedback: Feedback) => {
 }
 
 export const stashFeedback = async (feedback: Feedback) => {
+    await verifyPermission(isStaff);
+
     const stashedFeedback = await prisma.feedback.update({
         where: {
             id: feedback.id,
@@ -112,6 +123,8 @@ export const stashFeedback = async (feedback: Feedback) => {
 }
 
 export const fetchFeedback = async (pagination: GridPaginationModel, sort: GridSortModel, filter?: GridFilterItem) => {
+    await verifyPermission(isStaff);
+
     const orderBy: Prisma.FeedbackOrderByWithRelationInput = {};
     if (sort.length > 0) {
         const sortField = sort[0].field as keyof Prisma.FeedbackOrderByWithRelationInput;

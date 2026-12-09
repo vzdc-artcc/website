@@ -1,7 +1,10 @@
 import EventPositionPresetForm from "@/components/EventPositionPreset/EventPositionPresetForm";
 import { Card, CardContent, Typography } from "@mui/material";
+import {isEventStaff, verifyPagePermission} from "@/lib/permissions";
 
 export default async function Page() {
+    await verifyPagePermission(isEventStaff);
+
     return (
         <Card>
             <CardContent>

@@ -2,13 +2,13 @@
 
 import {z} from "zod";
 import prisma from "@/lib/db";
-import {getServerSession, User} from "next-auth";
-import {authOptions} from "@/auth/auth";
+import {User} from "next-auth";
 import {log} from "@/actions/log";
 import {revalidatePath} from "next/cache";
 import {sendLoaApprovedEmail, sendLoaDeletedEmail, sendLoaDeniedEmail, sendLoaExpiredEmail,} from "@/actions/mail/loa";
 import {GridFilterItem, GridPaginationModel, GridSortModel} from "@mui/x-data-grid";
 import {LOAStatus, Prisma} from "@/generated/prisma/client";
+import {isStaff, verifyPermission} from "@/lib/permissions";
 
 export const createOrUpdateLoa = async (formData: FormData) => {
     const loaZ = z.object({
@@ -41,12 +41,13 @@ export const createOrUpdateLoa = async (formData: FormData) => {
         return {errors: result.error.issues};
     }
 
-    const session = await getServerSession(authOptions);
+    const session = await verifyPermission((user) => !user.noRequestLoas);
 
     if (result.data.loaId && session) {
         const loa = await prisma.lOA.update({
             where: {
                 id: result.data.loaId,
+                userId: session.user.id,
             },
             data: {
                 start: result.data.start,
@@ -79,6 +80,19 @@ export const createOrUpdateLoa = async (formData: FormData) => {
 }
 
 export const deleteLoa = async (loaId: string) => {
+    const session = await verifyPermission();
+
+    const oldLoa = await prisma.lOA.findUnique({
+        where: {
+            id: loaId,
+        },
+    });
+
+    // users can only delete their own LOA, staff can delete any LOA
+    if (oldLoa?.userId !== session.user.id && !isStaff(session.user)) {
+        throw new Error('You do not have permission to perform this action.');
+    }
+
     const loa = await prisma.lOA.update({
         data: {
             status: "INACTIVE",
@@ -99,6 +113,7 @@ export const deleteLoa = async (loaId: string) => {
 }
 
 export const approveLoa = async (loaId: string) => {
+    await verifyPermission(isStaff);
 
     const loa = await prisma.lOA.update({
         where: {
@@ -120,6 +135,7 @@ export const approveLoa = async (loaId: string) => {
 }
 
 export const denyLoa = async (loaId: string) => {
+    await verifyPermission(isStaff);
 
     const loa = await prisma.lOA.update({
         where: {
@@ -175,6 +191,8 @@ export const deleteExpiredLoas = async () => {
 }
 
 export const fetchLoas = async (pagination: GridPaginationModel, sort: GridSortModel, filter?: GridFilterItem) => {
+    await verifyPermission(isStaff);
+
     const orderBy: Prisma.LOAOrderByWithRelationInput = {};
     if (sort.length > 0) {
         const sortField = sort[0].field as keyof Prisma.LOAOrderByWithRelationInput;

@@ -15,6 +15,12 @@ export const metadata: Metadata = {
 export default async function Page() {
 
     const controllers = await prisma.user.findMany({
+        select: {
+            id: true,
+            cid: true,
+            firstName: true,
+            lastName: true,
+        },
         where: {
             controllerStatus: {
                 not: "NONE",

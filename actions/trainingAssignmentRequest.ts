@@ -10,8 +10,11 @@ import {log} from "@/actions/log";
 import {sendTrainingRequestDeletedEmail} from "@/actions/mail/training";
 import {z} from "zod";
 import {formatZuluDate} from "@/lib/date";
+import {isTaOrAtaOrWm, isTrainingStaff, verifyPermission} from "@/lib/permissions";
 
 export const canRequestTraining = async (userId: string) => {
+    await verifyPermission((user) => isTrainingStaff(user) || user.id === userId);
+
     const requestCount = await prisma.trainingAssignmentRequest.count({
         where: {
             studentId: userId,
@@ -103,6 +106,8 @@ export const cancelTrainingAssignmentRequest = async (requestId: string) => {
 }
 
 export const deleteTrainingAssignmentRequest = async (id: string) => {
+    await verifyPermission(isTaOrAtaOrWm);
+
     const request = await prisma.trainingAssignmentRequest.delete({
         where: {
             id,
@@ -127,6 +132,8 @@ export const fetchRequests = async (
     filter?: GridFilterItem,
     controllerStatus?: 'HOME' | 'VISITOR' | 'NONE'
 ) => {
+    await verifyPermission(isTrainingStaff);
+
     const orderBy: Prisma.TrainingAssignmentRequestOrderByWithRelationInput = {};
     if (sort.length > 0 && sort[0].field === 'submittedAt') {
         orderBy['submittedAt'] = sort[0].sort === 'asc' ? 'asc' : 'desc';
@@ -214,6 +221,8 @@ const getWhere = (filter?: GridFilterItem, controllerStatus?: 'HOME' | 'VISITOR'
 };
 
 export const manualTrainingAssignmentRequest = async (userId: string, submittedTime: Date) => {
+    await verifyPermission(isTrainingStaff);
+
     const requestZ = z.object({
         userId: z.string().min(1, 'User ID is required.'),
         submittedTime: z.date(),

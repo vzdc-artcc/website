@@ -7,8 +7,11 @@ import {
     Typography
 } from "@mui/material";
 import DiscordCategoryForm from "@/components/DiscordConfig/DiscordCategoryForm";
+import {isWebSystemStaff, verifyPagePermission} from "@/lib/permissions";
 
 export default async function Page(props: { params: Promise<{ categoryId: string, }>, }) {
+    await verifyPagePermission(isWebSystemStaff);
+
     const params = await props.params;
 
     const {categoryId} = params;

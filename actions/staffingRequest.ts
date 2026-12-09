@@ -6,8 +6,15 @@ import {log} from "@/actions/log";
 import {revalidatePath} from "next/cache";
 import {z} from "zod";
 import {GridFilterItem, GridPaginationModel, GridSortModel} from "@mui/x-data-grid";
+import {validateCaptcha} from "@/actions/captcha";
+import {isEventStaff, verifyPermission} from "@/lib/permissions";
 
 export const createStaffingRequest = async (formData: FormData) => {
+    const session = await verifyPermission();
+
+    if (!(await validateCaptcha(formData.get('recaptchaToken') as string))) {
+        return {errors: [{message: "Recaptcha validation failed"}]};
+    }
 
     const staffingRequestZ = z.object({
         userId: z.string(),
@@ -16,7 +23,7 @@ export const createStaffingRequest = async (formData: FormData) => {
     });
 
     const result = staffingRequestZ.safeParse({
-        userId: formData.get('userId'),
+        userId: session.user.id,
         name: formData.get('name') as string,
         description: formData.get('description') as string,
     });
@@ -42,6 +49,8 @@ export const createStaffingRequest = async (formData: FormData) => {
 }
 
 export const closeStaffingRequest = async (staffingRequest: StaffingRequest) => {
+    await verifyPermission(isEventStaff);
+
     const deletedStaffingRequest = await prisma.staffingRequest.delete({
         where: {
             id: staffingRequest.id,
@@ -54,6 +63,8 @@ export const closeStaffingRequest = async (staffingRequest: StaffingRequest) => 
 }
 
 export const fetchStaffingRequests = async (pagination: GridPaginationModel, sort: GridSortModel, filter?: GridFilterItem) => {
+    await verifyPermission(isEventStaff);
+
     const orderBy: Prisma.StaffingRequestOrderByWithRelationInput = {};
     if (sort.length > 0) {
         const sortField = sort[0].field as keyof Prisma.StaffingRequestOrderByWithRelationInput;

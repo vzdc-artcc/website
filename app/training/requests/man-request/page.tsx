@@ -3,8 +3,10 @@ import {Card, CardContent, Typography} from "@mui/material";
 import prisma from "@/lib/db";
 import TrainerRequestManualForm from "@/components/TrainerAssignmentRequest/TrainerRequestManualForm";
 import {User} from "next-auth";
+import {isTrainingStaff, verifyPagePermission} from "@/lib/permissions";
 
 export default async function Page() {
+    await verifyPagePermission(isTrainingStaff);
 
     const users = await prisma.user.findMany({
         where: {

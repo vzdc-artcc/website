@@ -3,8 +3,11 @@ import prisma from "@/lib/db";
 import {notFound} from "next/navigation";
 import {Card, CardContent, Typography} from "@mui/material";
 import TraconGroupForm from "@/components/Airports/TraconGroupForm";
+import {isStaff, verifyPagePermission} from "@/lib/permissions";
 
 export default async function Page(props: { params: Promise<{ traconGroupId: string, }>, }) {
+    await verifyPagePermission(isStaff);
+
     const params = await props.params;
 
     const {traconGroupId} = params;

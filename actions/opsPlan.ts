@@ -13,7 +13,7 @@ export const saveOpsPlan = async (event: Event, formData: FormData, admin?: bool
         return { errors: [{ message: 'You must be logged in to perform this action' }] };
     }
 
-    const allowed = session.user.roles.includes('STAFF') || session.user.roles.includes('EVENT_STAFF') || admin;
+    const allowed = session.user.roles.includes('STAFF') || session.user.roles.includes('EVENT_STAFF');
     if (!allowed) {
         return { errors: [{ message: 'You do not have permission to perform this action' }] };
     }

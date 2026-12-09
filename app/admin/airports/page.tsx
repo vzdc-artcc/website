@@ -20,8 +20,10 @@ import {Add, Edit} from "@mui/icons-material";
 import AirportDeleteButton from "@/components/Airports/AirportDeleteButton";
 import TraconGroupForm from "@/components/Airports/TraconGroupForm";
 import TraconGroupDeleteButton from "@/components/Airports/TraconGroupDeleteButton";
+import {isStaff, verifyPagePermission} from "@/lib/permissions";
 
 export default async function Page() {
+    await verifyPagePermission(isStaff);
 
     const traconGroups = await prisma.traconGroup.findMany({
         include: {

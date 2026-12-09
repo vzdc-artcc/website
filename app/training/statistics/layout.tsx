@@ -5,6 +5,7 @@ import prisma from "@/lib/db";
 import {User} from "next-auth";
 import TrainingStatsTimeSelector from "@/components/TrainingStatistics/TrainingStatsTimeSelector";
 import {getAllTrainingHours} from "@/actions/trainingStats";
+import {isTrainingStaff, verifyPagePermission} from "@/lib/permissions";
 
 export const metadata: Metadata = {
     title: 'Training Statistics | vZDC',
@@ -12,6 +13,7 @@ export const metadata: Metadata = {
 };
 
 export default async function Layout({children}: { children: React.ReactNode }) {
+    await verifyPagePermission(isTrainingStaff);
 
     const mentorsAndInstructors = await prisma.user.findMany({
         where: {

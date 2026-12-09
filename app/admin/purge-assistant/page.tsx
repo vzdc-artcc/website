@@ -7,6 +7,7 @@ import {authOptions} from "@/auth/auth";
 import RosterPurgeSelectionForm from "@/components/PurgeAssistant/RosterPurgeSelectionForm";
 import {permanentRedirect} from "next/navigation";
 import ErrorCard from "@/components/Error/ErrorCard";
+import {isStaff, verifyPagePermission} from "@/lib/permissions";
 
 export default async function Page(
     props: {
@@ -20,6 +21,8 @@ export default async function Page(
         }>,
     }
 ) {
+    await verifyPagePermission(isStaff);
+
     const searchParams = await props.searchParams;
 
     const {startMonth, endMonth, maxHours, year, includeLoas,} = searchParams;

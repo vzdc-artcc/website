@@ -18,8 +18,7 @@ import {
     TrainingSessionAdditionalTrainer,
     TrainingTicket
 } from "@/generated/prisma/client";
-import {getServerSession, User} from "next-auth";
-import {authOptions} from "@/auth/auth";
+import {User} from "next-auth";
 import {
     createVatusaTrainingSession,
     deleteVatusaTrainingSession,
@@ -37,6 +36,7 @@ import {after} from "next/server";
 import {writeDossier} from "@/actions/dossier";
 import {RosterChangeWithAll} from "@/components/TrainingSession/TrainingSessionAfterSubmitDialogs";
 import {deleteSolo} from "@/actions/solo";
+import {isTrainingStaff, verifyPermission} from "@/lib/permissions";
 
 type LessonRosterChangeWithType = LessonRosterChange & { certificationType: CertificationType, };
 type TrainingTicketWithLesson = TrainingTicket & {
@@ -44,6 +44,17 @@ type TrainingTicketWithLesson = TrainingTicket & {
 }
 
 export async function deleteTrainingSession(id: string) {
+    const session = await verifyPermission(isTrainingStaff);
+
+    // same as the training session table: instructors and staff can delete any session, mentors only their own
+    const oldTrainingSession = await prisma.trainingSession.findUnique({
+        where: {id},
+    });
+
+    if (!oldTrainingSession || (!session.user.roles.includes("INSTRUCTOR") && !session.user.roles.includes("STAFF") && oldTrainingSession.instructorId !== session.user.id)) {
+        throw new Error('You do not have permission to perform this action.');
+    }
+
     const trainingSession = await prisma.trainingSession.delete({
         where: {id},
         include: {
@@ -82,6 +93,19 @@ export const createOrUpdateTrainingSession = async (
     performanceIndicator?: TrainingSessionIndicatorWithAll,
     id?: string,
 ): Promise<CreateOrUpdateTrainingSessionResult> => {
+
+    const session = await verifyPermission(isTrainingStaff);
+
+    if (id) {
+        // same as the edit training session page: mentors can only edit their own sessions
+        const oldTrainingSession = await prisma.trainingSession.findUnique({
+            where: {id},
+        });
+
+        if (!oldTrainingSession || (session.user.roles.includes("MENTOR") && oldTrainingSession.instructorId !== session.user.id)) {
+            return {errors: [{message: "You do not have permission to edit this training session."}]};
+        }
+    }
 
     const trainingSessionZ = z.object({
         id: z.string().optional(),
@@ -151,17 +175,19 @@ export const createOrUpdateTrainingSession = async (
         return {errors: result.error.issues};
     }
 
-    const firstLesson = trainingTickets[0].lesson;
+    const firstLesson = await prisma.lesson.findUnique({
+        where: {
+            id: result.data.trainingTickets[0].lesson.id,
+        },
+    });
 
-    if (firstLesson.performanceIndicatorId && (!performanceIndicator || !performanceIndicator.categories.every((category) => category.criteria.every((criteria) => !!criteria.marker)))) {
+    if (firstLesson?.performanceIndicatorId && (!performanceIndicator || !performanceIndicator.categories.every((category) => category.criteria.every((criteria) => !!criteria.marker)))) {
         return {
             errors: [{
                 message: "You must fill out ALL the performance indicators to submit this ticket."
             }]
         };
     }
-
-    const session = await getServerSession(authOptions);
 
     const additionalIds = result.data.additionalTrainers.map((at) => at.trainerId);
     if (additionalIds.includes(student) || additionalIds.includes(session?.user.id || '')) {
@@ -359,6 +385,18 @@ export const createOrUpdateTrainingSession = async (
 }
 
 export const fetchTrainingSessions = async (pagination: GridPaginationModel, sort: GridSortModel, filter?: GridFilterItem, onlyUser?: User) => {
+    const session = await verifyPermission();
+
+    // students can only see their own training sessions
+    if (!isTrainingStaff(session.user)) {
+        onlyUser = session.user;
+    }
+
+    // filtering by student, instructor, etc. must not remove the only user restriction
+    const where: Prisma.TrainingSessionWhereInput = {
+        AND: [getWhere(filter, onlyUser), onlyUserWhere(onlyUser)],
+    };
+
     const orderBy: Prisma.TrainingSessionOrderByWithRelationInput = {};
     if (sort.length > 0) {
         orderBy[sort[0].field === 'start' ? 'start' : 'end'] = sort[0].sort === 'asc' ? 'asc' : 'desc';
@@ -366,14 +404,28 @@ export const fetchTrainingSessions = async (pagination: GridPaginationModel, sor
 
     return prisma.$transaction([
         prisma.trainingSession.count({
-            where: getWhere(filter, onlyUser),
+            where,
         }),
         prisma.trainingSession.findMany({
             orderBy,
-            where: getWhere(filter, onlyUser),
+            where,
             include: {
-                student: true,
-                instructor: true,
+                student: {
+                    select: {
+                        id: true,
+                        cid: true,
+                        firstName: true,
+                        lastName: true,
+                    },
+                },
+                instructor: {
+                    select: {
+                        id: true,
+                        cid: true,
+                        firstName: true,
+                        lastName: true,
+                    },
+                },
                 tickets: {
                     include: {
                         lesson: true,

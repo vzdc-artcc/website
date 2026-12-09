@@ -5,10 +5,13 @@ import {notFound} from "next/navigation";
 import LessonCriteriaCellForm from "@/components/Lesson/LessonCriteriaCellForm";
 import Link from "next/link";
 import {ArrowBack} from "@mui/icons-material";
+import {isTrainingStaff, verifyPagePermission} from "@/lib/permissions";
 
 export default async function Page(
     props: { params: Promise<{ id: string, criteriaId: string, cellId: string }> }
 ) {
+    await verifyPagePermission(isTrainingStaff);
+
     const params = await props.params;
 
     const {cellId, criteriaId} = params;
