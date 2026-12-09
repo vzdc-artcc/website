@@ -16,6 +16,7 @@ import TmiForm from "@/components/EventManager/TmiForm";
 import OpsPlanFreeTextForm from "@/components/EventManager/OpsPlanFreeTextForm";
 import OpsPlanView from "@/components/OpsPlan/OpsPlanView";
 import OpsPlanFileForm from "@/components/EventManager/OpsPlanFileForm";
+import {isEventStaff, verifyPagePermission} from "@/lib/permissions";
 
 export type EventPositionWithSolo = EventPosition & { 
     soloCert: SoloCertification | null | undefined,
@@ -23,6 +24,7 @@ export type EventPositionWithSolo = EventPosition & {
 };
 
 export default async function Page({ params }: { params: Promise<{ id: string }> }) {
+    await verifyPagePermission(isEventStaff);
 
     const { id } = await params;
 

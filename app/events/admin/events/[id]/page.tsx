@@ -8,8 +8,10 @@ import { OpenInNew } from "@mui/icons-material";
 import { Button, Card, CardContent, Stack, Typography } from "@mui/material";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import {isEventStaff, verifyPagePermission} from "@/lib/permissions";
 
 export default async function Page({ params }: { params: Promise<{ id: string }> }) {
+    await verifyPagePermission(isEventStaff);
 
     const { id } = await params;
 

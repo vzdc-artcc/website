@@ -3,8 +3,6 @@ import prisma from "@/lib/db";
 import {notFound} from "next/navigation";
 import {Box, Button, Card, CardContent, IconButton, Stack, Typography} from "@mui/material";
 import PerformanceIndicatorForm from "@/components/PerformanceIndicator/PerformanceIndicatorForm";
-import {getServerSession} from "next-auth";
-import {authOptions} from "@/auth/auth";
 import PerformanceIndicatorCategoryForm
     from "@/components/PerformanceIndicatorCategory/PerformanceIndicatorCategoryForm";
 import Link from "next/link";
@@ -16,10 +14,11 @@ import PerformanceIndicatorCategoryDeleteButton
 import PerformanceIndicatorCriteriaDialogForm
     from "@/components/PerformanceIndicatorCriteria/PerformanceIndicatorCriteriaDialogForm";
 import CriteriaTable from "@/components/PerformanceIndicatorCategory/CriteriaTable";
+import {isTrainingStaff, verifyPagePermission} from "@/lib/permissions";
 
 export default async function Page({params}: { params: Promise<{ id: string }> }) {
 
-    const session = await getServerSession(authOptions);
+    const session = await verifyPagePermission(isTrainingStaff);
 
     if (!session || !session.user.roles.includes("STAFF")) {
         return (

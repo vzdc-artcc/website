@@ -3,8 +3,11 @@ import prisma from "@/lib/db";
 import {notFound} from "next/navigation";
 import {Card, CardContent, Grid, Typography} from "@mui/material";
 import StaffingRequestDecisionForm from "@/components/StaffingRequest/StaffingRequestDecisionForm";
+import {isEventStaff, verifyPagePermission} from "@/lib/permissions";
 
 export default async function Page(props: { params: Promise<{ id: string }> }) {
+    await verifyPagePermission(isEventStaff);
+
     const params = await props.params;
 
     const {id} = params;

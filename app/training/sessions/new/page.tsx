@@ -1,12 +1,11 @@
 import React from 'react';
 import {Typography} from "@mui/material";
 import TrainingSessionForm from "@/components/TrainingSession/TrainingSessionForm";
-import {getServerSession} from "next-auth";
-import {authOptions} from "@/auth/auth";
+import {isTrainingStaff, verifyPagePermission} from "@/lib/permissions";
 
 export default async function Page() {
 
-    const session = await getServerSession(authOptions);
+    const session = await verifyPagePermission(isTrainingStaff);
 
     return session?.user && (
         <>

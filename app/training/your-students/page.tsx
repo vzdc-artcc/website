@@ -15,8 +15,7 @@ import {
     Typography
 } from "@mui/material";
 import prisma from "@/lib/db";
-import {getServerSession, User} from "next-auth";
-import {authOptions} from "@/auth/auth";
+import {User} from "next-auth";
 import {getRating} from "@/lib/vatsim";
 import Link from "next/link";
 import {Check, Close, Event, Info, LocalActivity, MilitaryTech, PendingOutlined, People} from "@mui/icons-material";
@@ -26,6 +25,7 @@ import TrainingAppointmentFormDialog from "@/components/TrainingAppointment/Trai
 import TrainingAppointmentDeleteButton from "@/components/TrainingAppointment/TrainingAppointmentDeleteButton";
 import {format} from "date-fns";
 import TrainerSideRequestButton from "@/components/TrainerReleaseRequest/TrainerSideRequestButton";
+import {isTrainingStaff, verifyPagePermission} from "@/lib/permissions";
 
 const createCalendarLink = (
     startDate: Date,
@@ -75,7 +75,7 @@ export type Student = {
 
 export default async function Page() {
 
-    const session = await getServerSession(authOptions);
+    const session = await verifyPagePermission(isTrainingStaff);
 
     if (!session) {
         throw new Error('User not authenticated');

@@ -6,8 +6,10 @@ import Link from "next/link";
 import {CloudUpload, Edit, Reorder} from "@mui/icons-material";
 import FileCategoryDeleteButton from "@/components/Files/FileCategoryDeleteButton";
 import FileTable from "@/components/Files/FileTable";
+import {isStaff, verifyPagePermission} from "@/lib/permissions";
 
 export default async function Page() {
+    await verifyPagePermission(isStaff);
 
     const fileCategories = await prisma.fileCategory.findMany({
         include: {

@@ -14,9 +14,12 @@ import {
 } from "@/actions/trainingStats";
 import TrainingSessionsByMonthGraph from "@/components/TrainingStatistics/TrainingSessionsByMonthGraph";
 import LessonDistributionGraph from "@/components/TrainingStatistics/LessonDistributionGraph";
+import {isTrainingStaff, verifyPagePermission} from "@/lib/permissions";
 
 
 export default async function Page(props: { params: Promise<{ year: string }> }) {
+    await verifyPagePermission(isTrainingStaff);
+
     const params = await props.params;
 
     const {year} = params;

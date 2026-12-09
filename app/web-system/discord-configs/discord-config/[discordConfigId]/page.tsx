@@ -3,8 +3,11 @@ import prisma from "@/lib/db";
 import {notFound} from "next/navigation";
 import {Card, CardContent, Typography} from "@mui/material";
 import DiscordConfigForm from "@/components/DiscordConfig/DiscordConfigForm";
+import {isWebSystemStaff, verifyPagePermission} from "@/lib/permissions";
 
 export default async function Page(props: { params: Promise<{ discordConfigId: string, }>, }) {
+    await verifyPagePermission(isWebSystemStaff);
+
     const params = await props.params;
 
     const {discordConfigId} = params;

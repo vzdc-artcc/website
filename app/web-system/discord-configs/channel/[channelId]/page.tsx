@@ -7,8 +7,11 @@ import {
     Typography
 } from "@mui/material";
 import ChannelForm from "@/components/DiscordConfig/ChannelForm";
+import {isWebSystemStaff, verifyPagePermission} from "@/lib/permissions";
 
 export default async function Page(props: { params: Promise<{ channelId: string, }>, }) {
+    await verifyPagePermission(isWebSystemStaff);
+
     const params = await props.params;
 
     const {channelId} = params;

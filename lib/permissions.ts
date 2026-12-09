@@ -1,5 +1,6 @@
 import {getServerSession, User} from "next-auth";
 import {authOptions} from "@/auth/auth";
+import {notFound} from "next/navigation";
 
 // these mirror the "allowed" checks used by the administration layouts
 export const isStaff = (user: User) => user.roles.some((r) => ["STAFF"].includes(r));
@@ -16,6 +17,18 @@ export const verifyPermission = async (allowed?: (user: User) => boolean) => {
 
     if (!session || (allowed && !allowed(session.user))) {
         throw new Error('You do not have permission to perform this action.');
+    }
+
+    return session;
+}
+
+// layouts do not stop the pages inside them from rendering (and sending their data to the browser), so every page
+// in an administration section has to check the permission itself. the layout still shows the "no access" message.
+export const verifyPagePermission = async (allowed?: (user: User) => boolean) => {
+    const session = await getServerSession(authOptions);
+
+    if (!session || (allowed && !allowed(session.user))) {
+        notFound();
     }
 
     return session;

@@ -19,8 +19,10 @@ import {formatZuluDate} from "@/lib/date";
 import Link from "next/link";
 import {Add, Edit, Reorder} from "@mui/icons-material";
 import InnovationLabDeleteButton from "@/components/InnovationLab/InnovationLabDeleteButton";
+import {isStaff, verifyPagePermission} from "@/lib/permissions";
 
 export default async function Page() {
+    await verifyPagePermission(isStaff);
 
     const projects = await prisma.innovationLabProject.findMany({
         orderBy: {

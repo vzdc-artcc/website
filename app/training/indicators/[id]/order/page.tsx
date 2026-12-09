@@ -4,8 +4,10 @@ import {notFound} from "next/navigation";
 import {Card, CardContent, Typography} from "@mui/material";
 import OrderList from "@/components/Order/OrderList";
 import {updateCategoryOrder} from "@/actions/performanceIndicatorCategory";
+import {isTrainingStaff, verifyPagePermission} from "@/lib/permissions";
 
 export default async function Page({params}: { params: Promise<{ id: string }> }) {
+    await verifyPagePermission(isTrainingStaff);
 
     const {id} = await params;
 

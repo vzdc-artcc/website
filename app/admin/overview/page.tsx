@@ -15,8 +15,10 @@ import {
 import prisma from "@/lib/db";
 import {getChipColor, getMinutesAgo, getMonth, getTimeAgo} from "@/lib/date";
 import {getMonthHours} from "@/lib/hours";
+import {isStaff, verifyPagePermission} from "@/lib/permissions";
 
 export default async function Page() {
+    await verifyPagePermission(isStaff);
 
     const home = await prisma.user.count({
         where: {

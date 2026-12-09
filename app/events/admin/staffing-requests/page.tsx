@@ -5,8 +5,10 @@ import {
     Typography
 } from "@mui/material";
 import StaffingRequestTable from "@/components/StaffingRequest/StaffingRequestTable";
+import {isEventStaff, verifyPagePermission} from "@/lib/permissions";
 
 export default async function Page() {
+    await verifyPagePermission(isEventStaff);
 
     return (
         <Card>

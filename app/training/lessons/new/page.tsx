@@ -1,14 +1,13 @@
 import React from 'react';
 import {Card, CardContent, IconButton, Stack, Tooltip, Typography} from "@mui/material";
-import {getServerSession} from "next-auth";
-import {authOptions} from "@/auth/auth";
 import Link from "next/link";
 import {ArrowBack} from "@mui/icons-material";
 import LessonForm from "@/components/Lesson/LessonForm";
+import {isTrainingStaff, verifyPagePermission} from "@/lib/permissions";
 
 export default async function Page() {
 
-    const session = await getServerSession(authOptions);
+    const session = await verifyPagePermission(isTrainingStaff);
 
     if (!session || !session.user.roles.includes("STAFF")) {
         return (

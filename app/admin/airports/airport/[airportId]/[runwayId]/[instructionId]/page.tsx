@@ -3,12 +3,15 @@ import prisma from "@/lib/db";
 import {notFound} from "next/navigation";
 import {Card, CardContent, Typography} from "@mui/material";
 import ProcedureForm from "@/components/Airports/ProcedureForm";
+import {isStaff, verifyPagePermission} from "@/lib/permissions";
 
 export default async function Page(
     props: {
         params: Promise<{ airportId: string, runwayId: string, instructionId: string, }>,
     }
 ) {
+    await verifyPagePermission(isStaff);
+
     const params = await props.params;
 
     const {runwayId, instructionId} = params;

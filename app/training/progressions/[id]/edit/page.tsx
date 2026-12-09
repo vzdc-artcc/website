@@ -5,8 +5,10 @@ import {notFound} from "next/navigation";
 import TrainingProgressionForm from "@/components/TrainingProgression/TrainingProgressionForm";
 import {ArrowBack} from "@mui/icons-material";
 import Link from "next/link";
+import {isTrainingStaff, verifyPagePermission} from "@/lib/permissions";
 
 export default async function Page({params}: { params: Promise<{ id: string }> }) {
+    await verifyPagePermission(isTrainingStaff);
 
     const {id} = await params;
 

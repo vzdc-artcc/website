@@ -18,8 +18,10 @@ import {
 import {Article, Checklist, Edit, Info} from "@mui/icons-material";
 import {eventGetDuration, getTimeAgo} from "@/lib/date";
 import {EVENT_ONLY_LOG_MODELS} from "@/lib/log";
+import {isEventStaff, verifyPagePermission} from "@/lib/permissions";
 
 export default async function Page() {
+    await verifyPagePermission(isEventStaff);
 
     const upcomingEvents = await prisma.event.findMany({
         where: {

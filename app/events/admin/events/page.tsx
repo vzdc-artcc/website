@@ -3,8 +3,10 @@ import EventTableToggleSwitch from "@/components/Event/EventTableToggleSwitch";
 import {Add} from "@mui/icons-material";
 import {Box, Button, Card, CardContent, Stack, Typography} from "@mui/material";
 import Link from "next/link";
+import {isEventStaff, verifyPagePermission} from "@/lib/permissions";
 
 export default async function EventsPage({ searchParams }: { searchParams: Promise<{ archived?: string, }> }) {
+    await verifyPagePermission(isEventStaff);
 
     const { archived } = await searchParams;
 

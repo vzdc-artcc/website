@@ -4,8 +4,10 @@ import OrderList from "@/components/Order/OrderList";
 import {updateFileOrder} from "@/actions/files";
 import prisma from "@/lib/db";
 import {notFound} from "next/navigation";
+import {isStaff, verifyPagePermission} from "@/lib/permissions";
 
 export default async function Page({params}: { params: Promise<{ categoryId: string }> }) {
+    await verifyPagePermission(isStaff);
 
     const {categoryId} = await params;
     const fileCategory = await prisma.fileCategory.findUnique({

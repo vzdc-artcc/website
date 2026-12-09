@@ -2,13 +2,12 @@ import React from 'react';
 import {Card, CardContent, Stack, Typography} from "@mui/material";
 import TrainingProgressionForm from "@/components/TrainingProgression/TrainingProgressionForm";
 import prisma from "@/lib/db";
-import {authOptions} from "@/auth/auth";
-import {getServerSession} from "next-auth";
 import {Info} from "@mui/icons-material";
+import {isTrainingStaff, verifyPagePermission} from "@/lib/permissions";
 
 export default async function Page() {
 
-    const session = await getServerSession(authOptions);
+    const session = await verifyPagePermission(isTrainingStaff);
 
     if (!session || !session.user.roles.includes("STAFF")) {
         return (

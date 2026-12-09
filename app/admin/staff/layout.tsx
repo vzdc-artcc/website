@@ -3,8 +3,10 @@ import {Box, Card, CardContent, Stack, Typography} from "@mui/material";
 import CidForm from "@/components/Form/CidForm";
 import prisma from "@/lib/db";
 import {User} from "next-auth";
+import {isStaff, verifyPagePermission} from "@/lib/permissions";
 
 export default async function Layout({children}: { children: React.ReactNode, }) {
+    await verifyPagePermission(isStaff);
 
     const controllers = await prisma.user.findMany({
         select: {

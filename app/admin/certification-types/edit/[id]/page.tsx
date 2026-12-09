@@ -5,8 +5,11 @@ import {Box, Card, CardContent, IconButton, Stack, Tooltip, Typography} from "@m
 import Link from "next/link";
 import {ArrowBack} from "@mui/icons-material";
 import CertificationTypeForm from "@/components/CertificationTypes/CertificationTypeForm";
+import {isStaff, verifyPagePermission} from "@/lib/permissions";
 
 export default async function Page(props: { params: Promise<{ id: string }> }) {
+    await verifyPagePermission(isStaff);
+
     const params = await props.params;
 
     const {id} = params;

@@ -2,8 +2,10 @@ import EventPositionPresetForm from "@/components/EventPositionPreset/EventPosit
 import prisma from "@/lib/db";
 import { Card, CardContent, Typography } from "@mui/material";
 import { notFound } from "next/navigation";
+import {isEventStaff, verifyPagePermission} from "@/lib/permissions";
 
 export default async function Page({ params }: { params: Promise<{ id: string, }>}) {
+    await verifyPagePermission(isEventStaff);
 
     const { id } = await params;
 

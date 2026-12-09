@@ -4,8 +4,11 @@ import ProfileEditCard from "@/components/Profile/ProfileEditCard";
 import {notFound} from "next/navigation";
 import {getServerSession, User} from "next-auth";
 import {authOptions} from "@/auth/auth";
+import {isStaff, verifyPagePermission} from "@/lib/permissions";
 
 export default async function Page(props: { params: Promise<{ cid: string }> }) {
+    await verifyPagePermission(isStaff);
+
     const params = await props.params;
 
     const session = await getServerSession(authOptions);

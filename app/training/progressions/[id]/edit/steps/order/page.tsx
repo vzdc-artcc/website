@@ -6,8 +6,10 @@ import OrderList from "@/components/Order/OrderList";
 import {updateTrainingProgressionStepOrder} from "@/actions/trainingProgressionStep";
 import Link from "next/link";
 import {ArrowBack} from "@mui/icons-material";
+import {isTrainingStaff, verifyPagePermission} from "@/lib/permissions";
 
 export default async function Page({params}: { params: Promise<{ id: string }> }) {
+    await verifyPagePermission(isTrainingStaff);
 
     const {id} = await params;
 

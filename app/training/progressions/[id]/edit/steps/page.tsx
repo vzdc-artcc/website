@@ -6,8 +6,10 @@ import TrainingProgressionStepTable from "@/components/TrainingProgressionStep/T
 import TrainingProgressionStepForm from "@/components/TrainingProgressionStep/TrainingProgressionStepForm";
 import Link from "next/link";
 import {ArrowBack, Reorder} from "@mui/icons-material";
+import {isTrainingStaff, verifyPagePermission} from "@/lib/permissions";
 
 export default async function Page({params}: { params: Promise<{ id: string }> }) {
+    await verifyPagePermission(isTrainingStaff);
 
     const {id} = await params;
 

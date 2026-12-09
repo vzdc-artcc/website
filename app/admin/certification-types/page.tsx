@@ -18,8 +18,10 @@ import prisma from "@/lib/db";
 import {Add, Block, Edit, Reorder} from "@mui/icons-material";
 import Link from "next/link";
 import CertificationTypeDeleteButton from "@/components/CertificationTypes/CertificationTypeDeleteButton";
+import {isStaff, verifyPagePermission} from "@/lib/permissions";
 
 export default async function Page() {
+    await verifyPagePermission(isStaff);
 
     const certificationTypes = await prisma.certificationType.findMany({
         orderBy: {

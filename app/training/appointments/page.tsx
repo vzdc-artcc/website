@@ -1,12 +1,11 @@
 import React from 'react';
 import {Card, CardContent, Stack, Typography} from "@mui/material";
 import TrainingAppointmentTable from "@/components/TrainingAppointment/TrainingAppointmentTable";
-import {getServerSession} from "next-auth";
-import {authOptions} from "@/auth/auth";
+import {isTrainingStaff, verifyPagePermission} from "@/lib/permissions";
 
 export default async function Page() {
 
-    const session = await getServerSession(authOptions);
+    const session = await verifyPagePermission(isTrainingStaff);
     return session?.user && (
         <Stack direction="column" spacing={2}>
             <Card>

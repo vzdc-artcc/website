@@ -20,8 +20,11 @@ import Link from "next/link";
 import {ArrowBack, Edit} from "@mui/icons-material";
 import LessonCriteriaCellDeleteButton from "@/components/Lesson/LessonCriteriaCellDeleteButton";
 import LessonCriteriaCellForm from "@/components/Lesson/LessonCriteriaCellForm";
+import {isTrainingStaff, verifyPagePermission} from "@/lib/permissions";
 
 export default async function Page(props: { params: Promise<{ id: string, criteriaId: string }> }) {
+    await verifyPagePermission(isTrainingStaff);
+
     const params = await props.params;
 
     const {id, criteriaId} = params;

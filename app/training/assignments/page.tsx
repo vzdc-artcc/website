@@ -3,12 +3,11 @@ import {Button, Card, CardContent, Stack, Typography} from "@mui/material";
 import TrainingAssignmentTable from "@/components/TrainingAssignment/TrainingAssignmentTable";
 import {Add} from "@mui/icons-material";
 import Link from "next/link";
-import {getServerSession} from "next-auth";
-import {authOptions} from "@/auth/auth";
+import {isTrainingStaff, verifyPagePermission} from "@/lib/permissions";
 
 export default async function Page() {
 
-    const session = await getServerSession(authOptions);
+    const session = await verifyPagePermission(isTrainingStaff);
 
     const isTaOrAtaOrWm = session?.user?.staffPositions.includes('TA') || session?.user?.staffPositions.includes('ATA') || session?.user?.staffPositions.includes('WM');
 

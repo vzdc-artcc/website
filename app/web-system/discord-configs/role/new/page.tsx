@@ -3,8 +3,11 @@ import {notFound} from "next/navigation";
 import {Card, CardContent, Typography} from "@mui/material";
 import prisma from "@/lib/db";
 import DiscordRoleForm from "@/components/DiscordConfig/DiscordRoleForm";
+import {isWebSystemStaff, verifyPagePermission} from "@/lib/permissions";
 
 export default async function Page(props: { searchParams: Promise<{ discordConfigId?: string, }> }) {
+    await verifyPagePermission(isWebSystemStaff);
+
     const searchParams = await props.searchParams;
 
     const {discordConfigId} = searchParams;

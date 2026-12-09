@@ -3,8 +3,10 @@ import {Card, CardContent, Typography} from "@mui/material";
 import InnovationLabProjectForm from "@/components/InnovationLab/InnovationLabProjectForm";
 import {notFound} from "next/navigation";
 import prisma from "@/lib/db";
+import {isStaff, verifyPagePermission} from "@/lib/permissions";
 
 export default async function Page({params}: { params: Promise<{ id: string }> }) {
+    await verifyPagePermission(isStaff);
 
     const {id} = await params;
 

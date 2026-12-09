@@ -1,12 +1,11 @@
 import React from 'react';
-import {getServerSession} from "next-auth";
-import {authOptions} from "@/auth/auth";
 import {Card, CardContent, Stack, Typography} from "@mui/material";
 import {Info} from "@mui/icons-material";
+import {isTrainingStaff, verifyPagePermission} from "@/lib/permissions";
 
 export default async function Layout({children}: { children: React.ReactNode }) {
 
-    const session = await getServerSession(authOptions);
+    const session = await verifyPagePermission(isTrainingStaff);
 
     if (!session || !session.user.roles.includes("STAFF")) {
         return (

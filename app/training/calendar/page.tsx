@@ -4,13 +4,12 @@ import TrainingAppointmentCalendar, {
     TrainingAppointmentWithAll
 } from "@/components/TrainingAppointment/TrainingAppointmentCalendar";
 import prisma from "@/lib/db";
-import {getServerSession} from "next-auth";
-import {authOptions} from "@/auth/auth";
 import Link from "next/link";
+import {isTrainingStaff, verifyPagePermission} from "@/lib/permissions";
 
 export default async function Page({searchParams}: { searchParams: Promise<{ you: string, }>, }) {
 
-    const session = await getServerSession(authOptions);
+    const session = await verifyPagePermission(isTrainingStaff);
 
     const filterBy = (await searchParams).you === 'true' ? session?.user.id : undefined;
 

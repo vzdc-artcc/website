@@ -6,8 +6,11 @@ import ProfileCard from "@/components/Profile/ProfileCard";
 import {User} from "next-auth";
 import StaffPositionCard from "@/components/Role/StaffPositionCard";
 import RoleCard from "@/components/Role/RoleCard";
+import {isStaff, verifyPagePermission} from "@/lib/permissions";
 
 export default async function Page(props: { params: Promise<{ cid: string }> }) {
+    await verifyPagePermission(isStaff);
+
     const params = await props.params;
 
     const {cid} = params;

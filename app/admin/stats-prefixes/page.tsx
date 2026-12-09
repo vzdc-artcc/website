@@ -2,8 +2,10 @@ import React from 'react';
 import {Card, CardContent, Typography} from "@mui/material";
 import prisma from "@/lib/db";
 import StatisticsPrefixesForm from "@/components/StatisticsPrefixes/StatisticsPrefixesForm";
+import {isStaff, verifyPagePermission} from "@/lib/permissions";
 
 export default async function Page() {
+    await verifyPagePermission(isStaff);
 
     const prefixes = await prisma.statisticsPrefixes.findFirst();
 

@@ -2,13 +2,12 @@ import React from 'react';
 import {Button, Stack, Typography} from "@mui/material";
 import Link from "next/link";
 import {Add} from "@mui/icons-material";
-import {getServerSession} from "next-auth";
-import {authOptions} from "@/auth/auth";
 import TrainingSessionTable from "@/components/TrainingSession/TrainingSessionTable";
+import {isTrainingStaff, verifyPagePermission} from "@/lib/permissions";
 
 export default async function Page() {
 
-    const session = await getServerSession(authOptions);
+    const session = await verifyPagePermission(isTrainingStaff);
     let isInstructor = false;
     const mentorCID = session!.user.cid;
 

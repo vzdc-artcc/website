@@ -4,8 +4,11 @@ import prisma from '@/lib/db';
 import {getServerSession, User} from "next-auth";
 import {authOptions} from "@/auth/auth";
 import {Box, Typography} from "@mui/material";
+import {isTrainingStaff, verifyPagePermission} from "@/lib/permissions";
 
 export default async function Page(props: { params: Promise<{ cid: string, }>, }) {
+    await verifyPagePermission(isTrainingStaff);
+
     const params = await props.params;
 
     const session = await getServerSession(authOptions);
