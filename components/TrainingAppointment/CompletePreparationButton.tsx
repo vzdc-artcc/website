@@ -22,8 +22,8 @@ import {completePreparation} from "@/actions/trainingAppointment";
 import {toast} from "react-toastify";
 
 export default function CompletePreparationButton({trainingAppointment, lessons}: {
-    trainingAppointment: TrainingAppointment,
-    lessons: Lesson[],
+    trainingAppointment: Pick<TrainingAppointment, 'id' | 'preparationCompleted'>,
+    lessons: Pick<Lesson, 'id' | 'identifier' | 'name' | 'traineePreparation'>[],
 }) {
 
     const [open, setOpen] = useState(false);
@@ -57,7 +57,7 @@ export default function CompletePreparationButton({trainingAppointment, lessons}
                                     <Typography>{lesson.identifier} - {lesson.name}</Typography>
                                 </AccordionSummary>
                                 <AccordionDetails>
-                                    <Typography>{lesson.traineePreparation ?
+                                    <Typography component="div">{lesson.traineePreparation ?
                                         <Markdown>{lesson.traineePreparation}</Markdown> : 'There is no trainee preparation for this lesson.'}</Typography>
                                 </AccordionDetails>
                             </Accordion>

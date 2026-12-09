@@ -1,5 +1,7 @@
 // shared by client components and server code, so nothing here can touch the database.
 
+import type {Prisma} from "@/generated/prisma/client";
+
 export const TRAINING_ENVIRONMENTS = process.env.TRAINING_ENVIRONMENTS?.split(",") || ["ERR-CONFIG"];
 export const BUFFER_TIME = Number(process.env.BUFFER_TIME) || 15; // in minutes
 
@@ -30,3 +32,41 @@ export const getLastSessionColor = (date: Date): 'success' | 'warning' | 'error'
     }
     return 'success';
 }
+
+const appointmentUserSelect = {
+    select: {
+        id: true,
+        cid: true,
+        firstName: true,
+        lastName: true,
+        fullName: true,
+        rating: true,
+    },
+};
+
+// what the appointment table, calendar and information dialog show
+export const appointmentInformationInclude = {
+    student: appointmentUserSelect,
+    trainer: appointmentUserSelect,
+    lessons: {
+        select: {
+            id: true,
+            identifier: true,
+            name: true,
+            duration: true,
+        },
+    },
+    additionalTrainers: {
+        select: {
+            trainer: {
+                select: {
+                    fullName: true,
+                },
+            },
+        },
+    },
+} satisfies Prisma.TrainingAppointmentInclude;
+
+export type TrainingAppointmentInformation = Prisma.TrainingAppointmentGetPayload<{
+    include: typeof appointmentInformationInclude,
+}>;

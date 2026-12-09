@@ -2,8 +2,7 @@
 
 import {z} from "zod";
 import prisma from "@/lib/db";
-import {getServerSession, User} from "next-auth";
-import {authOptions} from "@/auth/auth";
+import {User} from "next-auth";
 import {revalidatePath} from "next/cache";
 import {log} from "@/actions/log";
 import {formatZuluDate} from "@/lib/date";
@@ -15,12 +14,33 @@ import {
     sendTrainingAppointmentScheduledEmail,
     sendTrainingAppointmentUpdatedEmail
 } from "@/actions/mail/trainingAppointment";
-import {createOrUpdateAtcBooking, deleteAtcBooking, fetchTrainingBooking} from "@/actions/atcBooking";
-import {TrainingAppointmentAdditionalTrainer} from "@/generated/prisma/browser";
-import {isTrainingStaff, verifyPermission} from "@/lib/permissions";
+import {createOrUpdateAtcBooking, deleteAtcBooking} from "@/actions/atcBooking";
+import {isTaOrAta, isTrainingStaff, verifyPermission} from "@/lib/permissions";
+import {after} from "next/server";
+import {appointmentInformationInclude, getLessonsDuration} from "@/lib/training";
+import {stringFilter, userSearchWhere} from "@/lib/dataGrid";
 
 // only the trainer of the appointment or the TA/ATA can change it (same as the training appointment pages)
-const canModify = (user: User, trainerId: string) => user.id === trainerId || ["TA", "ATA"].some((sp) => user.staffPositions.includes(sp as any));
+const canModify = (user: User, trainerId: string) => user.id === trainerId || isTaOrAta(user);
+
+// the emails need the full student and trainer, this is never sent to the browser
+const emailInclude = {
+    student: true,
+    trainer: true,
+    lessons: true,
+    additionalTrainers: {
+        include: {
+            trainer: true,
+        },
+    },
+} satisfies Prisma.TrainingAppointmentInclude;
+
+const revalidateAppointmentPaths = () => {
+    revalidatePath('/training/your-students');
+    revalidatePath(`/training/appointments`);
+    revalidatePath(`/training/calendar`);
+    revalidatePath(`/profile/overview`);
+}
 
 export const fetchTrainingAppointments = async (pagination: GridPaginationModel, sort: GridSortModel, filter?: GridFilterItem) => {
     await verifyPermission(isTrainingStaff);
@@ -30,23 +50,16 @@ export const fetchTrainingAppointments = async (pagination: GridPaginationModel,
         orderBy[sort[0].field as keyof Prisma.TrainingAppointmentOrderByWithRelationInput] = sort[0].sort === 'asc' ? 'asc' : 'desc';
     }
 
+    const where = getWhere(filter);
+
     return prisma.$transaction([
         prisma.trainingAppointment.count({
-            where: getWhere(filter),
+            where,
         }),
         prisma.trainingAppointment.findMany({
             orderBy,
-            where: getWhere(filter),
-            include: {
-                student: true,
-                trainer: true,
-                lessons: true,
-                additionalTrainers: {
-                    include: {
-                        trainer: true,
-                    },
-                },
-            },
+            where,
+            include: appointmentInformationInclude,
             take: pagination.pageSize,
             skip: pagination.page * pagination.pageSize,
         })
@@ -54,76 +67,38 @@ export const fetchTrainingAppointments = async (pagination: GridPaginationModel,
 }
 
 const getWhere = (filter?: GridFilterItem): Prisma.TrainingAppointmentWhereInput => {
-    if (!filter) {
-        return {};
-    }
-
-    switch (filter.field) {
+    switch (filter?.field) {
         case 'student':
             return {
-                student: {
-                    OR: [
-                        {
-                            cid: {
-                                [filter.operator]: filter.value as string,
-                                mode: 'insensitive',
-                            }
-                        },
-                        {
-                            fullName: {
-                                [filter.operator]: filter.value as string,
-                                mode: 'insensitive',
-                            }
-                        },
-                    ],
-                },
+                student: userSearchWhere(filter),
             };
         case 'trainer':
             return {
-                trainer: {
-                    OR: [
-                        {
-                            cid: {
-                                [filter.operator]: filter.value as string,
-                                mode: 'insensitive',
-                            }
-                        },
-                        {
-                            fullName: {
-                                [filter.operator]: filter.value as string,
-                                mode: 'insensitive',
-                            }
-                        },
-                    ],
-                },
+                trainer: userSearchWhere(filter),
             };
         case 'environment':
             return {
-                environment: {
-                    [filter.operator]: filter.value,
-                    mode: 'insensitive',
-                }
+                environment: stringFilter(filter),
             };
         case 'lessons':
             return {
                 lessons: {
                     some: {
-                        identifier: {
-                            [filter.operator]: filter.value,
-                            mode: 'insensitive',
-                        }
-                    }
-                }
+                        identifier: stringFilter(filter),
+                    },
+                },
             };
         default:
             return {};
     }
 }
 
-export const createOrUpdateTrainingAppointment = async (studentId: string, start: string, lessonIds: string[], notes: string, additionalTrainers: TrainingAppointmentAdditionalTrainer[], id?: string) => {
+export const createOrUpdateTrainingAppointment = async (studentId: string, start: string, lessonIds: string[], notes: string, additionalTrainers: {
+    trainerId: string,
+    description: string,
+}[], id?: string) => {
 
-    const trainer = await verifyPermission(isTrainingStaff);
-    const trainerId = trainer.user.id;
+    const session = await verifyPermission(isTrainingStaff);
 
     const isAtLeastOneHourFromNow = (date: Date) => {
         const now = new Date();
@@ -132,7 +107,6 @@ export const createOrUpdateTrainingAppointment = async (studentId: string, start
     }
 
     const trainingAppointmentZ = z.object({
-        id: z.string().optional(),
         studentId: z.string().min(1, {
             error: "Student is required"
         }),
@@ -158,7 +132,6 @@ export const createOrUpdateTrainingAppointment = async (studentId: string, start
     });
 
     const result = trainingAppointmentZ.safeParse({
-        id,
         studentId,
         start: new Date(start),
         lessonIds,
@@ -170,141 +143,119 @@ export const createOrUpdateTrainingAppointment = async (studentId: string, start
         return {errors: result.error.issues};
     }
 
-    if (result.data.additionalTrainers.map((t) => t.trainerId).includes(trainerId)) {
-        return {errors: [{message: 'You cannot add yourself as an additional trainer.'}]};
+    const {data} = result;
+
+    const oldTA = id ? await prisma.trainingAppointment.findUnique({
+        where: {
+            id,
+        },
+        select: {
+            trainerId: true,
+            preparationCompleted: true,
+            lessons: {
+                select: {
+                    id: true,
+                },
+            },
+        },
+    }) : null;
+
+    if (id && !oldTA) {
+        return {errors: [{message: 'Training appointment not found'}]};
     }
 
-    let ta;
+    if (oldTA && !canModify(session.user, oldTA.trainerId)) {
+        return {errors: [{message: 'You do not have permission to edit this training appointment.'}]};
+    }
 
-    if (result.data.id) {
-        const oldTA = await prisma.trainingAppointment.findUnique({
-            where: {
-                id: result.data.id,
+    if (data.additionalTrainers.some((t) => t.trainerId === (oldTA?.trainerId || session.user.id))) {
+        return {errors: [{message: 'The trainer cannot be an additional trainer.'}]};
+    }
+
+    const ta = oldTA ? await prisma.trainingAppointment.update({
+        data: {
+            start: data.start,
+            lessons: {
+                set: data.lessonIds.map((lessonId) => ({id: lessonId})),
             },
-            include: {
-                lessons: {
-                    select: {
-                        id: true,
-                    },
-                },
+            // the preparation has to be completed again when the lessons change
+            preparationCompleted: oldTA.lessons.length === data.lessonIds.length && oldTA.lessons.every((lesson) => data.lessonIds.includes(lesson.id)) && oldTA.preparationCompleted,
+            environment: null,
+            doubleBooking: false,
+            notes: data.notes,
+            additionalTrainers: {
+                deleteMany: {},
+                create: data.additionalTrainers,
             },
-        });
-
-        if (!oldTA) {
-            return {errors: [{message: 'Training appointment not found'}]};
-        }
-
-        if (!canModify(trainer.user, oldTA.trainerId)) {
-            return {errors: [{message: 'You do not have permission to edit this training appointment.'}]};
-        }
-
-        await prisma.trainingAppointmentAdditionalTrainer.deleteMany({
-            where: {
-                appointmentId: result.data.id,
-            }
-        });
-
-        ta = await prisma.trainingAppointment.update({
-            data: {
-                start: result.data.start,
-                lessons: {
-                    disconnect: oldTA.lessons.map((lesson) => ({id: lesson.id})),
-                    connect: result.data.lessonIds.map((lessonId) => ({id: lessonId})),
-                },
-                preparationCompleted: (!oldTA.lessons.every((lesson) => result.data.lessonIds.includes(lesson.id)) || result.data.lessonIds.length !== oldTA.lessons.length) ? false : oldTA.preparationCompleted,
-                environment: null,
-                doubleBooking: false,
-                notes: result.data.notes,
-                additionalTrainers: {
-                    create: result.data.additionalTrainers,
-                },
+        },
+        where: {
+            id,
+        },
+        include: emailInclude,
+    }) : await prisma.trainingAppointment.create({
+        data: {
+            trainerId: session.user.id,
+            studentId: data.studentId,
+            start: data.start,
+            notes: data.notes,
+            lessons: {
+                connect: data.lessonIds.map((lessonId) => ({id: lessonId})),
             },
-            where: {
-                id: result.data.id,
+            additionalTrainers: {
+                create: data.additionalTrainers,
             },
-            include: {
-                student: true,
-                trainer: true,
-                lessons: true,
-                additionalTrainers: {
-                    include: {
-                        trainer: true,
-                    },
-                },
-            },
-        });
+        },
+        include: emailInclude,
+    });
 
-        await log("UPDATE", "TRAINING_APPOINTMENT", `Updated training appointment with ${ta.student.fullName} on ${formatZuluDate(ta.start)}`);
+    await log(oldTA ? "UPDATE" : "CREATE", "TRAINING_APPOINTMENT", `${oldTA ? 'Updated' : 'Created'} training appointment with ${ta.student.fullName} on ${formatZuluDate(ta.start)}`);
 
-        sendTrainingAppointmentUpdatedEmail(ta, ta.student as User, trainer.user, ta.lessons.map(l => l.duration).reduce((a, c) => a + c, 0), ta.additionalTrainers.map((at) => at.trainer) as User[]).then();
-    } else {
-        ta = await prisma.trainingAppointment.create({
-            data: {
-                trainerId,
-                studentId: result.data.studentId,
-                start: result.data.start,
-                notes: result.data.notes,
-                lessons: {
-                    connect: result.data.lessonIds.map((lessonId) => ({id: lessonId})),
-                },
-                additionalTrainers: {
-                    create: result.data.additionalTrainers,
-                },
-            },
-            include: {
-                student: true,
-                trainer: true,
-                lessons: true,
-                additionalTrainers: {
-                    include: {
-                        trainer: true,
-                    },
-                },
-            },
-        });
+    const sendEmail = oldTA ? sendTrainingAppointmentUpdatedEmail : sendTrainingAppointmentScheduledEmail;
+    after(() => sendEmail(ta, ta.student as User, ta.trainer as User, getLessonsDuration(ta.lessons), ta.additionalTrainers.map((at) => at.trainer) as User[]).catch(console.error));
 
-        await log("CREATE", "TRAINING_APPOINTMENT", `Created training appointment with ${ta.student.fullName} on ${formatZuluDate(ta.start)}`);
-
-        sendTrainingAppointmentScheduledEmail(ta, ta.student as User, trainer.user, ta.lessons.map(l => l.duration).reduce((a, c) => a + c, 0), ta.additionalTrainers.map((at) => at.trainer) as User[]).then();
+    // the old booking is replaced (or removed when there is no live lesson anymore)
+    if (ta.atcBookingId) {
+        await deleteAtcBooking(ta.atcBookingId);
     }
 
     const liveLesson = ta.lessons.find((l => l.location === 1));
-    const booking = ta.atcBookingId && (await fetchTrainingBooking(ta.atcBookingId));
+    let atcBookingId: string | null = null;
+    let bookingError: string | undefined;
+
     if (liveLesson) {
         const bookingEnd = new Date(ta.start.getTime() + liveLesson.duration * 60000);
 
-        if (booking) {
-            await deleteAtcBooking(booking.id + "");
-        }
         const res = await createOrUpdateAtcBooking({
-            id: ta.atcBookingId ? Number(ta.atcBookingId) : undefined,
             cid: Number(ta.trainer.cid),
             start: ta.start.toISOString().replace(/\.\d{3}Z$/, '').replace('T', ' '),
             end: bookingEnd.toISOString().replace(/\.\d{3}Z$/, '').replace('T', ' '),
             callsign: liveLesson.position,
             type: 'training',
-        })
-        if (typeof res === 'string') {
-            return {errors: [{message: `Training appointment was created, but encountered the following error when creating an ATC booking: ${res}`}]};
-        }
+        });
 
+        if (typeof res === 'string') {
+            bookingError = res;
+        } else {
+            atcBookingId = res.id + "";
+        }
+    }
+
+    if (atcBookingId !== ta.atcBookingId) {
         await prisma.trainingAppointment.update({
             where: {
                 id: ta.id,
             },
             data: {
-                atcBookingId: res.id + "",
+                atcBookingId,
             },
         });
-
-    } else if (booking) {
-        await deleteAtcBooking(booking.id + "");
     }
 
-    revalidatePath('/training/your-students');
-    revalidatePath(`/training/appointments`);
-    revalidatePath(`/training/calendar`);
-    revalidatePath(`/profile/overview`);
+    revalidateAppointmentPaths();
+
+    if (bookingError) {
+        return {errors: [{message: `Training appointment was saved, but encountered the following error when creating an ATC booking: ${bookingError}`}]};
+    }
 
     return {};
 }
@@ -316,6 +267,9 @@ export const deleteTrainingAppointment = async (id: string, fromAdmin?: boolean)
         where: {
             id,
         },
+        select: {
+            trainerId: true,
+        },
     });
 
     if (!oldTA || !canModify(session.user, oldTA.trainerId)) {
@@ -326,42 +280,25 @@ export const deleteTrainingAppointment = async (id: string, fromAdmin?: boolean)
         where: {
             id,
         },
-        include: {
-            student: true,
-            trainer: true,
-            lessons: true,
-            additionalTrainers: {
-                include: {
-                    trainer: true,
-                },
-            },
-        },
+        include: emailInclude,
     });
 
-    const liveLesson = ta.lessons.find((l => l.location === 1));
-    if (liveLesson) {
-        await deleteAtcBooking(ta.atcBookingId + "");
+    if (ta.atcBookingId) {
+        await deleteAtcBooking(ta.atcBookingId);
     }
 
-    revalidatePath('/training/your-students');
-    revalidatePath(`/training/appointments`);
-    revalidatePath(`/training/calendar`);
-    revalidatePath(`/profile/overview`);
+    revalidateAppointmentPaths();
 
     await log("DELETE", "TRAINING_APPOINTMENT", `Deleted training appointment with ${ta.student.fullName} on ${formatZuluDate(ta.start)}`)
 
-    sendTrainingAppointmentCanceledEmail(ta, ta.student as User, ta.trainer as User).then();
-    if (fromAdmin) {
-        sendTrainingAppointmentCancelledTrainerEmail(ta, ta.student as User, ta.trainer as User, ta.additionalTrainers.map((at) => at.trainer) as User[]).then();
-    }
+    after(() => Promise.all([
+        sendTrainingAppointmentCanceledEmail(ta, ta.student as User, ta.trainer as User),
+        fromAdmin && sendTrainingAppointmentCancelledTrainerEmail(ta, ta.student as User, ta.trainer as User, ta.additionalTrainers.map((at) => at.trainer) as User[]),
+    ]).catch(console.error));
 }
 
 export const completePreparation = async (id: string) => {
-    const session = await getServerSession(authOptions);
-
-    if (!session?.user.id) {
-        return {errors: [{message: 'User not authenticated'}]};
-    }
+    const session = await verifyPermission();
 
     await prisma.trainingAppointment.update({
         where: {
@@ -373,8 +310,5 @@ export const completePreparation = async (id: string) => {
         },
     });
 
-    revalidatePath('/training/your-students');
-    revalidatePath(`/training/appointments`);
-    revalidatePath(`/training/calendar`);
-    revalidatePath(`/profile/overview`);
+    revalidateAppointmentPaths();
 }

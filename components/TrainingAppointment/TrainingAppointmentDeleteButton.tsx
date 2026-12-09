@@ -7,7 +7,7 @@ import {Delete} from "@mui/icons-material";
 import {deleteTrainingAppointment} from "@/actions/trainingAppointment";
 
 export default function TrainingAppointmentDeleteButton({trainingAppointment, fromAdmin, onDelete}: {
-    trainingAppointment: TrainingAppointment,
+    trainingAppointment: Pick<TrainingAppointment, 'id' | 'start'>,
     fromAdmin?: boolean,
     onDelete?: () => void,
 }) {

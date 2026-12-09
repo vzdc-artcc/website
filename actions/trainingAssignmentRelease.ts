@@ -10,23 +10,18 @@ import {Prisma} from "@/generated/prisma/client";
 import {sendReleaseRequestApprovedEmail} from "@/actions/mail/training";
 import {isTaOrAtaOrWm, isTrainingStaff, verifyPermission} from "@/lib/permissions";
 
-export const releaseTrainingAssignment = async (student?: User) => {
-
-    const session = await getServerSession(authOptions);
-
-    if (!session) {
-        throw new Error('You must be logged in to release your training assignment.');
-    }
+export const releaseTrainingAssignment = async (studentId?: string) => {
 
     // only trainers can request a release on behalf of a student
-    if (student && !isTrainingStaff(session.user)) {
-        throw new Error('You do not have permission to perform this action.');
-    }
+    const session = await verifyPermission((user) => !studentId || isTrainingStaff(user));
 
-    const releaseRequest = await prisma.trainerReleaseRequest.findFirst({
+    const releaseRequest = await prisma.trainerReleaseRequest.findUnique({
         where: {
-            studentId: student?.id || session.user.id,
-        }
+            studentId: studentId || session.user.id,
+        },
+        select: {
+            id: true,
+        },
     });
 
     if (releaseRequest) {
@@ -35,18 +30,27 @@ export const releaseTrainingAssignment = async (student?: User) => {
 
     const release = await prisma.trainerReleaseRequest.create({
         data: {
-            studentId: student?.id || session.user.id,
+            studentId: studentId || session.user.id,
             submittedAt: new Date(),
-        }
+        },
+        include: {
+            student: {
+                select: {
+                    fullName: true,
+                    cid: true,
+                },
+            },
+        },
     });
 
-    if (!student) {
+    if (!studentId) {
         await log("CREATE", "TRAINER_RELEASE_REQUEST", 'Requested to release trainers');
     } else {
-        await log("CREATE", "TRAINER_RELEASE_REQUEST", `Requested to release student ${student.fullName} (${student.cid})`);
+        await log("CREATE", "TRAINER_RELEASE_REQUEST", `Requested to release student ${release.student.fullName} (${release.student.cid})`);
     }
 
     revalidatePath('/training/releases');
+    revalidatePath('/profile/overview');
 
     return release;
 }

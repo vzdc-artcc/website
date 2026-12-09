@@ -7,7 +7,7 @@ import {Start} from "@mui/icons-material";
 import Link from "next/link";
 
 export default function SessionJoinInstructionsButton({trainingAppointment}: {
-    trainingAppointment: TrainingAppointment,
+    trainingAppointment: Pick<TrainingAppointment, 'start' | 'preparationCompleted'>,
 }) {
 
     const [open, setOpen] = useState(false);
@@ -15,8 +15,7 @@ export default function SessionJoinInstructionsButton({trainingAppointment}: {
     return (
         <>
             {trainingAppointment.preparationCompleted &&
-                <Button variant="contained" disabled={!trainingAppointment.preparationCompleted}
-                        onClick={() => setOpen(true)} startIcon={<Start/>}>Join Session</Button>}
+                <Button variant="contained" onClick={() => setOpen(true)} startIcon={<Start/>}>Join Session</Button>}
             <Dialog open={open} onClose={() => setOpen(false)} fullWidth maxWidth="sm">
                 <DialogTitle>Session Join Instructions</DialogTitle>
                 <DialogContent>

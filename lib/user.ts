@@ -46,6 +46,8 @@ export const userOptionSelect = {
     roles: true,
 } satisfies Prisma.UserSelect;
 
+export type UserOption = Prisma.UserGetPayload<{ select: typeof userOptionSelect, }>;
+
 export const getRosteredUserOptions = async () => {
     return prisma.user.findMany({
         where: {

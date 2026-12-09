@@ -1,17 +1,16 @@
 'use client';
 import React, {useState} from 'react';
-import {User} from "next-auth";
 import {IconButton, Tooltip} from "@mui/material";
 import {Close} from "@mui/icons-material";
 import {releaseTrainingAssignment} from "@/actions/trainingAssignmentRelease";
 import {toast} from "react-toastify";
 
-export default function TrainerSideRequestButton({student}: { student: User }) {
+export default function TrainerSideRequestButton({studentId}: { studentId: string, }) {
     const [clicked, setClicked] = useState(false);
 
     const handleClick = async () => {
         if (clicked) {
-            const res = await releaseTrainingAssignment(student);
+            const res = await releaseTrainingAssignment(studentId);
             if (typeof res === 'string') {
                 toast(res as string, {type: 'error'});
                 return;

@@ -18,8 +18,6 @@ import {
     Typography
 } from "@mui/material";
 import {Add, Delete, Edit, ExpandMore, Save} from "@mui/icons-material";
-import {Student} from "@/app/training/your-students/page";
-import {User} from "next-auth";
 import {DateTimePicker, LocalizationProvider} from "@mui/x-date-pickers";
 import dayjs, {Dayjs} from "dayjs";
 import utc from "dayjs/plugin/utc";
@@ -27,14 +25,24 @@ import {AdapterDayjs} from "@mui/x-date-pickers/AdapterDayjs";
 import {Lesson} from "@/generated/prisma/browser";
 import {createOrUpdateTrainingAppointment} from "@/actions/trainingAppointment";
 import {toast} from "react-toastify";
-import {TrainingAppointmentAdditionalTrainer} from "@/generated/prisma/client";
 import TrainingAppointmentAdditionalTrainerForm
     from "@/components/TrainingAppointment/TrainingAppointmentAdditionalTrainerForm";
+import type {UserOption} from "@/lib/user";
+
+dayjs.extend(utc);
+dayjs.extend(timezone);
+
+type AppointmentLesson = Pick<Lesson, 'id' | 'identifier' | 'name' | 'duration'>;
+
+type AdditionalTrainer = {
+    trainerId: string,
+    description: string,
+};
 
 export default function TrainingAppointmentFormDialog({
                                                           timeZone,
                                                           trainingAppointment,
-                                                          assignedStudents,
+                                                          assignedStudentIds,
                                                           allStudents,
                                                           allTrainers,
                                                           allLessons
@@ -45,26 +53,29 @@ export default function TrainingAppointmentFormDialog({
         studentId: string,
         start: Date,
         lessonIds: string[],
-        additionalTrainers: TrainingAppointmentAdditionalTrainer[],
+        additionalTrainers: AdditionalTrainer[],
         notes?: string,
     },
-    assignedStudents: Student[],
-    allStudents: User[],
-    allTrainers: User[],
-    allLessons: Lesson[],
+    assignedStudentIds: string[],
+    allStudents: UserOption[],
+    allTrainers: UserOption[],
+    allLessons: AppointmentLesson[],
 }) {
-
-    dayjs.extend(utc);
-    dayjs.extend(timezone);
 
     const [open, setOpen] = useState(false);
     const [student, setStudent] = useState(trainingAppointment?.studentId || '');
-    const [start, setStart] = useState<Dayjs | null>(dayjs.utc(trainingAppointment?.start || new Date()).tz(timeZone).add(trainingAppointment ? 0 : 2, "hours"));
-    const [lessons, setLessons] = useState<Lesson[]>(trainingAppointment?.lessonIds.map((id) => allLessons.find((l) => l.id === id)).filter((l) => l !== undefined) as Lesson[] || []);
+    const [start, setStart] = useState<Dayjs | null>(() => dayjs.utc(trainingAppointment?.start || new Date()).tz(timeZone).add(trainingAppointment ? 0 : 2, "hours"));
+    const [lessons, setLessons] = useState<AppointmentLesson[]>(() => allLessons.filter((l) => trainingAppointment?.lessonIds.includes(l.id)));
     const [notes, setNotes] = useState(trainingAppointment?.notes || '')
     const [loading, setLoading] = useState(false);
 
-    const [additionalTrainers, setAdditionalTrainers] = useState<TrainingAppointmentAdditionalTrainer[]>(trainingAppointment?.additionalTrainers || []);
+    const [additionalTrainers, setAdditionalTrainers] = useState<AdditionalTrainer[]>(trainingAppointment?.additionalTrainers || []);
+
+    const assignedStudents = new Set(assignedStudentIds);
+    const sortedStudents = [
+        ...allStudents.filter((s) => assignedStudents.has(s.id)),
+        ...allStudents.filter((s) => !assignedStudents.has(s.id)),
+    ];
 
     const handleCreate = async () => {
         setLoading(true);
@@ -82,6 +93,8 @@ export default function TrainingAppointmentFormDialog({
             setStudent('');
             setStart(dayjs.utc(new Date()).tz(timeZone));
             setLessons([]);
+            setNotes('');
+            setAdditionalTrainers([]);
         }
         setLoading(false);
     }
@@ -99,19 +112,10 @@ export default function TrainingAppointmentFormDialog({
                 <DialogContent>
                     <Stack direction="column" spacing={2} sx={{p: 1,}}>
                         <Autocomplete
-                            options={allStudents.sort((a, b) => {
-                                if (assignedStudents.some((s) => s.user.id === a.id) && assignedStudents.some((s) => s.user.id === b.id)) {
-                                    return a.lastName.localeCompare(b.lastName);
-                                } else if (assignedStudents.some((s) => s.user.id === a.id)) {
-                                    return -1;
-                                } else if (assignedStudents.some((s) => s.user.id === b.id)) {
-                                    return 1;
-                                }
-                                return 0;
-                            })}
+                            options={sortedStudents}
                             disabled={!!trainingAppointment}
                             groupBy={(option) =>
-                                assignedStudents.some((s) => s.user.id === option.id) ? 'Your Students' : 'All Students'
+                                assignedStudents.has(option.id) ? 'Your Students' : 'All Students'
                             }
                             getOptionLabel={(option) => `${option.firstName} ${option.lastName} (${option.cid})`}
                             value={allStudents.find((u) => u.id === student) || null}
@@ -138,7 +142,7 @@ export default function TrainingAppointmentFormDialog({
                         {additionalTrainers.map((at) => (<Typography
                             key={at.trainerId}>{allTrainers.find((t) => t.id === at.trainerId)?.fullName}: {at.description}
                             <IconButton size="small" onClick={() => {
-                                setAdditionalTrainers((prev) => prev.filter((at) => at.trainerId !== at.trainerId));
+                                setAdditionalTrainers((prev) => prev.filter((t) => t.trainerId !== at.trainerId));
                                 toast.success("Removed additional trainer.");
                             }}><Delete fontSize="inherit"/></IconButton></Typography>))}
                         {additionalTrainers.length > 0 && <Divider/>}
@@ -149,7 +153,7 @@ export default function TrainingAppointmentFormDialog({
                             <AccordionDetails>
                                 <TrainingAppointmentAdditionalTrainerForm allTrainers={allTrainers}
                                                                           onSubmit={(trainerId, description) => {
-                                                                              if (additionalTrainers.map((at) => at.trainerId).includes(trainerId)) {
+                                                                              if (additionalTrainers.some((at) => at.trainerId === trainerId)) {
                                                                                   toast.error("You cannot add the same additional trainer twice.");
                                                                                   return;
                                                                               }
@@ -157,8 +161,6 @@ export default function TrainingAppointmentFormDialog({
                                                                               setAdditionalTrainers((prev) => [...prev, {
                                                                                   trainerId,
                                                                                   description,
-                                                                                  id: '',
-                                                                                  appointmentId: trainingAppointment?.id || '',
                                                                               }]);
                                                                               toast.success("Additional trainer added successfully!");
                                                                           }}/>

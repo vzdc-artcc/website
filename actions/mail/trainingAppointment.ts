@@ -10,23 +10,20 @@ import {appointmentWarning} from "@/templates/TrainingAppointment/AppointmentWar
 import {appointmentCanceledTrainer} from "@/templates/TrainingAppointment/AppointmentCanceledTrainer";
 import {createEvent} from "ics";
 
-export const sendTrainingAppointmentScheduledEmail = async (trainingAppointment: TrainingAppointment, student: User, trainer: User, duration: number, additionalTrainers: User[]) => {
-    const {html} = await appointmentScheduled(trainingAppointment, student, trainer, additionalTrainers);
-
-    const event = {
+// the scheduled and updated emails go to everyone in the appointment and include it as a calendar event
+const sendTrainingAppointmentCalendarEmail = async (subject: string, html: string, trainingAppointment: TrainingAppointment, student: User, trainer: User, duration: number, additionalTrainers: User[]) => {
+    const {error, value} = createEvent({
         start: trainingAppointment.start.getTime(),
         duration: {minutes: duration},
         title: `Training Appointment with ${trainer.fullName}`,
-    };
-
-    const {error, value} = createEvent(event);
+    });
     if (error || !value) throw new Error(`Failed to create ICS file: ${error?.message}`);
 
     await mailTransport.sendMail({
         from: FROM_EMAIL,
         to: FROM_EMAIL,
         bcc: [student.email, trainer.email, ...additionalTrainers.map((t) => t.email)].join(','),
-        subject: "Training Appointment Scheduled",
+        subject,
         html,
         attachments: [
             {
@@ -36,6 +33,12 @@ export const sendTrainingAppointmentScheduledEmail = async (trainingAppointment:
             },
         ],
     })
+}
+
+export const sendTrainingAppointmentScheduledEmail = async (trainingAppointment: TrainingAppointment, student: User, trainer: User, duration: number, additionalTrainers: User[]) => {
+    const {html} = await appointmentScheduled(trainingAppointment, student, trainer, additionalTrainers);
+
+    await sendTrainingAppointmentCalendarEmail("Training Appointment Scheduled", html, trainingAppointment, student, trainer, duration, additionalTrainers);
 }
 
 export const sendTrainingAppointmentWarningEmail = async (trainingAppointment: TrainingAppointment, student: User, trainer: User) => {
@@ -52,29 +55,7 @@ export const sendTrainingAppointmentWarningEmail = async (trainingAppointment: T
 export const sendTrainingAppointmentUpdatedEmail = async (trainingAppointment: TrainingAppointment, student: User, trainer: User, duration: number, additionalTrainers: User[]) => {
     const {html} = await appointmentUpdated(trainingAppointment, student, trainer, additionalTrainers);
 
-    const event = {
-        start: trainingAppointment.start.getTime(),
-        duration: {minutes: duration},
-        title: `Training Appointment with ${trainer.fullName}`,
-    };
-
-    const {error, value} = createEvent(event);
-    if (error || !value) throw new Error(`Failed to create ICS file: ${error?.message}`);
-
-    await mailTransport.sendMail({
-        from: FROM_EMAIL,
-        to: FROM_EMAIL,
-        bcc: [student.email, trainer.email, ...additionalTrainers.map((t) => t.email)].join(','),
-        subject: "Training Appointment Updated",
-        html,
-        attachments: [
-            {
-                filename: "training-appointment.ics",
-                content: value,
-                contentType: "text/calendar",
-            },
-        ],
-    })
+    await sendTrainingAppointmentCalendarEmail("Training Appointment Updated", html, trainingAppointment, student, trainer, duration, additionalTrainers);
 }
 
 export const sendTrainingAppointmentCanceledEmail = async (trainingAppointment: TrainingAppointment, student: User, trainer: User) => {

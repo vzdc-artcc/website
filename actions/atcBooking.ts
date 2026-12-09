@@ -23,29 +23,6 @@ const getBooking = async (id: number) => {
     return Array.isArray(booking) ? booking[0] || null : booking;
 }
 
-export const fetchTrainingBooking = async (id: string): Promise<AtcBooking | null> => {
-    const res = await fetch(`https://atc-bookings.vatsim.net/api/booking/${id}`, {
-        headers: {
-            Authorization: `Bearer ${token}`,
-        },
-        next: {
-            revalidate: 0,
-        },
-    });
-
-    const json = await res.json();
-
-    if (!res.ok) {
-        return null;
-    }
-
-    if (Array.isArray(json) && json.length > 0) {
-        return json[0] || null;
-    }
-
-    return null;
-}
-
 export const fetchAtcBookings = async (onlyCid?: string): Promise<AtcBooking[] | string> => {
     const queryParams = new URLSearchParams();
     queryParams.append('key_only', '1');

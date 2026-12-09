@@ -1,35 +1,25 @@
 import React from 'react';
 import {Box, Card, CardContent, FormControlLabel, Switch} from "@mui/material";
-import TrainingAppointmentCalendar, {
-    TrainingAppointmentWithAll
-} from "@/components/TrainingAppointment/TrainingAppointmentCalendar";
+import TrainingAppointmentCalendar from "@/components/TrainingAppointment/TrainingAppointmentCalendar";
 import prisma from "@/lib/db";
 import Link from "next/link";
-import {isTrainingStaff, verifyPagePermission} from "@/lib/permissions";
+import {isTaOrAta, isTrainingStaff, verifyPagePermission} from "@/lib/permissions";
+import {appointmentInformationInclude} from "@/lib/training";
 
 export default async function Page({searchParams}: { searchParams: Promise<{ you: string, }>, }) {
 
     const session = await verifyPagePermission(isTrainingStaff);
 
-    const filterBy = (await searchParams).you === 'true' ? session?.user.id : undefined;
+    const filterBy = (await searchParams).you === 'true' ? session.user.id : undefined;
 
     const appointments = await prisma.trainingAppointment.findMany({
-        include: {
-            student: true,
-            trainer: true,
-            lessons: true,
-            additionalTrainers: {
-                include: {
-                    trainer: true,
-                },
-            },
-        },
+        include: appointmentInformationInclude,
         where: {
             trainerId: filterBy,
         },
     });
 
-    return session?.user && (
+    return (
         <Card>
             <CardContent>
                 <Box sx={{mb: 2,}}>
@@ -38,9 +28,8 @@ export default async function Page({searchParams}: { searchParams: Promise<{ you
                         <FormControlLabel control={<Switch checked={!!filterBy}/>} label="Only show my appointments"/>
                     </Link>
                 </Box>
-                <TrainingAppointmentCalendar timeZone={session.user.timezone}
-                                             appointments={appointments as TrainingAppointmentWithAll[]}
-                                             isTrainingStaff={["TA", "ATA"].some((sp) => session.user.staffPositions.includes(sp as any))}/>
+                <TrainingAppointmentCalendar timeZone={session.user.timezone} appointments={appointments}
+                                             isTrainingStaff={isTaOrAta(session.user)}/>
             </CardContent>
         </Card>
     );

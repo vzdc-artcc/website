@@ -16,97 +16,120 @@ import {
 import {getChipColor, getMinutesAgo, getMonth, getTimeAgo, getTimeIn} from "@/lib/date";
 import prisma from "@/lib/db";
 import {TRAINING_ONLY_LOG_MODELS} from "@/lib/log";
-import {Lesson} from "@/generated/prisma/client";
 import {Info, PendingOutlined} from "@mui/icons-material";
 import {isTrainingStaff, verifyPagePermission} from "@/lib/permissions";
-
-const TRAINING_ENVIRONMENTS = process.env.TRAINING_ENVIRONMENTS?.split(",") || ["ERR-CONFIG"];
+import {getAppointmentEnd, getLessonsDuration, getSessionHours, TRAINING_ENVIRONMENTS} from "@/lib/training";
+import {getMonthRangeUTC} from "@/actions/trainingStats";
 
 export default async function Page() {
     await verifyPagePermission(isTrainingStaff);
 
     const now = new Date();
-    const users = await prisma.user.findMany();
-
-    const mentors = users.filter(user => user.roles.includes('MENTOR'));
-    const instructors = users.filter(user => user.roles.includes('INSTRUCTOR'));
-
-    const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
-    const endOfMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0);
-
-    const sessions = await prisma.trainingSession.findMany({
-        where: {
-            start: {
-                gte: startOfMonth,
-                lte: endOfMonth
-            }
-        }
-    });
-
-    const totalHours = sessions.reduce((sum, session) => {
-        const duration = (session.end.getTime() - session.start.getTime()) / (1000 * 60 * 60); // convert milliseconds to hours
-        return sum + duration;
-    }, 0).toFixed(3);
-
-    const recentLogs = await prisma.log.findMany({
-        take: 10,
-        where: {
-            model: {
-                in: TRAINING_ONLY_LOG_MODELS,
-            }
+    const {start: startOfMonth, end: startOfNextMonth} = getMonthRangeUTC(now.getUTCFullYear(), now.getUTCMonth());
+    const nameSelect = {
+        select: {
+            firstName: true,
+            lastName: true,
         },
-        orderBy: {
-            timestamp: 'desc'
-        },
-        include: {
-            user: true
-        },
-    });
+    };
 
-    const upcomingAppointments = await prisma.trainingAppointment.findMany({
-        where: {
-            start: {
-                gte: now
-            }
-        },
-        orderBy: {
-            start: 'asc'
-        },
-        take: 5,
-        include: {
-            student: true,
-            trainer: true,
-            lessons: true,
-        },
-    });
-
-    const syncTimes = await prisma.syncTimes.findFirst();
-
-    const nextAppointmentForEnvironments: {
-        name: string,
-        start?: Date,
-    }[] = await Promise.all(TRAINING_ENVIRONMENTS.map(async (env) => {
-        const nextSessions = await prisma.trainingAppointment.findMany({
+    const [mentors, instructors, sessions, recentLogs, upcomingAppointments, syncTimes, environmentAppointments] = await Promise.all([
+        prisma.user.count({
             where: {
-                environment: env,
+                roles: {
+                    has: 'MENTOR',
+                },
+            },
+        }),
+        prisma.user.count({
+            where: {
+                roles: {
+                    has: 'INSTRUCTOR',
+                },
+            },
+        }),
+        prisma.trainingSession.findMany({
+            where: {
+                start: {
+                    gte: startOfMonth,
+                    lt: startOfNextMonth,
+                },
+            },
+            select: {
+                start: true,
+                end: true,
+            },
+        }),
+        prisma.log.findMany({
+            take: 10,
+            where: {
+                model: {
+                    in: TRAINING_ONLY_LOG_MODELS,
+                }
+            },
+            orderBy: {
+                timestamp: 'desc'
+            },
+            include: {
+                user: {
+                    select: {
+                        cid: true,
+                        fullName: true,
+                    },
+                },
+            },
+        }),
+        prisma.trainingAppointment.findMany({
+            where: {
+                start: {
+                    gte: now
+                }
             },
             orderBy: {
                 start: 'asc'
             },
+            take: 5,
             include: {
-                lessons: true,
+                student: nameSelect,
+                trainer: nameSelect,
+                lessons: {
+                    select: {
+                        id: true,
+                        identifier: true,
+                        duration: true,
+                    },
+                },
             },
-        });
+        }),
+        prisma.syncTimes.findFirst(),
+        // appointments are at most a day long, so older ones cannot be using an environment anymore
+        prisma.trainingAppointment.findMany({
+            where: {
+                environment: {
+                    in: TRAINING_ENVIRONMENTS,
+                },
+                start: {
+                    gte: new Date(now.getTime() - 24 * 60 * 60 * 1000),
+                },
+            },
+            orderBy: {
+                start: 'asc'
+            },
+            select: {
+                start: true,
+                environment: true,
+                lessons: {
+                    select: {
+                        duration: true,
+                    },
+                },
+            },
+        }),
+    ]);
 
-        const nextSession = nextSessions.find(session => {
-            const end = new Date(session.start.getTime() + session.lessons.reduce((acc, lesson) => acc + lesson.duration * 60 * 1000, 0));
-            return session.start > now || end > now;
-        });
-
-        return {
-            name: env,
-            start: nextSession?.start,
-        };
+    const nextAppointmentForEnvironments = TRAINING_ENVIRONMENTS.map((env) => ({
+        name: env,
+        start: environmentAppointments.find((appointment) => appointment.environment === env && getAppointmentEnd(appointment.start, appointment.lessons) > now)?.start,
     }));
 
     return (
@@ -120,7 +143,7 @@ export default async function Page() {
                 <Card>
                     <CardContent>
                         <Typography>Mentors</Typography>
-                        <Typography variant="h4">{mentors.length}</Typography>
+                        <Typography variant="h4">{mentors}</Typography>
                     </CardContent>
                 </Card>
             </Grid>
@@ -133,7 +156,7 @@ export default async function Page() {
                 <Card>
                     <CardContent>
                         <Typography>Instructors</Typography>
-                        <Typography variant="h4">{instructors.length}</Typography>
+                        <Typography variant="h4">{instructors}</Typography>
                     </CardContent>
                 </Card>
             </Grid>
@@ -145,7 +168,7 @@ export default async function Page() {
                 }}>
                 <Card>
                     <CardContent>
-                        <Typography>{getMonth(now.getMonth())} Sessions</Typography>
+                        <Typography>{getMonth(now.getUTCMonth())} Sessions</Typography>
                         <Typography variant="h4">{sessions.length}</Typography>
                     </CardContent>
                 </Card>
@@ -158,8 +181,8 @@ export default async function Page() {
                 }}>
                 <Card>
                     <CardContent>
-                        <Typography>{getMonth(now.getMonth())} Training Hours</Typography>
-                        <Typography variant="h4">{totalHours}</Typography>
+                        <Typography>{getMonth(now.getUTCMonth())} Training Hours</Typography>
+                        <Typography variant="h4">{getSessionHours(sessions).toFixed(3)}</Typography>
                     </CardContent>
                 </Card>
             </Grid>
@@ -183,7 +206,7 @@ export default async function Page() {
                                     <Chip
                                         size="small"
                                         label={env.name}
-                                    /> {env?.start && env.start <= new Date() ? 'In Use'.toUpperCase() : 'Available'} {env.start && env.start > new Date() ? getTimeIn(env.start).toLowerCase().replace('in', 'for') : ''}
+                                    /> {env.start && env.start <= now ? 'IN USE' : 'Available'} {env.start && env.start > now ? getTimeIn(env.start).toLowerCase().replace('in', 'for') : ''}
                                 </Typography>
                             )
                         })}
@@ -217,19 +240,18 @@ export default async function Page() {
                                             <TableRow key={appointment.id}>
                                                 <TableCell>
                                                     <Chip
-                                                        label={`${appointment.trainer.firstName} ${appointment.trainer.lastName}` || 'Unknown'}
+                                                        label={`${appointment.trainer.firstName} ${appointment.trainer.lastName}`}
                                                         size="small"
                                                     />
                                                 </TableCell>
                                                 <TableCell>
                                                     <Chip
-                                                        label={`${appointment.student.firstName} ${appointment.student.lastName}` || 'Unknown'}
+                                                        label={`${appointment.student.firstName} ${appointment.student.lastName}`}
                                                         size="small"
                                                     />
                                                 </TableCell>
                                                 <TableCell>{getTimeIn(appointment.start)}</TableCell>
-                                                <TableCell>{appointment.lessons.map((l: Lesson) => l.duration)
-                                                    .reduce((acc: number, curr: number) => acc + curr, 0)}</TableCell>
+                                                <TableCell>{getLessonsDuration(appointment.lessons)}</TableCell>
                                                 <TableCell>{appointment.doubleBooking ?
                                                     <Tooltip title="Double Booking.  Check calendar for specifics.">
                                                         <Info color="error"/>
@@ -237,7 +259,7 @@ export default async function Page() {
                                                     : appointment.environment ||
                                                     <PendingOutlined color="warning"/>}</TableCell>
                                                 <TableCell>
-                                                    {appointment.lessons.map((lesson: Lesson) => {
+                                                    {appointment.lessons.map((lesson) => {
                                                         return (
                                                             <Chip
                                                                 key={`${appointment.id}-${lesson.id}`}

@@ -17,48 +17,62 @@ import {formatTimezoneDate, getTimeIn} from "@/lib/date";
 import CompletePreparationButton from "@/components/TrainingAppointment/CompletePreparationButton";
 import SessionJoinInstructionsButton from "@/components/TrainingAppointment/SessionJoinInstructionsButton";
 import {verifyPagePermission} from "@/lib/permissions";
+import {getLessonsDuration} from "@/lib/training";
 
 export default async function Page() {
 
     const session = await verifyPagePermission();
 
-    const user = session?.user;
-
-    const loa = await prisma.lOA.findFirst({
-        where: {
-            userId: user?.id,
-            status: {
-                not: "INACTIVE",
-            },
-        },
-    });
+    const user = session.user;
 
     const nowMinus15Minutes = new Date(Date.now() - 15 * 60 * 1000);
 
-    const trainingAppointment = await prisma.trainingAppointment.findFirst({
-        where: {
-            studentId: user?.id || "",
-            start: {
-                gte: nowMinus15Minutes,
+    const [loa, trainingAppointment] = await Promise.all([
+        prisma.lOA.findFirst({
+            where: {
+                userId: user.id,
+                status: {
+                    not: "INACTIVE",
+                },
             },
-        },
-        orderBy: {
-            start: "asc",
-        },
-        include: {
-            additionalTrainers: {
-                include: {
-                    trainer: {
-                        select: {
-                            fullName: true,
+        }),
+        prisma.trainingAppointment.findFirst({
+            where: {
+                studentId: user.id,
+                start: {
+                    gte: nowMinus15Minutes,
+                },
+            },
+            orderBy: {
+                start: "asc",
+            },
+            include: {
+                additionalTrainers: {
+                    include: {
+                        trainer: {
+                            select: {
+                                fullName: true,
+                            },
                         },
                     },
                 },
-            },
-            trainer: true,
-            lessons: true,
-        }
-    });
+                trainer: {
+                    select: {
+                        fullName: true,
+                    },
+                },
+                lessons: {
+                    select: {
+                        id: true,
+                        identifier: true,
+                        name: true,
+                        duration: true,
+                        traineePreparation: true,
+                    },
+                },
+            }
+        }),
+    ]);
 
     const getLoaColor = (status: LOAStatus) => {
         switch (status) {
@@ -73,7 +87,7 @@ export default async function Page() {
         }
     }
 
-    return user && (
+    return (
         <Grid container columns={6} spacing={2}>
             <Grid size={6}>
                 <Typography variant="h4">Your Profile</Typography>
@@ -86,8 +100,7 @@ export default async function Page() {
                         <Typography
                             variant="subtitle2">{formatTimezoneDate(trainingAppointment.start, user.timezone)}
                             - {trainingAppointment.start.getTime() < (new Date()).getTime() ? 'NOW' : getTimeIn(trainingAppointment.start)}</Typography>
-                        <Typography variant="subtitle2" gutterBottom>{trainingAppointment.lessons.map(l => l.duration)
-                            .reduce((acc: number, curr: number) => acc + curr, 0)} minutes</Typography>
+                        <Typography variant="subtitle2" gutterBottom>{getLessonsDuration(trainingAppointment.lessons)} minutes</Typography>
                         {trainingAppointment.lessons.map((lesson) => {
                             return (
                                 <Chip key={lesson.id} size="small" label={lesson.identifier} sx={{mr: 1,}}/>

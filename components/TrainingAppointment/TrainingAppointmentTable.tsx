@@ -10,9 +10,9 @@ import TrainingAppointmentDeleteButton from "@/components/TrainingAppointment/Tr
 import {User} from "next-auth";
 import TrainingAppointmentInformationDialog
     from "@/components/TrainingAppointment/TrainingAppointmentInformationDialog";
-import {Lesson} from "@/generated/prisma/browser";
+import {getLessonsDuration, TrainingAppointmentInformation} from "@/lib/training";
 
-export default function TrainingAppointmentTable({sessionUser}: { sessionUser: User }) {
+export default function TrainingAppointmentTable({sessionUser, canManage}: { sessionUser: User, canManage: boolean, }) {
 
     const columns: GridColDef[] = [
         {
@@ -25,7 +25,7 @@ export default function TrainingAppointmentTable({sessionUser}: { sessionUser: U
                           style={{textDecoration: 'none',}}>
                         <Chip
                             key={params.row.student.id}
-                            label={`${params.row.student.firstName} ${params.row.student.lastName}` || 'Unknown'}
+                            label={`${params.row.student.firstName} ${params.row.student.lastName}`}
                             size="small"
                         />
                     </Link>
@@ -42,7 +42,7 @@ export default function TrainingAppointmentTable({sessionUser}: { sessionUser: U
                 return (
                     <Chip
                         key={params.row.trainer.id}
-                        label={`${params.row.trainer.firstName} ${params.row.trainer.lastName}` || 'Unknown'}
+                        label={`${params.row.trainer.firstName} ${params.row.trainer.lastName}`}
                         size="small"
                     />
                 )
@@ -61,10 +61,7 @@ export default function TrainingAppointmentTable({sessionUser}: { sessionUser: U
         {
             field: 'duration',
             flex: 1,
-            renderCell: (params) => {
-                return params.row.lessons.map((l: Lesson) => l.duration)
-                    .reduce((acc: number, curr: number) => acc + curr, 0);
-            },
+            renderCell: (params) => getLessonsDuration(params.row.lessons),
             headerName: 'Duration (mins)',
             filterable: false,
         },
@@ -85,7 +82,7 @@ export default function TrainingAppointmentTable({sessionUser}: { sessionUser: U
             flex: 1,
             headerName: 'Lesson(s)',
             sortable: false,
-            renderCell: (params) => params.row.lessons.map((lesson: Lesson) => {
+            renderCell: (params) => params.row.lessons.map((lesson: TrainingAppointmentInformation['lessons'][number]) => {
                 return (
                     <Chip
                         key={lesson.id}
@@ -105,8 +102,8 @@ export default function TrainingAppointmentTable({sessionUser}: { sessionUser: U
             getActions: (params) => [
                 <TrainingAppointmentInformationDialog timeZone={sessionUser.timezone} trainingAppointment={params.row}
                                                       key={params.id}
-                                                      isTrainingStaff={["TA", "ATA"].some((sp) => sessionUser.staffPositions.includes(sp as any))}/>,
-                ["TA", "ATA"].some((sp) => sessionUser.staffPositions.includes(sp as any)) || sessionUser.cid == `${params.row.trainer.cid}` ?
+                                                      isTrainingStaff={canManage}/>,
+                canManage || sessionUser.cid == `${params.row.trainer.cid}` ?
                     <TrainingAppointmentDeleteButton trainingAppointment={params.row} fromAdmin/>
                     : <></>,
             ],
