@@ -22,6 +22,7 @@ import {formatTimezoneDate, formatZuluDate, getTimeAgo, getTimeIn} from "@/lib/d
 import TrainingAppointmentFormDialog from "@/components/TrainingAppointment/TrainingAppointmentFormDialog";
 import TrainingAppointmentDeleteButton from "@/components/TrainingAppointment/TrainingAppointmentDeleteButton";
 import {format} from "date-fns";
+import TicketChips from "@/components/Training/TicketChips";
 import TrainerSideRequestButton from "@/components/TrainerReleaseRequest/TrainerSideRequestButton";
 import {isTrainingStaff, verifyPagePermission} from "@/lib/permissions";
 import {getRosteredUserOptions, getTrainerOptions} from "@/lib/user";
@@ -405,14 +406,7 @@ const getTable = (students: Student[], timezone: string) => (
                                     </Tooltip>
                                 ) : 'N/A'}
                             </TableCell>
-                            <TableCell>{lastSession ? lastSession.tickets.map((ticket) =>
-                                <Chip size="small"
-                                      key={ticket.lesson.id}
-                                      label={ticket.lesson.identifier}
-                                      color={ticket.passed ? 'success' : 'error'}
-                                      sx={{mr: 1,}}
-                                />) : 'N/A'}
-                            </TableCell>
+                            <TableCell>{lastSession ? <TicketChips tickets={lastSession.tickets}/> : 'N/A'}</TableCell>
                             <TableCell>
                                 {nextAppointment ? (
                                     <Tooltip

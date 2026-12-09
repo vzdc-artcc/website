@@ -12,6 +12,8 @@ import Link from "next/link";
 import {formatTimezoneDate, formatZuluDate, getTimeAgo, getTimeIn} from "@/lib/date";
 import {toast} from "react-toastify";
 import {getLastSessionColor} from "@/lib/training";
+import StudentChip from "@/components/Training/StudentChip";
+import TicketChips from "@/components/Training/TicketChips";
 
 type TrainerChip = { id: string, cid: string, firstName: string, lastName: string, rating: number, };
 
@@ -24,23 +26,7 @@ export default function TrainingAssignmentTable({manageMode, timezone}: { manage
             field: 'student',
             flex: 1,
             headerName: 'Student',
-            renderCell: (params) => {
-                const color = params.row.student.controllerStatus === "HOME" ? 'default' : 'secondary';
-
-                return (
-                    <Tooltip title={`${params.row.student.controllerStatus}`}>
-                        <Link href={`/training/controller/${params.row.student.cid}`} target="_blank"
-                                              style={{textDecoration: 'none',}}>
-                            <Chip
-                                key={params.row.student.id}
-                                label={`${params.row.student.firstName} ${params.row.student.lastName}`}
-                                size="small"
-                                color={color}
-                            />
-                        </Link>
-                    </Tooltip>
-                )
-            },
+            renderCell: (params) => <StudentChip student={params.row.student} href={`/training/controller/${params.row.student.cid}`}/>,
             sortable: false,
             filterOperators: [...equalsOnlyFilterOperator, ...containsOnlyFilterOperator],
         },
@@ -80,22 +66,8 @@ export default function TrainingAssignmentTable({manageMode, timezone}: { manage
             field: 'lastSession',
             flex: 1,
             headerName: 'Last Session',
-            renderCell: (params) => params.row.student.trainingSessions[0]?.tickets.map((ticket: {
-                id: string,
-                lesson: { identifier: string, },
-                passed: boolean,
-            }) => {
-                const color = ticket.passed ? 'success' : 'error';
-                return (
-                    <Chip
-                        key={ticket.id}
-                        label={ticket.lesson.identifier}
-                        size="small"
-                        color={color}
-                        style={{margin: '2px'}}
-                    />
-                );
-            }) || 'N/A',
+            renderCell: (params) => params.row.student.trainingSessions[0] ?
+                <TicketChips tickets={params.row.student.trainingSessions[0].tickets}/> : 'N/A',
             filterable: false,
             sortable: false,
             filterOperators: [...equalsOnlyFilterOperator, ...containsOnlyFilterOperator],

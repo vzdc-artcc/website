@@ -1,30 +1,16 @@
 'use client';
-import React, {useState} from 'react';
+import React from 'react';
 import {PerformanceIndicatorCriteria} from "@/generated/prisma/browser";
-import {toast} from "react-toastify";
-import {IconButton} from "@mui/material";
-import {Delete} from "@mui/icons-material";
 import {deletePerformanceIndicatorCriteria} from "@/actions/performanceIndicatorCriteria";
+import ConfirmDeleteButton from "@/components/Form/ConfirmDeleteButton";
 
 export default function PerformanceIndicatorCriteriaDeleteButton({criteria}: {
-    criteria: PerformanceIndicatorCriteria
+    criteria: Pick<PerformanceIndicatorCriteria, 'id' | 'name'>,
 }) {
-    const [clicked, setClicked] = useState(false);
-
-    const handleClick = async () => {
-        if (clicked) {
-            await deletePerformanceIndicatorCriteria(criteria.id);
-            toast(`'${criteria.name}' deleted successfully!`, {type: 'success'});
-        } else {
-            toast(`This will delete the criteria permanently.  Click again to confirm.`, {type: 'warning'});
-            setClicked(true);
-        }
-
-    }
-
     return (
-        <IconButton onClick={handleClick}>
-            {clicked ? <Delete color="warning"/> : <Delete/>}
-        </IconButton>
+        <ConfirmDeleteButton variant="icon" label="Delete Criteria"
+                             warningMessage="This will delete the criteria permanently.  Click again to confirm."
+                             successMessage={`'${criteria.name}' deleted successfully!`}
+                             onDelete={() => deletePerformanceIndicatorCriteria(criteria.id)}/>
     );
 }

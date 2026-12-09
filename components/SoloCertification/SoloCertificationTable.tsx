@@ -6,8 +6,7 @@ import {fetchSoloCertifications} from "@/actions/solo";
 import SoloCertificationDeleteButton from "@/components/SoloCertification/SoloCertificationDeleteButton";
 import {formatZuluDate} from "@/lib/date";
 import {CertificationType} from "@/generated/prisma/browser";
-import {Chip, Tooltip} from "@mui/material";
-import Link from "next/link";
+import StudentChip from "@/components/Training/StudentChip";
 
 export default function SoloCertificationTable() {
 
@@ -17,20 +16,7 @@ export default function SoloCertificationTable() {
             headerName: 'Controller',
             flex: 1,
             sortable: false,
-            renderCell: (params) => {
-                return (
-                    <Tooltip title={`${params.row.controller.controllerStatus}`}>
-                        <Link href={`/admin/controller/${params.row.controller.cid}`} target="_blank"
-                              style={{textDecoration: 'none',}}>
-                            <Chip
-                                key={params.row.controller.id}
-                                label={`${params.row.controller.firstName} ${params.row.controller.lastName}`}
-                                size="small"
-                            />
-                        </Link>
-                    </Tooltip>
-                )
-            }, filterOperators: [...equalsOnlyFilterOperator, ...containsOnlyFilterOperator],
+            renderCell: (params) => <StudentChip student={params.row.controller}/>, filterOperators: [...equalsOnlyFilterOperator, ...containsOnlyFilterOperator],
         },
         {
             field: 'certificationType',

@@ -9,14 +9,7 @@ import TrainingSessionDeleteButton from "@/components/TrainingSession/TrainingSe
 import {formatZuluDate, getDuration} from "@/lib/date";
 import DataTable, {containsOnlyFilterOperator, equalsOnlyFilterOperator} from "@/components/DataTable/DataTable";
 import {useRouter} from "next/navigation";
-
-type TrainingTicketTableProps = {
-    id: string;
-    passed: boolean;
-    lesson: {
-        identifier: string;
-    };
-};
+import TicketChips from "@/components/Training/TicketChips";
 
 export default function TrainingSessionTable({admin, isInstructor, mentorCID, onlyUserId}: { admin?: boolean, isInstructor?: boolean, mentorCID?: string, onlyUserId?: string, }) {
 
@@ -88,18 +81,7 @@ export default function TrainingSessionTable({admin, isInstructor, mentorCID, on
             flex: 1,
             headerName: 'Lessons',
             sortable: false,
-            renderCell: (params) => params.row.tickets.map((ticket: TrainingTicketTableProps) => {
-                const color = ticket.passed ? 'success' : 'error';
-                return (
-                    <Chip
-                        key={ticket.id}
-                        label={ticket.lesson.identifier}
-                        size="small"
-                        color={color}
-                        style={{margin: '2px'}}
-                    />
-                );
-            }),
+            renderCell: (params) => <TicketChips tickets={params.row.tickets}/>,
             filterOperators: [...equalsOnlyFilterOperator, ...containsOnlyFilterOperator],
         },
         {

@@ -10,8 +10,10 @@ import TrainerAssignmentRequestDeleteButton
 import {useRouter} from "next/navigation";
 import {getRating} from "@/lib/vatsim";
 import {ControllerStatus} from "@/generated/prisma/browser";
-import {Chip, Stack, Tooltip} from "@mui/material";
+import {Chip, Stack} from "@mui/material";
 import Link from "next/link";
+import StudentChip from "@/components/Training/StudentChip";
+import TicketChips from "@/components/Training/TicketChips";
 
 export default function TrainerAssignmentRequestsTable({manageMode, controllerStatus}: {
     manageMode: boolean,
@@ -25,23 +27,7 @@ export default function TrainerAssignmentRequestsTable({manageMode, controllerSt
             field: 'student',
             flex: 1,
             headerName: 'Student',
-            renderCell: (params) => {
-                const color = params.row.student.controllerStatus === "HOME" ? 'default' : 'secondary';
-
-                return (
-                    <Tooltip title={`${params.row.student.controllerStatus}`}>
-                        <Link href={`/admin/controller/${params.row.student.cid}`} target="_blank"
-                                              style={{textDecoration: 'none',}}>
-                            <Chip
-                                key={params.row.student.id}
-                                label={`${params.row.student.firstName} ${params.row.student.lastName}`}
-                                size="small"
-                                color={color}
-                            />
-                        </Link>
-                    </Tooltip>
-                )
-            },
+            renderCell: (params) => <StudentChip student={params.row.student}/>,
             sortable: false,
             filterOperators: [...equalsOnlyFilterOperator, ...containsOnlyFilterOperator],
         },
@@ -65,22 +51,8 @@ export default function TrainerAssignmentRequestsTable({manageMode, controllerSt
             field: 'lastSession',
             flex: 1,
             headerName: 'Last Training Session',
-            renderCell: (params) => params.row.student.trainingSessions[0]?.tickets.map((ticket: {
-                id: string,
-                lesson: { identifier: string, },
-                passed: boolean,
-            }) => {
-                const color = ticket.passed ? 'success' : 'error';
-                return (
-                    <Chip
-                        key={ticket.id}
-                        label={ticket.lesson.identifier}
-                        size="small"
-                        color={color}
-                        style={{margin: '2px'}}
-                    />
-                );
-            }) || 'N/A',
+            renderCell: (params) => params.row.student.trainingSessions[0] ?
+                <TicketChips tickets={params.row.student.trainingSessions[0].tickets}/> : 'N/A',
             filterable: false,
             sortable: false,
             filterOperators: [...equalsOnlyFilterOperator, ...containsOnlyFilterOperator],
