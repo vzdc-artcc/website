@@ -1,6 +1,4 @@
 import React from 'react';
-import {getServerSession} from "next-auth";
-import {authOptions} from "@/auth/auth";
 import {notFound} from "next/navigation";
 import prisma from "@/lib/db";
 import {Box, Button, Card, CardContent, Grid, Stack, Typography} from "@mui/material";
@@ -8,10 +6,11 @@ import Link from "next/link";
 import {FileOpen, KeyboardArrowLeft} from "@mui/icons-material";
 import Markdown from "react-markdown";
 import {formatZuluDate} from "@/lib/date";
+import {verifyPagePermission} from "@/lib/permissions";
 
 export default async function Page() {
 
-    const session = await getServerSession(authOptions);
+    const session = await verifyPagePermission();
 
     if (!session?.user) {
         notFound();

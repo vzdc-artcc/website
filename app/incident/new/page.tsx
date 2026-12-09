@@ -7,6 +7,12 @@ import {User} from "next-auth";
 export default async function Page() {
 
     const allUsers = await prisma.user.findMany({
+        select: {
+            id: true,
+            cid: true,
+            firstName: true,
+            lastName: true,
+        },
         where: {
             controllerStatus: {
                 not: "NONE",

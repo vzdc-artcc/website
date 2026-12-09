@@ -1,6 +1,4 @@
 import React from 'react';
-import {getServerSession} from "next-auth";
-import {authOptions} from "@/auth/auth";
 import {Alert, Button, Card, CardActions, CardContent, Chip, Grid, Stack, Typography} from "@mui/material";
 import ProfileCard from "@/components/Profile/ProfileCard";
 import CertificationsCard from "@/components/Profile/CertificationsCard";
@@ -18,10 +16,11 @@ import ProgressionCard from "@/components/Profile/ProgressionCard";
 import {formatTimezoneDate, getTimeIn} from "@/lib/date";
 import CompletePreparationButton from "@/components/TrainingAppointment/CompletePreparationButton";
 import SessionJoinInstructionsButton from "@/components/TrainingAppointment/SessionJoinInstructionsButton";
+import {verifyPagePermission} from "@/lib/permissions";
 
 export default async function Page() {
 
-    const session = await getServerSession(authOptions);
+    const session = await verifyPagePermission();
 
     const user = session?.user;
 

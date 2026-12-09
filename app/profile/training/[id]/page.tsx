@@ -5,8 +5,11 @@ import {getServerSession} from "next-auth";
 import {authOptions} from "@/auth/auth";
 import prisma from "@/lib/db";
 import {notFound} from "next/navigation";
+import {verifyPagePermission} from "@/lib/permissions";
 
 export default async function Page(props: { params: Promise<{ id: string }> }) {
+    await verifyPagePermission();
+
     const params = await props.params;
 
     const {id} = params;

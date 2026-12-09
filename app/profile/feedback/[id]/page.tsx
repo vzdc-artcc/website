@@ -7,8 +7,11 @@ import {getServerSession} from "next-auth";
 import {Box, Button} from "@mui/material";
 import Link from "next/link";
 import {KeyboardArrowLeft} from "@mui/icons-material";
+import {verifyPagePermission} from "@/lib/permissions";
 
 export default async function Page(props: { params: Promise<{ id: string }> }) {
+    await verifyPagePermission();
+
     const params = await props.params;
 
     const {id} = params;
