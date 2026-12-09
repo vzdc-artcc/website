@@ -2,6 +2,7 @@ import 'server-only';
 
 import {User} from "next-auth";
 import prisma from "@/lib/db";
+import {Prisma} from "@/generated/prisma/client";
 import {revalidatePath} from "next/cache";
 import {getController} from "@/actions/vatusa/controller";
 
@@ -31,4 +32,44 @@ export const refreshAccountData = async (user: User, silent?: boolean,) => {
     });
 
     revalidatePath('/', "layout");
+}
+
+// the fields the controller, student and trainer selectors show. none of them are private.
+export const userOptionSelect = {
+    id: true,
+    cid: true,
+    firstName: true,
+    lastName: true,
+    fullName: true,
+    operatingInitials: true,
+    rating: true,
+    roles: true,
+} satisfies Prisma.UserSelect;
+
+export const getRosteredUserOptions = async () => {
+    return prisma.user.findMany({
+        where: {
+            controllerStatus: {
+                not: 'NONE',
+            },
+        },
+        select: userOptionSelect,
+        orderBy: {
+            lastName: 'asc',
+        },
+    });
+}
+
+export const getTrainerOptions = async () => {
+    return prisma.user.findMany({
+        where: {
+            roles: {
+                hasSome: ['MENTOR', 'INSTRUCTOR'],
+            },
+        },
+        select: userOptionSelect,
+        orderBy: {
+            lastName: 'asc',
+        },
+    });
 }
