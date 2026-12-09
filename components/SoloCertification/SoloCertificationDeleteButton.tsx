@@ -7,7 +7,7 @@ import {Delete} from "@mui/icons-material";
 import {deleteSolo} from "@/actions/solo";
 import {GridActionsCellItem} from "@mui/x-data-grid";
 
-export default function SoloCertificationDeleteButton({soloCertification,}: { soloCertification: SoloCertification }) {
+export default function SoloCertificationDeleteButton({soloCertification,}: { soloCertification: Pick<SoloCertification, 'id'>, }) {
     const [clicked, setClicked] = useState(false);
 
     const handleClick = async () => {

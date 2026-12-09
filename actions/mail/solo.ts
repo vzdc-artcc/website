@@ -7,38 +7,26 @@ import {soloAdded} from "@/templates/Solo/SoloAdded";
 import {soloDeleted} from "@/templates/Solo/SoloDeleted";
 import {soloExpired} from "@/templates/Solo/SoloExpired";
 
-export const sendSoloAddedEmail = async (controller: User, solo: SoloCertification) => {
-
-    const {html} = await soloAdded(controller, solo);
-
+const sendSoloEmail = async (controller: User, subject: string, html: string) => {
     await mailTransport.sendMail({
         from: FROM_EMAIL,
         to: controller.email,
-        subject: 'Solo Endorsement Added',
+        subject,
         html,
     });
+}
+
+export const sendSoloAddedEmail = async (controller: User, solo: SoloCertification) => {
+    const {html} = await soloAdded(controller, solo);
+    await sendSoloEmail(controller, 'Solo Endorsement Added', html);
 }
 
 export const sendSoloDeletedEmail = async (controller: User, solo: SoloCertification) => {
-
     const {html} = await soloDeleted(controller, solo);
-
-    await mailTransport.sendMail({
-        from: FROM_EMAIL,
-        to: controller.email,
-        subject: 'Solo Endorsement Removed',
-        html,
-    });
+    await sendSoloEmail(controller, 'Solo Endorsement Removed', html);
 }
 
 export const sendSoloExpiredEmail = async (controller: User, solo: SoloCertification) => {
-
     const {html} = await soloExpired(controller, solo);
-
-    await mailTransport.sendMail({
-        from: FROM_EMAIL,
-        to: controller.email,
-        subject: 'Solo Endorsement Expired',
-        html,
-    });
+    await sendSoloEmail(controller, 'Solo Endorsement Expired', html);
 }

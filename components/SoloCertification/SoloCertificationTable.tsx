@@ -24,7 +24,7 @@ export default function SoloCertificationTable() {
                               style={{textDecoration: 'none',}}>
                             <Chip
                                 key={params.row.controller.id}
-                                label={`${params.row.controller.firstName} ${params.row.controller.lastName}` || 'Unknown'}
+                                label={`${params.row.controller.firstName} ${params.row.controller.lastName}`}
                                 size="small"
                             />
                         </Link>
@@ -52,7 +52,7 @@ export default function SoloCertificationTable() {
             type: 'actions',
             flex: 1,
             getActions: (params) => [
-                <SoloCertificationDeleteButton key={params.row.id} soloCertification={params.row}/>,
+                <SoloCertificationDeleteButton key="delete" soloCertification={params.row}/>,
             ],
         },
     ];

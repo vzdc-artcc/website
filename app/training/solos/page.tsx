@@ -3,7 +3,7 @@ import {Button, Card, CardContent, Stack, Typography} from "@mui/material";
 import Link from "next/link";
 import {Add} from "@mui/icons-material";
 import SoloCertificationTable from "@/components/SoloCertification/SoloCertificationTable";
-import {isTrainingStaff, verifyPagePermission} from "@/lib/permissions";
+import {isInstructorOrWm, isTrainingStaff, verifyPagePermission} from "@/lib/permissions";
 
 export default async function Page() {
 
@@ -19,7 +19,7 @@ export default async function Page() {
                         <Typography variant="h5">Active Solo Endorsements</Typography>
                         <Typography>All times are in GMT</Typography>
                     </Stack>
-                    {(session?.user.roles.includes("INSTRUCTOR") || session?.user.staffPositions.includes("WM")) && <Link href="/training/solos/new">
+                    {isInstructorOrWm(session.user) && <Link href="/training/solos/new">
                         <Button variant="contained" size="large" startIcon={<Add/>}>Grant Solo Endorsement</Button>
                     </Link>}
                 </Stack>
