@@ -3,17 +3,11 @@ import {Button, Stack, Typography} from "@mui/material";
 import Link from "next/link";
 import {Add} from "@mui/icons-material";
 import TrainingSessionTable from "@/components/TrainingSession/TrainingSessionTable";
-import {isTrainingStaff, verifyPagePermission} from "@/lib/permissions";
+import {isInstructorOrStaff, isTrainingStaff, verifyPagePermission} from "@/lib/permissions";
 
 export default async function Page() {
 
     const session = await verifyPagePermission(isTrainingStaff);
-    let isInstructor = false;
-    const mentorCID = session!.user.cid;
-
-    if (session!.user.roles.includes("INSTRUCTOR") || session!.user.roles.includes("STAFF")){
-        isInstructor = true;
-    }
 
     return (
         <>
@@ -29,7 +23,7 @@ export default async function Page() {
                     <Button variant="contained" size="large" startIcon={<Add/>}>New Training Session</Button>
                 </Link>
             </Stack>
-            <TrainingSessionTable admin isInstructor={isInstructor} mentorCID={mentorCID}/>
+            <TrainingSessionTable admin isInstructor={isInstructorOrStaff(session.user)} mentorCID={session.user.cid}/>
         </>
     );
 

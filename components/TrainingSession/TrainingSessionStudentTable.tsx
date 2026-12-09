@@ -20,18 +20,34 @@ import {Visibility} from "@mui/icons-material";
 export default async function TrainingSessionStudentTable({user, take}: { user: User, take?: number }) {
     const trainingSessions = await prisma.trainingSession.findMany({
         where: {
-            student: {
-                id: user.id,
-            },
+            studentId: user.id,
         },
-        include: {
-            student: true,
-            instructor: true,
+        select: {
+            id: true,
+            start: true,
+            end: true,
+            instructor: {
+                select: {
+                    cid: true,
+                    firstName: true,
+                    lastName: true,
+                },
+            },
             tickets: {
-                include: {
-                    lesson: true,
-                    mistakes: true,
-                }
+                select: {
+                    id: true,
+                    passed: true,
+                    lesson: {
+                        select: {
+                            identifier: true,
+                        },
+                    },
+                    _count: {
+                        select: {
+                            mistakes: true,
+                        },
+                    },
+                },
             },
         },
         orderBy: {
@@ -57,7 +73,7 @@ export default async function TrainingSessionStudentTable({user, take}: { user: 
                 <TableBody>
                     {trainingSessions.map((trainingSession) => (
                         <TableRow key={trainingSession.id}>
-                            <TableCell>{trainingSession.student.firstName} {trainingSession.student.lastName} ({trainingSession.student.cid})</TableCell>
+                            <TableCell>{trainingSession.instructor.firstName} {trainingSession.instructor.lastName} ({trainingSession.instructor.cid})</TableCell>
                             <TableCell>{formatTimezoneDate(trainingSession.start, user.timezone)}</TableCell>
                             <TableCell>{formatTimezoneDate(trainingSession.end, user.timezone)}</TableCell>
                             <TableCell>{getDuration(trainingSession.start, trainingSession.end)}</TableCell>
@@ -71,7 +87,7 @@ export default async function TrainingSessionStudentTable({user, take}: { user: 
                                     ))}
                                 </Stack>
                             </TableCell>
-                            <TableCell>{trainingSession.tickets.reduce((acc, ticket) => acc + ticket.mistakes.length, 0)}</TableCell>
+                            <TableCell>{trainingSession.tickets.reduce((acc, ticket) => acc + ticket._count.mistakes, 0)}</TableCell>
                             <TableCell>
                                 <Link href={`/profile/training/${trainingSession.id}`} passHref>
                                     <IconButton size="small">

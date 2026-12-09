@@ -1,17 +1,13 @@
 'use client';
-import React, {useCallback, useEffect, useState} from 'react';
+import React, {useState} from 'react';
 import {
-    Lesson,
     OtsRecommendation,
-    RubricCriteraScore,
     TrainerReleaseRequest,
     TrainingSession,
-    TrainingSessionAdditionalTrainer,
     TrainingSessionPerformanceIndicator,
     TrainingSessionPerformanceIndicatorCategory,
     TrainingSessionPerformanceIndicatorCriteria
 } from "@/generated/prisma/browser";
-import {getAdditionalTrainersForSession, getAllData, getTicketsForSession} from "@/actions/trainingSessionFormHelper";
 import {
     Accordion,
     AccordionDetails,
@@ -23,7 +19,6 @@ import {
     Card,
     CardContent,
     Chip,
-    CircularProgress,
     Divider,
     FormControlLabel,
     Grid,
@@ -35,11 +30,10 @@ import {
     useTheme
 } from "@mui/material";
 import {useRouter, useSearchParams} from "next/navigation";
-import {User} from "next-auth";
 import {DateTimePicker, LocalizationProvider} from "@mui/x-date-pickers";
 import dayjs from "dayjs";
 import {AdapterDayjs} from "@mui/x-date-pickers/AdapterDayjs";
-import TrainingTicketForm from "@/components/TrainingSession/TrainingTicketForm";
+import TrainingTicketForm, {TicketLesson, TicketScore} from "@/components/TrainingSession/TrainingTicketForm";
 import {Add, Delete, ExpandMore} from "@mui/icons-material";
 import {toast} from "react-toastify";
 import MarkdownEditor from "@uiw/react-markdown-editor";
@@ -52,6 +46,11 @@ import timezone from "dayjs/plugin/timezone";
 import TrainingSessionAfterSubmitDialogs, {
     RosterChangeWithAll
 } from "@/components/TrainingSession/TrainingSessionAfterSubmitDialogs";
+import {CriteriaWithCells} from "@/components/Lesson/LessonRubricGridInteractive";
+import type {TrainingSessionFormData} from "@/lib/trainingSession";
+
+dayjs.extend(utc);
+dayjs.extend(timezone);
 
 export type TrainingSessionIndicatorCategoryWithAll = TrainingSessionPerformanceIndicatorCategory & {
     criteria: TrainingSessionPerformanceIndicatorCriteria[],
@@ -61,9 +60,17 @@ export type TrainingSessionIndicatorWithAll = TrainingSessionPerformanceIndicato
     categories: TrainingSessionIndicatorCategoryWithAll[],
 }
 
-export default function TrainingSessionForm({timeZone, trainingSession,}: {
+type FormTicket = {
+    lesson: TicketLesson,
+    criteria: CriteriaWithCells[],
+    scores: TicketScore[],
+    passed: boolean,
+};
+
+export default function TrainingSessionForm({timeZone, trainingSession, data}: {
     timeZone: string,
-    trainingSession?: TrainingSession,
+    trainingSession?: Pick<TrainingSession, 'id' | 'studentId' | 'start' | 'end' | 'additionalComments' | 'trainerComments' | 'enableMarkdown'>,
+    data: TrainingSessionFormData,
 }) {
 
     const router = useRouter();
@@ -75,49 +82,25 @@ export default function TrainingSessionForm({timeZone, trainingSession,}: {
     const [otsRec, setOtsRec] = useState<OtsRecommendation>();
     const renderAfterDialogs = !!afterRelease || !!afterRosterUpdates || !!otsRec;
 
-    const [allLessons, setAllLessons] = useState<Lesson[]>([]);
-    const [allUsers, setAllUsers] = useState<User[]>([]);
-    const [yourStudentIds, setYourStudentIds] = useState<string[]>([]);
-    const [allLoading, setAllLoading] = useState<boolean>(true);
-
     const [student, setStudent] = useState<string>(trainingSession?.studentId || searchParams.get('student') || '');
-    const [start, setStart] = useState<Date | string>(trainingSession?.start || new Date());
-    const [end, setEnd] = useState<Date | string>(trainingSession?.end || new Date());
+    const [start, setStart] = useState<Date>(trainingSession?.start || new Date());
+    const [end, setEnd] = useState<Date>(trainingSession?.end || new Date());
     const [performanceIndicator, setPerformanceIndicator] = useState<TrainingSessionIndicatorWithAll>();
     const [agreeEditPerformanceIndicator, setAgreeEditPerformanceIndicator] = useState(false);
-    const [trainingTickets, setTrainingTickets] = useState<{
-        passed: boolean,
-        lesson: Lesson,
-        scores: RubricCriteraScore[],
-    }[]>([]);
-    const [additionalTrainers, setAdditionalTrainers] = useState<TrainingSessionAdditionalTrainer[]>([]);
-    const [additionalTrainerSelected, setAdditionalTrainerSelected] = useState<string>();
-    const [additionalTrainerDescription, setAdditionalTrainerDescription] = useState<string>();
+    const [trainingTickets, setTrainingTickets] = useState<FormTicket[]>(data.tickets);
+    const [additionalTrainers, setAdditionalTrainers] = useState<{
+        trainerId: string,
+        description: string,
+    }[]>(data.additionalTrainers);
+    const [additionalTrainerSelected, setAdditionalTrainerSelected] = useState<string>('');
+    const [additionalTrainerDescription, setAdditionalTrainerDescription] = useState<string>('');
     const [additionalNotes, setAdditionalNotes] = useState<string>(trainingSession?.additionalComments || '');
     const [trainerNotes, setTrainerNotes] = useState<string>(trainingSession?.trainerComments || '');
+    const [enableMarkdown, setEnableMarkdown] = useState<boolean>(!!trainingSession?.enableMarkdown);
 
-    const [enableMarkdown, setEnableMarkdown] = useState<boolean>(false);
-
-    const getInitialData = useCallback(async () => {
-        setAllLoading(true);
-        const {lessons, users, yourStudentIds} = await getAllData();
-        setAllLessons(lessons.sort(({identifier:a},{identifier:b})=>a.localeCompare(b)));
-        setAllUsers(users as User[]);
-        setYourStudentIds(yourStudentIds);
-        setAllLoading(false);
-        if (trainingSession) {
-            const tickets = await getTicketsForSession(trainingSession.id);
-            setTrainingTickets(tickets.map((ticket) => {
-                return {
-                    passed: ticket.scores.every((score) => score.passed),
-                    lesson: ticket.lesson,
-                    scores: ticket.scores,
-                }
-            }));
-            const additionalTrainers = await getAdditionalTrainersForSession(trainingSession.id);
-            setAdditionalTrainers(additionalTrainers);
-        }
-    }, [trainingSession]);
+    const usersById = new Map([...data.students, ...data.trainers].map((u) => [u.id, u]));
+    const yourStudentIds = new Set(data.yourStudentIds);
+    const additionalTrainerIds = additionalTrainers.map((t) => t.trainerId);
 
     const handleSubmit = async () => {
 
@@ -130,7 +113,10 @@ export default function TrainingSessionForm({timeZone, trainingSession,}: {
             student,
             start,
             end,
-            trainingTickets,
+            trainingTickets.map((ticket) => ({
+                lessonId: ticket.lesson.id,
+                scores: ticket.scores,
+            })),
             additionalTrainers,
             additionalNotes,
             trainerNotes,
@@ -146,7 +132,7 @@ export default function TrainingSessionForm({timeZone, trainingSession,}: {
         toast("Training session saved successfully!", {type: 'success'});
 
         if (release || rosterUpdates || otsRec) {
-            setAfterRelease(release || undefined);
+            setAfterRelease(release);
             setAfterRosterUpdates(rosterUpdates);
             setOtsRec(otsRec)
         } else {
@@ -162,22 +148,6 @@ export default function TrainingSessionForm({timeZone, trainingSession,}: {
         }
     }
 
-    useEffect(() => {
-        getInitialData().then();
-    }, [getInitialData])
-
-    if (allLoading) {
-        return <CircularProgress/>;
-    }
-
-    dayjs.extend(utc);
-    dayjs.extend(timezone);
-
-    const isTrainer = (u: User) => {
-        return u.roles.includes("MENTOR") || u.roles.includes("INSTRUCTOR")
-            || u.roles.includes("STAFF");
-    }
-
     const addAdditionalTrainer = () => {
         if (!additionalTrainerSelected || !additionalTrainerDescription) {
             toast.error("All fields are required.");
@@ -187,8 +157,6 @@ export default function TrainingSessionForm({timeZone, trainingSession,}: {
         setAdditionalTrainers((prev => [...prev, {
             trainerId: additionalTrainerSelected,
             description: additionalTrainerDescription.toUpperCase(),
-            sessionId: trainingSession?.id || '',
-            id: '',
         }]));
 
         setAdditionalTrainerSelected('');
@@ -200,6 +168,24 @@ export default function TrainingSessionForm({timeZone, trainingSession,}: {
         setAdditionalTrainers((prev => prev.filter((t) => t.trainerId !== trainerId)));
     }
 
+    const saveTicket = (index: number, lesson: TicketLesson, criteria: CriteriaWithCells[], scores: TicketScore[]) => {
+        if (trainingTickets.some((t, i) => i !== index && t.lesson.id === lesson.id)) {
+            toast('Lesson already added', {type: 'error'});
+            return false;
+        }
+
+        const ticket = {
+            lesson,
+            criteria,
+            scores,
+            passed: scores.every((score) => score.passed),
+        };
+
+        setTrainingTickets((prev) => index === prev.length ? [...prev, ticket] : prev.map((t, i) => i === index ? ticket : t));
+        toast('Ticket saved', {type: 'success'});
+        return true;
+    }
+
     return (
         <LocalizationProvider dateAdapter={AdapterDayjs}>
             {renderAfterDialogs &&
@@ -209,21 +195,12 @@ export default function TrainingSessionForm({timeZone, trainingSession,}: {
                 <Grid container columns={2} spacing={2}>
                     <Grid size={2}>
                         <Autocomplete
-                            options={allUsers.sort((a, b) => {
-                                if (yourStudentIds.includes(a.id) && yourStudentIds.includes(b.id)) {
-                                    return a.lastName.localeCompare(b.lastName);
-                                } else if (yourStudentIds.includes(a.id)) {
-                                    return -1;
-                                } else if (yourStudentIds.includes(b.id)) {
-                                    return 1;
-                                }
-                                return 0;
-                            })}
+                            options={data.students}
                             groupBy={(option) =>
-                                yourStudentIds.includes(option.id) ? 'Your Students' : 'All Students'
+                                yourStudentIds.has(option.id) ? 'Your Students' : 'All Students'
                             }
                             getOptionLabel={(option) => `${option.firstName} ${option.lastName} (${option.cid})`}
-                            value={allUsers.find((u) => u.id === student) || null}
+                            value={usersById.get(student) || null}
                             onChange={(event, newValue) => {
                                 setStudent(newValue ? newValue.id : '');
                             }}
@@ -256,9 +233,9 @@ export default function TrainingSessionForm({timeZone, trainingSession,}: {
                                     for this session. You will be considered the primary trainer for this training
                                     session.</Typography>
                                 <Autocomplete
-                                    options={allUsers.filter(isTrainer).filter((u => u.id !== student && !additionalTrainers.map((t) => t.trainerId).includes(u.id)))}
+                                    options={data.trainers.filter((u) => u.id !== student && !additionalTrainerIds.includes(u.id))}
                                     getOptionLabel={(option) => `${option.firstName} ${option.lastName} (${option.operatingInitials})`}
-                                    value={allUsers.find((u) => u.id === additionalTrainerSelected)}
+                                    value={usersById.get(additionalTrainerSelected) || null}
                                     onChange={(_event, newValue) => {
                                         setAdditionalTrainerSelected(newValue ? newValue.id : '');
                                     }}
@@ -277,7 +254,7 @@ export default function TrainingSessionForm({timeZone, trainingSession,}: {
                                 {additionalTrainers.length === 0 &&
                                     <Typography>No additional trainers added.</Typography>}
                                 {additionalTrainers.map((at) =>
-                                    <Typography>{allUsers.find((u) => u.id === at.trainerId)?.fullName} - {at.description}
+                                    <Typography key={at.trainerId}>{usersById.get(at.trainerId)?.fullName} - {at.description}
                                         <IconButton size="small"
                                                     onClick={() => removeAdditionalTrainer(at.trainerId)}><Delete
                                             fontSize="inherit"/></IconButton></Typography>)}
@@ -289,14 +266,14 @@ export default function TrainingSessionForm({timeZone, trainingSession,}: {
                             <CardContent>
                                 <Typography variant="h6" sx={{mb: 2,}}>Training Ticket(s)</Typography>
                                 {trainingTickets.map((ticket, index) => (
-                                    <Accordion key={index}>
+                                    <Accordion key={ticket.lesson.id}>
                                         <AccordionSummary expandIcon={<ExpandMore/>}>
                                             <Stack direction="row" spacing={1} sx={{
                                                 alignItems: "center"
                                             }}>
                                                 <Typography>{ticket.lesson.identifier} - {ticket.lesson.name}</Typography>
                                                 <IconButton
-                                                    onClick={() => setTrainingTickets(trainingTickets.filter((tt, i) => i !== index))}>
+                                                    onClick={() => setTrainingTickets((prev) => prev.filter((t, i) => i !== index))}>
                                                     <Delete/>
                                                 </IconButton>
                                                 <Chip label={ticket.passed ? 'PASS' : 'FAIL'}
@@ -304,25 +281,11 @@ export default function TrainingSessionForm({timeZone, trainingSession,}: {
                                             </Stack>
                                         </AccordionSummary>
                                         <AccordionDetails>
-                                            <TrainingTicketForm allLessons={allLessons}
+                                            <TrainingTicketForm allLessons={data.lessons}
                                                                 lesson={ticket.lesson}
+                                                                criteria={ticket.criteria}
                                                                 scores={ticket.scores}
-                                                                onSubmit={(lesson, scores) => {
-                                                                    setTrainingTickets((prev) => {
-                                                                        return prev.map((t, i) => {
-                                                                            if (i === index) {
-                                                                                return {
-                                                                                    passed: scores.every((score) => score.passed),
-                                                                                    lesson,
-                                                                                    scores,
-                                                                                }
-                                                                            }
-                                                                            return t;
-                                                                        });
-                                                                    });
-                                                                    toast('Ticket saved', {type: 'success'});
-                                                                    return true;
-                                                                }}/>
+                                                                onSubmit={(lesson, criteria, scores) => saveTicket(index, lesson, criteria, scores)}/>
                                         </AccordionDetails>
                                     </Accordion>
                                 ))}
@@ -333,25 +296,8 @@ export default function TrainingSessionForm({timeZone, trainingSession,}: {
                         <Card variant="outlined">
                             <CardContent>
                                 <Typography variant="h6" sx={{mb: 2,}}>New Training Ticket</Typography>
-                                <TrainingTicketForm allLessons={allLessons}
-                                                    onSubmit={(lesson, scores) => {
-                                                        if (trainingTickets.map((t) => t.lesson.id).flat().includes(lesson.id)) {
-                                                            toast('Lesson already added', {type: 'error'});
-                                                            return false;
-                                                        }
-                                                        setTrainingTickets((prev) => {
-                                                            return [
-                                                                ...prev,
-                                                                {
-                                                                    passed: scores.every((score) => score.passed),
-                                                                    lesson,
-                                                                    scores,
-                                                                },
-                                                            ];
-                                                        });
-                                                        toast('Ticket saved', {type: 'success'});
-                                                        return true;
-                                                    }}/>
+                                <TrainingTicketForm allLessons={data.lessons}
+                                                    onSubmit={(lesson, criteria, scores) => saveTicket(trainingTickets.length, lesson, criteria, scores)}/>
                             </CardContent>
                         </Card>
                     </Grid>
@@ -376,16 +322,19 @@ export default function TrainingSessionForm({timeZone, trainingSession,}: {
                                 {trainingTickets.length === 0 &&
                                     <Typography>You must add at least one training ticket first.</Typography>}
                                 {trainingTickets.length > 0 && (!trainingSession || agreeEditPerformanceIndicator) &&
-                                    <TrainingSessionPerformanceIndicatorForm lesson={trainingTickets[0].lesson}
+                                    <TrainingSessionPerformanceIndicatorForm lessonId={trainingTickets[0].lesson.id}
                                                                              onChange={setPerformanceIndicator}/>}
                             </AccordionDetails>
                         </Accordion>
                     </Grid>
                     <Grid size={2}>
-                        <Box sx={{}} data-color-mode={theme.palette.mode}>
-                        <FormControlLabel control={<Switch onChange={()=>setEnableMarkdown(!enableMarkdown)}/>} label="Enable Markdown Editor" />
+                        <Box data-color-mode={theme.palette.mode}>
+                            <FormControlLabel
+                                control={<Switch checked={enableMarkdown}
+                                                 onChange={() => setEnableMarkdown(!enableMarkdown)}/>}
+                                label="Enable Markdown Editor"/>
                             <Typography variant="subtitle1" sx={{mb: 1,}}>Additional Comments</Typography>
-                            {enableMarkdown ? 
+                            {enableMarkdown ?
                                 <MarkdownEditor
                                     enableScroll={false}
                                     minHeight="200px"
@@ -396,34 +345,34 @@ export default function TrainingSessionForm({timeZone, trainingSession,}: {
                                 <TextField
                                     multiline
                                     fullWidth
-                                    sx={{minHeight:"200px"}}
+                                    sx={{minHeight: "200px"}}
                                     minRows={10}
                                     variant="outlined"
                                     value={additionalNotes}
-                                    onChange={(d)=>setAdditionalNotes(d.target.value)}
+                                    onChange={(d) => setAdditionalNotes(d.target.value)}
                                 />
                             }
                         </Box>
                     </Grid>
                     <Grid size={2}>
-                        <Box sx={{}} data-color-mode={theme.palette.mode}>
+                        <Box data-color-mode={theme.palette.mode}>
                             <Typography variant="subtitle1" sx={{mb: 1,}}>Trainer Comments</Typography>
                             {enableMarkdown ?
                                 <MarkdownEditor
                                     enableScroll={false}
                                     minHeight="200px"
                                     value={trainerNotes}
-                                    onChange={(d) => {setTrainerNotes(d)}}
+                                    onChange={(d) => setTrainerNotes(d)}
                                 />
                                 :
                                 <TextField
                                     multiline
                                     fullWidth
-                                    sx={{minHeight:"200px"}}
+                                    sx={{minHeight: "200px"}}
                                     minRows={10}
                                     variant="outlined"
                                     value={trainerNotes}
-                                    onChange={(d)=>setTrainerNotes(d.target.value)}
+                                    onChange={(d) => setTrainerNotes(d.target.value)}
                                 />
                             }
                         </Box>

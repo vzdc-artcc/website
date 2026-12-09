@@ -7,12 +7,12 @@ export default async function Page() {
 
     const session = await verifyPagePermission();
 
-    return session && (
+    return (
         <Card>
             <CardContent>
                 <Typography variant="h6">Training Tickets</Typography>
                 <Typography sx={{my: 1,}}>All times in GMT</Typography>
-                <TrainingSessionTable onlyUser={session.user}/>
+                <TrainingSessionTable onlyUserId={session.user.id}/>
             </CardContent>
         </Card>
     );

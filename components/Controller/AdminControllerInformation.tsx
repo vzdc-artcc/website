@@ -89,7 +89,7 @@ export default async function AdminControllerInformation({cid}: { cid: string, }
                     <CardContent>
                         <Typography variant="h6" sx={{mb: 1,}}>Recent Training History</Typography>
                         <TrainingSessionTable admin isInstructor={isInstructor} mentorCID={mentorCID}
-                                  onlyUser={controller as User}/>
+                                  onlyUserId={controller.id}/>
                     </CardContent>
                 </Card>
             </Grid>

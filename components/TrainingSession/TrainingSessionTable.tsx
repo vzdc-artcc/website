@@ -1,7 +1,5 @@
 'use client';
 import React from 'react';
-import {User} from "next-auth";
-import {CommonMistake, Lesson} from "@/generated/prisma/browser";
 import {GridActionsCellItem, GridColDef} from "@mui/x-data-grid";
 import {fetchTrainingSessions} from "@/actions/trainingSession";
 import {Chip, IconButton} from "@mui/material";
@@ -15,11 +13,12 @@ import {useRouter} from "next/navigation";
 type TrainingTicketTableProps = {
     id: string;
     passed: boolean;
-    lesson: Lesson;
-    mistakes: CommonMistake[];
+    lesson: {
+        identifier: string;
+    };
 };
 
-export default function TrainingSessionTable({admin, isInstructor, mentorCID, onlyUser}: { admin?: boolean, isInstructor?: boolean, mentorCID?: string, onlyUser?: User, }) {
+export default function TrainingSessionTable({admin, isInstructor, mentorCID, onlyUserId}: { admin?: boolean, isInstructor?: boolean, mentorCID?: string, onlyUserId?: string, }) {
 
     const router = useRouter();
 
@@ -40,7 +39,7 @@ export default function TrainingSessionTable({admin, isInstructor, mentorCID, on
                     </Link>
                 )
             },
-            filterable: !onlyUser,
+            filterable: !onlyUserId,
             sortable: false,
             filterOperators: [...equalsOnlyFilterOperator, ...containsOnlyFilterOperator],
         },
@@ -134,7 +133,7 @@ export default function TrainingSessionTable({admin, isInstructor, mentorCID, on
                 columns={columns}
                 initialSort={[{field: 'start', sort: 'desc',}]}
                 fetchData={async (pagination, sortModel, filter,) => {
-                    const fetchedSessions = await fetchTrainingSessions(pagination, sortModel, filter, onlyUser);
+                    const fetchedSessions = await fetchTrainingSessions(pagination, sortModel, filter, onlyUserId);
                     return {data: fetchedSessions[1], rowCount: fetchedSessions[0]};
                 }}
             />
