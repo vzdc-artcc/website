@@ -1,6 +1,9 @@
 'use client';
-import React, {useEffect, useState} from 'react';
+import React, {useState} from 'react';
 import {
+    Accordion,
+    AccordionDetails,
+    AccordionSummary,
     Alert,
     Button,
     Dialog,
@@ -8,27 +11,31 @@ import {
     DialogContent,
     DialogContentText,
     DialogTitle,
-    Stack
+    Stack,
+    Typography
 } from "@mui/material";
-import {ChangeBroadcast} from "@/generated/prisma/browser";
-import {handleAgreeBroadcast, handleSeenBroadcast} from "@/actions/broadcastViewer";
-import {User} from "next-auth";
-import {Check} from "@mui/icons-material";
+import {updateBroadcastsStatus} from "@/actions/broadcastViewer";
+import {Check, ExpandMore} from "@mui/icons-material";
 import {usePathname} from "next/navigation";
+import {toast} from "react-toastify";
 
-export default function BroadcastDialog({user, broadcasts, children}: {
-    user: User,
-    broadcasts: ChangeBroadcast[],
-    children: React.ReactNode
-}) {
+export type ViewerBroadcast = {
+    id: string,
+    title: string,
+    seen: boolean,
+    content: React.ReactNode,
+};
+
+export default function BroadcastDialog({broadcasts}: { broadcasts: ViewerBroadcast[], }) {
 
     const pathname = usePathname();
-    const [open, setOpen] = useState(false);
+    // closing only hides the dialog on this page, like before. the broadcasts are refreshed once the choice is saved.
+    const [closedOn, setClosedOn] = useState<string | null>(null);
     const [confirmAction, setConfirmAction] = useState<null | 'later' | 'reviewed'>(null);
 
-    useEffect(() => {
-        setOpen(!pathname.startsWith("/publications"));
-    }, [pathname]);
+    // broadcasts saved for later are shown again on the profile pages
+    const shownBroadcasts = broadcasts.filter((b) => !b.seen || pathname.startsWith("/profile"));
+    const open = closedOn !== pathname && !pathname.startsWith("/publications");
 
     const handleClose = () => {
         setConfirmAction('later');
@@ -38,28 +45,44 @@ export default function BroadcastDialog({user, broadcasts, children}: {
         setConfirmAction('reviewed');
     }
 
-    const handleConfirm = () => {
-        if (confirmAction === 'later') {
-            broadcasts.forEach((b) => handleSeenBroadcast(user, b.id));
-        } else if (confirmAction === 'reviewed') {
-            broadcasts.forEach((b) => handleAgreeBroadcast(user, b.id));
-        }
+    const handleConfirm = async () => {
+        const agreed = confirmAction === 'reviewed';
         setConfirmAction(null);
-        setOpen(false);
+        setClosedOn(pathname);
+        try {
+            await updateBroadcastsStatus(shownBroadcasts.map((b) => b.id), agreed);
+        } catch {
+            toast('Something went wrong while saving the broadcasts.  Please try again.', {type: 'error'});
+            setClosedOn(null);
+        }
     }
 
     const handleCancelConfirm = () => {
         setConfirmAction(null);
     }
 
+    if (shownBroadcasts.length === 0) {
+        return null;
+    }
+
     return (
         <>
             <Dialog open={open} fullScreen>
-                <DialogTitle>{broadcasts.length > 1 ? 'New Facility Broadcasts' : broadcasts[0].title}</DialogTitle>
+                <DialogTitle>{shownBroadcasts.length > 1 ? 'New Facility Broadcasts' : shownBroadcasts[0].title}</DialogTitle>
                 <DialogContent>
                     <Alert severity="info">Reviewing facility broadcasts is a <b>requirement</b> to maintain currency
                         and is actively tracked.</Alert>
-                    {children}
+                    {shownBroadcasts.length === 1 && shownBroadcasts[0].content}
+                    {shownBroadcasts.length > 1 && shownBroadcasts.map((broadcast) => (
+                        <Accordion key={broadcast.id}>
+                            <AccordionSummary expandIcon={<ExpandMore/>}>
+                                <Typography>{broadcast.title}</Typography>
+                            </AccordionSummary>
+                            <AccordionDetails>
+                                {broadcast.content}
+                            </AccordionDetails>
+                        </Accordion>
+                    ))}
                 </DialogContent>
                 <DialogActions>
                     <Button onClick={handleClose} color="inherit">Save for Later</Button>

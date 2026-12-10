@@ -3,15 +3,18 @@ import React, {useState} from 'react';
 import {Button, Dialog, DialogActions, DialogContent, DialogContentText, DialogTitle, TextField} from "@mui/material";
 import {Save} from "@mui/icons-material";
 import {toast} from "react-toastify";
-import {User} from "next-auth";
 import {updateTeamspeakUid} from "@/actions/profile";
 
-export default function TeamspeakUidDialog({user, open, onClose}: { user: User, open: boolean, onClose: () => void }) {
+export default function TeamspeakUidDialog({teamspeakUid, open, onClose}: {
+    teamspeakUid?: string | null,
+    open: boolean,
+    onClose: () => void
+}) {
 
-    const [uid, setUid] = useState(user.teamspeakUid || '');
+    const [uid, setUid] = useState(teamspeakUid || '');
 
     const handleSave = async () => {
-        await updateTeamspeakUid(user, uid);
+        await updateTeamspeakUid(uid);
         if (uid.length < 1) {
             toast.success('Teamspeak I.D. removed successfully!  Please wait a few minutes for the change to take effect.');
         } else {

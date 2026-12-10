@@ -97,9 +97,9 @@ export const updateSettings = async (formData: FormData) => {
     return null;
 }
 
-export const refreshAccountData = async (user: User, silent?: boolean,) => {
-    // users can only refresh their own account, so the session user is used instead of the one sent by the client
-    const session = await verifyPermission((sessionUser) => sessionUser.id === user.id);
+// users can only refresh their own account
+export const refreshAccountData = async (silent?: boolean,) => {
+    const session = await verifyPermission();
 
     return refreshUserAccountData(session.user, silent);
 }

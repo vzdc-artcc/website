@@ -9,7 +9,6 @@ import {User} from "next-auth";
 import {revalidatePath} from "next/cache";
 import {GridFilterItem, GridPaginationModel, GridSortModel} from "@mui/x-data-grid";
 import {Prisma} from "@/generated/prisma/client";
-import {handleAgreeBroadcast} from "@/actions/broadcastViewer";
 import {isStaff, verifyPermission} from "@/lib/permissions";
 
 export const fetchBroadcasts = async (pagination: GridPaginationModel, sort: GridSortModel, filter?: GridFilterItem) => {
@@ -94,7 +93,7 @@ export const createOrUpdateBroadcast = async (formData: FormData) => {
         id: formData.get('id') as string,
         title: formData.get('title') as string,
         description: formData.get('description') as string,
-        users: (formData.get('users') as string).split(','),
+        users: ((formData.get('users') as string) || '').split(',').filter((id) => !!id),
         file: formData.get('file') as string,
         exemptStaff: formData.get('exemptStaff') === 'on',
     });
@@ -124,6 +123,18 @@ export const createOrUpdateBroadcast = async (formData: FormData) => {
         });
 
     } else {
+        // exempt staff agree to the broadcast when it is created instead of being asked to review it
+        const staffIds = result.data.exemptStaff ? (await prisma.user.findMany({
+            where: {
+                roles: {
+                    has: 'STAFF',
+                },
+            },
+            select: {
+                id: true,
+            },
+        })).map((user) => user.id) : [];
+
         broadcast = await prisma.changeBroadcast.create({
             data: {
                 title: result.data.title,
@@ -136,29 +147,27 @@ export const createOrUpdateBroadcast = async (formData: FormData) => {
                 timestamp: new Date(),
                 exemptStaff: result.data.exemptStaff,
                 unseenBy: {
-                    connect: result.data.users.map((id) => ({id})),
+                    connect: result.data.users.filter((id) => !staffIds.includes(id)).map((id) => ({id})),
                 },
-            },
-            include: {
-                unseenBy: true,
+                agreedBy: {
+                    connect: staffIds.map((id) => ({id})),
+                },
             },
         });
 
-        if (result.data.exemptStaff) {
-            const staff = await prisma.user.findMany({
-                where: {
-                    roles: {
-                        has: 'STAFF',
-                    },
+        const recipients = await prisma.user.findMany({
+            where: {
+                id: {
+                    in: result.data.users,
                 },
-            });
+            },
+            select: {
+                email: true,
+            },
+        });
 
-            for (const user of staff) {
-                await handleAgreeBroadcast(user as User, broadcast.id);
-            }
-        }
-
-        sendBroadcastPostedEmail(broadcast, broadcast.unseenBy.map((user) => user.email).filter((email): email is string => !!email)).then();
+        const postedBroadcast = broadcast;
+        after(() => sendBroadcastPostedEmail(postedBroadcast, recipients.map((user) => user.email).filter((email): email is string => !!email)).catch(console.error));
     }
 
     revalidatePath('/admin/broadcasts');

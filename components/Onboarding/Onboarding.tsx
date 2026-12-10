@@ -88,7 +88,7 @@ export default function Onboarding({user,}: {
 
     useEffect(() => {
         if (open) {
-            fetchOnboardingState(user.id).then(setOnboardingState).catch((error) => {
+            fetchOnboardingState().then(setOnboardingState).catch((error) => {
                 console.error('Error fetching onboarding state:', error);
                 setError('Failed to fetch onboarding state. Please try again later or contact the web team.');
             });
@@ -105,7 +105,7 @@ export default function Onboarding({user,}: {
 
     const moveNext = () => {
         if (onboardingState + 1 >= totalSteps) {
-            completeOnboarding(user.id).then(() => {
+            completeOnboarding().then(() => {
                 router.push('/profile/overview');
                 toast.success('Onboarding complete! Welcome to the facility!');
                 setOpen(false);
@@ -113,7 +113,7 @@ export default function Onboarding({user,}: {
             return;
         }
 
-        updateOnboardingStep(user.id, onboardingState + 1).then((s) => {
+        updateOnboardingStep(onboardingState + 1).then((s) => {
             setOnboardingState(s);
         }).catch((error) => {
             console.error('Error updating onboarding step:', error);
@@ -122,7 +122,7 @@ export default function Onboarding({user,}: {
     }
 
     const moveBack = () => {
-        updateOnboardingStep(user.id, onboardingState - 1).then((s) => {
+        updateOnboardingStep(onboardingState - 1).then((s) => {
             setOnboardingState(s);
         }).catch((error) => {
             console.error('Error updating onboarding step:', error);

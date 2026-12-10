@@ -1,15 +1,16 @@
 import React from 'react';
 import {User} from "next-auth";
 import prisma from "@/lib/db";
-import {Accordion, AccordionDetails, AccordionSummary, Box, Stack, Typography} from "@mui/material";
+import {Box, Stack, Typography} from "@mui/material";
 import BroadcastDialog from "@/components/BroadcastViewer/BroadcastDialog";
 import Link from "next/link";
-import {ExpandMore, FileOpen} from "@mui/icons-material";
+import {FileOpen} from "@mui/icons-material";
 import Markdown from "react-markdown";
 
-export default async function BroadcastViewer({user, includeSeen}: { user: User, includeSeen?: boolean }) {
+// the broadcasts the user has not seen, and the ones they saved for later (shown again on their profile)
+export default async function BroadcastViewer({user}: { user: User, }) {
 
-    const unseenBroadcasts = await prisma.changeBroadcast.findMany({
+    const broadcasts = await prisma.changeBroadcast.findMany({
         where: {
             OR: [
                 {
@@ -19,74 +20,70 @@ export default async function BroadcastViewer({user, includeSeen}: { user: User,
                         },
                     },
                 },
-                ...(includeSeen ? [{
+                {
                     seenBy: {
                         some: {
                             id: user.id,
                         },
                     },
-                }] : []),
+                },
             ],
         },
         orderBy: {
             timestamp: 'asc',
         },
-        include: {
-            file: true,
-        }
+        select: {
+            id: true,
+            title: true,
+            description: true,
+            file: {
+                select: {
+                    id: true,
+                    name: true,
+                },
+            },
+            seenBy: {
+                where: {
+                    id: user.id,
+                },
+                select: {
+                    id: true,
+                },
+            },
+        },
     });
 
-    return unseenBroadcasts.length > 0 && (
-        <BroadcastDialog broadcasts={unseenBroadcasts} user={user}>
-            {unseenBroadcasts.length === 1 && (
+    if (broadcasts.length === 0) {
+        return null;
+    }
+
+    return (
+        <BroadcastDialog broadcasts={broadcasts.map((broadcast) => ({
+            id: broadcast.id,
+            title: broadcast.title,
+            seen: broadcast.seenBy.length > 0,
+            content: (
                 <>
                     <Markdown>
-                        {unseenBroadcasts[0].description}
+                        {broadcast.description}
                     </Markdown>
-                    {unseenBroadcasts[0].file && (
+                    {broadcast.file && (
                         <Box sx={{mt: 2,}}>
-                            <Link href={`/publications/${unseenBroadcasts[0].file.id}`} target="_blank"
+                            <Link href={`/publications/${broadcast.file.id}`} target="_blank"
                                   style={{color: 'inherit',}}>
                                 <Stack direction="row" spacing={1} sx={{
                                     alignItems: "center"
                                 }}>
                                     <FileOpen/>
                                     <Typography variant="subtitle2">
-                                        {unseenBroadcasts[0].file.name}
+                                        {broadcast.file.name}
                                     </Typography>
                                 </Stack>
                             </Link>
                         </Box>
                     )}
                 </>
-            )}
-            {unseenBroadcasts.length > 1 && unseenBroadcasts.map(broadcast => (
-                <Accordion key={broadcast.id}>
-                    <AccordionSummary expandIcon={<ExpandMore/>}>
-                        <Typography>{broadcast.title}</Typography>
-                    </AccordionSummary>
-                    <AccordionDetails>
-                        <Markdown>
-                            {broadcast.description}
-                        </Markdown>
-                        {broadcast.file && (
-                            <Box sx={{mt: 2,}}>
-                                <Link href={`/publications/${broadcast.file.id}`} target="_blank"
-                                      style={{color: 'inherit',}}>
-                                    <Stack direction="row" spacing={1} sx={{
-                                        alignItems: "center"
-                                    }}>
-                                        <FileOpen/>
-                                        <Typography variant="subtitle2">
-                                            {broadcast.file.name}
-                                        </Typography>
-                                    </Stack>
-                                </Link>
-                            </Box>
-                        )}
-                    </AccordionDetails>
-                </Accordion>
-            ))}
-        </BroadcastDialog>
+            ),
+        }))}/>
     );
 }

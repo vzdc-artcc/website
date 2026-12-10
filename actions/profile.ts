@@ -58,25 +58,21 @@ export const updateCurrentProfile = async (user: User) => {
     revalidatePath('/controllers/roster', "layout");
 }
 
-export const updateTeamspeakUid = async (user: User, teamspeakUid: string) => {
-    await verifyPermission((sessionUser) => sessionUser.id === user.id);
+export const updateTeamspeakUid = async (teamspeakUid: string) => {
+    const session = await verifyPermission();
 
-    const TeamspeakUid = z.object({
-        teamspeakUid: z.string().optional(),
-    });
+    const result = z.string().trim().safeParse(teamspeakUid);
 
-    const result = TeamspeakUid.parse({teamspeakUid});
-
-    if (result.teamspeakUid === user.teamspeakUid) {
+    if (!result.success || result.data === (session.user.teamspeakUid || '')) {
         return;
     }
 
     await prisma.user.update({
         data: {
-            teamspeakUid: result.teamspeakUid,
+            teamspeakUid: result.data || null,
         },
         where: {
-            id: user.id
+            id: session.user.id,
         },
     });
 

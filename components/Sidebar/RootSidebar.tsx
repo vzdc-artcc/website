@@ -1,16 +1,15 @@
 'use client';
 import React, {useEffect, useState} from 'react';
 import NavSidebarButtons from "@/components/Sidebar/NavSidebarButtons";
-import LoginButton from "@/components/Navbar/LoginButton";
+import LoginButton, {NavUser} from "@/components/Navbar/LoginButton";
 import NavSidebar from "@/components/Sidebar/NavSidebar";
-import {Session} from "next-auth";
 import {useAdminMetadata} from "@/components/Admin/AdminSidebarContext";
 import NavSidebarButton from "@/components/Sidebar/NavSidebarButton";
 import {ArrowBack, Home, Menu} from "@mui/icons-material";
 import {usePathname, useRouter} from "next/navigation";
 import {Box, Divider} from "@mui/material";
 
-function RootSidebar({session}: { session: Session | null, }) {
+function RootSidebar({user}: { user: NavUser | null, }) {
 
     const adminMeta = useAdminMetadata();
     const [showAdminMenu, setShowAdminMenu] = useState(true);
@@ -53,7 +52,7 @@ function RootSidebar({session}: { session: Session | null, }) {
                     setOpen(false);
                 }}/>
                 <NavSidebarButtons onButtonClick={() => setOpen(false)}/>
-                <LoginButton session={session} sidebar sidebarButtonClicked={() => setOpen(false)}
+                <LoginButton user={user} sidebar sidebarButtonClicked={() => setOpen(false)}
                              sidebarAdminButtonClicked={() => setShowAdminMenu(true)}/>
             </>
         );

@@ -1,44 +1,28 @@
 'use server';
 
 import prisma from "@/lib/db";
+import {verifyPermission} from "@/lib/permissions";
 
 export const getSeniorStaff = async () => {
-    const atm = await prisma.user.findFirst({
+    await verifyPermission();
+
+    const staff = await prisma.user.findMany({
         where: {
             staffPositions: {
-                has: "ATM",
+                hasSome: ["ATM", "DATM", "TA"],
             },
         },
         select: {
             fullName: true,
+            staffPositions: true,
         },
     });
 
-    const datm = await prisma.user.findFirst({
-        where: {
-            staffPositions: {
-                has: "DATM",
-            },
-        },
-        select: {
-            fullName: true,
-        },
-    });
-
-    const ta = await prisma.user.findFirst({
-        where: {
-            staffPositions: {
-                has: "TA",
-            },
-        },
-        select: {
-            fullName: true,
-        },
-    });
+    const getName = (position: "ATM" | "DATM" | "TA") => staff.find((user) => user.staffPositions.includes(position))?.fullName || null;
 
     return {
-        atm: atm?.fullName || null,
-        datm: datm?.fullName || null,
-        ta: ta?.fullName || null,
+        atm: getName("ATM"),
+        datm: getName("DATM"),
+        ta: getName("TA"),
     };
 }

@@ -53,7 +53,7 @@ export default async function RootLayout({
                     <Suspense fallback={null}>
                         <BroadcastViewer user={session.user}/>
                     </Suspense>}
-                {session?.user && session.user.controllerStatus !== 'NONE' &&
+                {session?.user && session.user.controllerStatus !== 'NONE' && session.user.showWelcomeMessage &&
                     <Onboarding user={session.user}/>}
                 <AdminSidebarProvider>
                     <Stack direction="column" sx={{minHeight: '100dvh',}}>

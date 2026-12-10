@@ -11,6 +11,14 @@ import NavbarLogo from "@/components/Navbar/NavbarLogo";
 export default async function Navbar() {
 
     const session = await getSession();
+    const user = session ? {
+        fullName: session.user.fullName,
+        rating: session.user.rating,
+        roles: session.user.roles,
+        staffPositions: session.user.staffPositions,
+        controllerStatus: session.user.controllerStatus,
+        teamspeakUid: session.user.teamspeakUid,
+    } : null;
 
     return (
         <AppBar position="sticky" color="inherit" variant="outlined">
@@ -18,7 +26,7 @@ export default async function Navbar() {
                 <Stack direction="row" sx={{
                     alignItems: "center"
                 }}>
-                    <RootSidebar session={session}/>
+                    <RootSidebar user={user}/>
                     <NavbarLogo/>
                     <Box sx={{display: {xs: 'none', xl: 'flex',},}}>
                         <NavButtons/>
@@ -29,7 +37,7 @@ export default async function Navbar() {
                     <ColorModeSwitcher/>
                     <AppPickerMenu/>
                     <Box sx={{display: {xs: 'none', sm: 'inline-block',},}}>
-                        <LoginButton session={session}/>
+                        <LoginButton user={user}/>
                     </Box>
                 </Box>
             </Toolbar>

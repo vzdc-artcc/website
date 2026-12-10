@@ -1,8 +1,7 @@
-import React, {Suspense} from 'react';
+import React from 'react';
 import {getSession} from "@/lib/permissions";
 import {Box, Typography} from "@mui/material";
 import {Metadata} from "next";
-import BroadcastViewer from "@/components/BroadcastViewer/BroadcastViewer";
 
 export const metadata: Metadata = {
     title: 'Profile | vZDC',
@@ -32,12 +31,5 @@ export default async function Layout({children}: { children: React.ReactNode }) 
         );
     }
 
-    return (
-        <>
-            <Suspense fallback={null}>
-                <BroadcastViewer user={session.user} includeSeen/>
-            </Suspense>
-            {children}
-        </>
-    );
+    return children;
 }

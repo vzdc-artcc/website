@@ -1,5 +1,5 @@
-import React from 'react';
-import {Badge, ListItemIcon, ListItemText} from "@mui/material";
+import React, {cache} from 'react';
+import {ListItemIcon, ListItemText} from "@mui/material";
 import {
     AccessTime,
     AddModerator,
@@ -23,58 +23,42 @@ import {
 import prisma from "@/lib/db";
 import MenuWrapper from './MenuWrapper';
 import AdminListItemButton from "@/components/Admin/AdminListItemButton";
+import MenuBadge from "@/components/Admin/MenuBadge";
+import StaffPositionName from "@/components/Admin/StaffPositionName";
 
-export default async function AdminMenu() {
+// the admin layout renders the menu twice (drawer and permanent sidebar), so each count is loaded once per request.
+// the links do not wait for them: each badge and the ATM and DATM names stream in on their own.
+const getPendingVisitorApplications = cache(() => prisma.visitorApplication.count({
+    where: {
+        status: "PENDING",
+    },
+}));
 
-    const pendingVisitorApplications = await prisma.visitorApplication.count({
-        where: {
-            status: "PENDING",
-        },
-    });
+const getPendingFeedback = cache(() => prisma.feedback.count({
+    where: {
+        status: "PENDING",
+    },
+}));
 
-    const pendingFeedback = await prisma.feedback.count({
-        where: {
-            status: "PENDING",
-        },
-    });
+const getOpenIncidents = cache(() => prisma.incidentReport.count({
+    where: {
+        closed: false,
+    },
+}));
 
-    const activeIncidentReports = await prisma.incidentReport.count({
-        where: {
-            closed: false,
-        },
-    });
+const getPendingLoas = cache(() => prisma.lOA.count({
+    where: {
+        status: "PENDING",
+    },
+}));
 
-    const pendingLoas = await prisma.lOA.count({
-        where: {
-            status: "PENDING",
-        },
-    });
-
-    const atm = await prisma.user.findFirst({
-        where: {
-            staffPositions: {
-                has: "ATM",
-            },
-        },
-    });
-
-    const datm = await prisma.user.findFirst({
-        where: {
-            staffPositions: {
-                has: "DATM",
-            },
-        },
-    });
-
-    const atmName = atm ? `${atm.firstName} ${atm.lastName || 'N/A'}` : 'N/A';
-    const datmName = datm ? `${datm.firstName} ${datm.lastName || 'N/A'}` : 'N/A';
-
+export default function AdminMenu() {
     return (
         <MenuWrapper
             title="Facility Administration"
             subheadings={[
-                `ATM: ${atmName}`,
-                `DATM: ${datmName}`
+                <StaffPositionName key="atm" position="ATM"/>,
+                <StaffPositionName key="datm" position="DATM"/>,
             ]}
         >
             <AdminListItemButton href="/admin/overview">
@@ -121,9 +105,9 @@ export default async function AdminMenu() {
             </AdminListItemButton>
             <AdminListItemButton href="/admin/loas">
                 <ListItemIcon>
-                    <Badge color="primary" badgeContent={pendingLoas}>
+                    <MenuBadge count={getPendingLoas()}>
                         <AccessTime/>
-                    </Badge>
+                    </MenuBadge>
                 </ListItemIcon>
                 <ListItemText primary="LOA Center"/>
             </AdminListItemButton>
@@ -141,25 +125,25 @@ export default async function AdminMenu() {
             {/*</AdminListItemButton>*/}
             <AdminListItemButton href="/admin/visitor-applications">
                 <ListItemIcon>
-                    <Badge color="primary" badgeContent={pendingVisitorApplications}>
+                    <MenuBadge count={getPendingVisitorApplications()}>
                         <Task/>
-                    </Badge>
+                    </MenuBadge>
                 </ListItemIcon>
                 <ListItemText primary="Visitor Applications"/>
             </AdminListItemButton>
             <AdminListItemButton href="/admin/feedback">
                 <ListItemIcon>
-                    <Badge color="primary" badgeContent={pendingFeedback}>
+                    <MenuBadge count={getPendingFeedback()}>
                         <Feedback/>
-                    </Badge>
+                    </MenuBadge>
                 </ListItemIcon>
                 <ListItemText primary="Feedback"/>
             </AdminListItemButton>
             <AdminListItemButton href="/admin/incidents">
                 <ListItemIcon>
-                    <Badge color="primary" badgeContent={activeIncidentReports}>
+                    <MenuBadge count={getOpenIncidents()}>
                         <Report/>
-                    </Badge>
+                    </MenuBadge>
                 </ListItemIcon>
                 <ListItemText primary="Incident Reports"/>
             </AdminListItemButton>

@@ -1,29 +1,18 @@
 import {CalendarMonth, Home, Insights, ListAlt, QuestionAnswer, RecentActors} from "@mui/icons-material";
-import {Badge, ListItemIcon, ListItemText} from "@mui/material";
+import React, {cache} from "react";
+import {ListItemIcon, ListItemText} from "@mui/material";
 import prisma from "@/lib/db";
 import MenuWrapper from "./MenuWrapper";
 import AdminListItemButton from "@/components/Admin/AdminListItemButton";
+import MenuBadge from "@/components/Admin/MenuBadge";
+import StaffPositionName from "@/components/Admin/StaffPositionName";
 
-export default async function EventMenu() {
+// the admin layout renders the menu twice (drawer and permanent sidebar), so the count is loaded once per request
+const getStaffingRequests = cache(() => prisma.staffingRequest.count());
 
-    const staffingRequests = await prisma.staffingRequest.count();
-
-    const ec = await prisma.user.findFirst({
-        where: {
-            staffPositions: {
-                has: "EC"
-            },
-        },
-        select: {
-            firstName: true,
-            lastName: true
-        }
-    });
-
-    const ecName = ec ? `${ec.firstName} ${ec.lastName || 'N/A'}` : 'N/A';
-
+export default function EventMenu() {
     return (
-        <MenuWrapper title="Events Administration" subheadings={[`EC: ${ecName}`]}>
+        <MenuWrapper title="Events Administration" subheadings={[<StaffPositionName key="ec" position="EC"/>]}>
             <AdminListItemButton href="/events/admin/overview">
                 <ListItemIcon>
                     <Home/>
@@ -50,9 +39,9 @@ export default async function EventMenu() {
             </AdminListItemButton>
             <AdminListItemButton href="/events/admin/staffing-requests">
                 <ListItemIcon>
-                    <Badge color="primary" badgeContent={staffingRequests}>
+                    <MenuBadge count={getStaffingRequests()}>
                         <QuestionAnswer/>
-                    </Badge>
+                    </MenuBadge>
                 </ListItemIcon>
                 <ListItemText primary="Staffing Requests"/>
             </AdminListItemButton>
