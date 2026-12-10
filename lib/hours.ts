@@ -1,22 +1,31 @@
+import 'server-only';
+
 import prisma from "@/lib/db";
-import {ControllerLogMonth} from "@/generated/prisma/browser";
+import {ControllerLogMonth, Prisma} from "@/generated/prisma/client";
 import {getMonth} from "@/lib/date";
 
-export async function getMonthHours(month: number, year: number) {
-    const monthLogs = await prisma.controllerLogMonth.findMany({
-        where: {
-            month,
-            year
+// the hours of every facility added up by the database
+const sumHours = async (where: Prisma.ControllerLogMonthWhereInput) => {
+    const {_sum} = await prisma.controllerLogMonth.aggregate({
+        where,
+        _sum: {
+            deliveryHours: true,
+            groundHours: true,
+            towerHours: true,
+            approachHours: true,
+            centerHours: true,
         },
     });
 
-    return monthLogs.reduce((acc, log) => acc + log.deliveryHours + log.groundHours + log.towerHours + log.approachHours + log.centerHours, 0).toFixed(3);
+    return (_sum.deliveryHours || 0) + (_sum.groundHours || 0) + (_sum.towerHours || 0) + (_sum.approachHours || 0) + (_sum.centerHours || 0);
+}
+
+export async function getMonthHours(month: number, year: number) {
+    return (await sumHours({month, year})).toFixed(3);
 }
 
 export async function getAllTimeHours() {
-    const allLogs = await prisma.controllerLogMonth.findMany();
-
-    return allLogs.reduce((acc, log) => acc + log.deliveryHours + log.groundHours + log.towerHours + log.approachHours + log.centerHours, 0);
+    return sumHours({});
 }
 
 export const getMonthLog = (logs: ControllerLogMonth[] | any[]): {

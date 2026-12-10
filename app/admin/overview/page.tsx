@@ -20,40 +20,43 @@ import {isStaff, verifyPagePermission} from "@/lib/permissions";
 export default async function Page() {
     await verifyPagePermission(isStaff);
 
-    const home = await prisma.user.count({
-        where: {
-            controllerStatus: "HOME",
-        },
-    });
-
-    const visitors = await prisma.user.count({
-        where: {
-            controllerStatus: "VISITOR",
-        },
-    });
-
-    const trainingStaff = await prisma.user.count({
-        where: {
-            roles: {
-                hasSome: ["MENTOR", "INSTRUCTOR"],
-            },
-        },
-    });
-
-    const recentLogs = await prisma.log.findMany({
-        take: 10,
-        orderBy: {
-            timestamp: 'desc'
-        },
-        include: {
-            user: true
-        },
-    });
-
     const now = new Date();
-    const monthHours = await getMonthHours(now.getMonth(), now.getFullYear());
 
-    const syncTimes = await prisma.syncTimes.findFirst();
+    const [home, visitors, trainingStaff, recentLogs, monthHours, syncTimes] = await Promise.all([
+        prisma.user.count({
+            where: {
+                controllerStatus: "HOME",
+            },
+        }),
+        prisma.user.count({
+            where: {
+                controllerStatus: "VISITOR",
+            },
+        }),
+        prisma.user.count({
+            where: {
+                roles: {
+                    hasSome: ["MENTOR", "INSTRUCTOR"],
+                },
+            },
+        }),
+        prisma.log.findMany({
+            take: 10,
+            orderBy: {
+                timestamp: 'desc'
+            },
+            include: {
+                user: {
+                    select: {
+                        cid: true,
+                        fullName: true,
+                    },
+                },
+            },
+        }),
+        getMonthHours(now.getMonth(), now.getFullYear()),
+        prisma.syncTimes.findFirst(),
+    ]);
 
     return (
         (<Grid container columns={20} spacing={2}>
