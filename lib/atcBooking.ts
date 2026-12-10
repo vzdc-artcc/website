@@ -1,5 +1,3 @@
-'use client';
-
 export type AtcBooking = {
     id: number;
     callsign: string;
@@ -10,3 +8,6 @@ export type AtcBooking = {
     start: string; // ISO 8601 date string
     end: string;   // ISO 8601 date string
 };
+
+// the most active bookings a controller can hold
+export const MAX_ATC_BOOKINGS = 2;

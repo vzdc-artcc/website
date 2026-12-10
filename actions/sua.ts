@@ -2,15 +2,12 @@
 
 import {z} from "zod";
 import prisma from "@/lib/db";
-import {getServerSession} from "next-auth";
-import {authOptions} from "@/auth/auth";
 import {sendMissionCreatedEmail} from "@/actions/mail/sua";
+import {verifyPermission} from "@/lib/permissions";
+import {after} from "next/server";
 
 export const createSuaRequest = async (formData: FormData) => {
-
-    const session = await getServerSession(authOptions);
-
-    if (!session) return {};
+    const session = await verifyPermission();
 
     const existingMissions = await prisma.suaBlock.count({
         where: {
@@ -25,8 +22,7 @@ export const createSuaRequest = async (formData: FormData) => {
         return {errors: [{message: "You can only have 2 active SUA requests at a time."}]};
     }
 
-    const staffingRequestZ = z.object({
-        userId: z.string(),
+    const suaRequestZ = z.object({
         afiliation: z.string().min(1, 'Name must be at least 1 character long'),
         start: z.date({
             error: (issue) => issue.input === undefined ? "You must select a start date." : undefined
@@ -37,8 +33,7 @@ export const createSuaRequest = async (formData: FormData) => {
         details: z.string().min(1, 'Description must be at least 1 character long'),
     });
 
-    const result = staffingRequestZ.safeParse({
-        userId: formData.get('userId'),
+    const result = suaRequestZ.safeParse({
         afiliation: formData.get('afiliation') as string,
         start: formData.get('start') ? new Date(formData.get('start') as string) : undefined,
         end: formData.get('end') ? new Date(formData.get('end') as string) : undefined,
@@ -128,23 +123,21 @@ export const createSuaRequest = async (formData: FormData) => {
         }
     });
 
-    sendMissionCreatedEmail(session.user, mission).then();
+    after(() => sendMissionCreatedEmail(session.user, mission).catch(console.error));
 
-    return {mission};
+    return {mission: {id: mission.id}};
 }
 
 export const deleteSuaRequest = async (missionId: string) => {
-    const session = await getServerSession(authOptions);
-
-    if (!session) return {};
+    const session = await verifyPermission();
 
     const mission = await prisma.suaBlock.findUnique({
         where: {
             id: missionId,
         },
-        include: {
-            airspace: true,
-        }
+        select: {
+            userId: true,
+        },
     });
 
     if (!mission || mission.userId !== session.user.id) {
@@ -156,4 +149,6 @@ export const deleteSuaRequest = async (missionId: string) => {
             id: missionId,
         }
     });
+
+    return {};
 }

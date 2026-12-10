@@ -42,7 +42,14 @@ export default function ConfirmDeleteButton({
 
         setLoading(true);
         try {
-            await onDelete();
+            // actions that refuse the delete return {errors}
+            const errors = ((await onDelete()) as { errors?: { message: string }[] } | undefined)?.errors;
+            if (errors?.length) {
+                toast(errors.map((e) => e.message).join('. '), {type: 'error'});
+                setClicked(false);
+                setLoading(false);
+                return;
+            }
             toast(successMessage, {type: 'success'});
             if (redirectTo) {
                 router.replace(redirectTo);

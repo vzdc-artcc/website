@@ -1,31 +1,13 @@
 'use client';
-import React, {useState} from 'react';
-import {DiscordChannel} from "@/generated/prisma/browser";
-import {Delete} from "@mui/icons-material";
-import {IconButton, Tooltip} from "@mui/material";
-import {toast} from "react-toastify";
+import React from 'react';
 import {deleteChannel} from "@/actions/discordConfig";
+import ConfirmDeleteButton from "@/components/Form/ConfirmDeleteButton";
 
-export default function ChannelDeleteButton({channel}: { channel: DiscordChannel, }) {
-
-    const [clicked, setClicked] = useState(false);
-
-    const handleClick = async () => {
-        if (clicked) {
-            await deleteChannel(channel.id);
-            toast(`Channel: '${channel.name}' deleted successfully!`, {type: 'success'});
-        } else {
-            toast(`Are you sure you want to delete '${channel.name}'?  Click again to confirm.`, {type: 'warning'});
-            setClicked(true);
-        }
-
-    }
-
+export default function ChannelDeleteButton({channel}: { channel: { id: string, name: string, }, }) {
     return (
-        <Tooltip title="Delete">
-            <IconButton onClick={handleClick}>
-                {clicked ? <Delete color="warning"/> : <Delete/>}
-            </IconButton>
-        </Tooltip>
+        <ConfirmDeleteButton variant="icon" label="Delete"
+                             warningMessage={`Are you sure you want to delete '${channel.name}'?  Click again to confirm.`}
+                             successMessage={`Channel: '${channel.name}' deleted successfully!`}
+                             onDelete={() => deleteChannel(channel.id)}/>
     );
 }

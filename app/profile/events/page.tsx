@@ -24,7 +24,7 @@ export default async function Page() {
 
     const events = await prisma.eventPosition.findMany({
         where: {
-            userId: session?.user.id || '',
+            userId: session.user.id,
             published: true,
         },
         select: {
@@ -46,7 +46,7 @@ export default async function Page() {
         }
     });
 
-    return session?.user && (
+    return (
         <Box>
             <Link href="/profile/overview" style={{color: 'inherit',}}>
                 <Button color="inherit" startIcon={<KeyboardArrowLeft/>} sx={{mb: 2,}}>Profile</Button>

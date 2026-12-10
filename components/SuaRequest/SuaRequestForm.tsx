@@ -1,6 +1,6 @@
 'use client';
 import React, {useState} from 'react';
-import {User} from "next-auth";
+import type {FormUser} from "@/lib/user";
 import {
     Grid,
     Table,
@@ -21,7 +21,7 @@ import {AdapterDayjs} from "@mui/x-date-pickers/AdapterDayjs";
 import {createSuaRequest} from "@/actions/sua";
 import {toast} from "react-toastify";
 
-export default function SuaRequestForm({user, allSuas}: { user: User, allSuas: string[] }) {
+export default function SuaRequestForm({user, allSuas}: { user: FormUser, allSuas: string[] }) {
 
     const router = useRouter();
     const [start, setStart] = useState<Date | string>(new Date());
@@ -48,7 +48,6 @@ export default function SuaRequestForm({user, allSuas}: { user: User, allSuas: s
     return (
         <LocalizationProvider dateAdapter={AdapterDayjs}>
             <form action={handleSubmit}>
-                <input type="hidden" name="userId" value={user.id}/>
                 <Grid container columns={2} spacing={2}>
                     <Grid
                         size={{

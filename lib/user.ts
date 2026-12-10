@@ -63,6 +63,19 @@ export const profileEditSelect = {
 
 export type ProfileEditUser = Prisma.UserGetPayload<{ select: typeof profileEditSelect, }>;
 
+// a controller in a public form's selector
+export type ControllerOption = { id: string, cid: string, firstName: string | null, lastName: string | null, };
+
+// the signed in user's own details that the public forms show
+export type FormUser = Pick<User, 'cid' | 'fullName' | 'email' | 'rating'>;
+
+export const toFormUser = (user: User): FormUser => ({
+    cid: user.cid,
+    fullName: user.fullName,
+    email: user.email,
+    rating: user.rating,
+});
+
 export const getRosteredUserOptions = async () => {
     return prisma.user.findMany({
         where: {

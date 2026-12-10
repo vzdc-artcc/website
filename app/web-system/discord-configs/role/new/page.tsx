@@ -12,6 +12,10 @@ export default async function Page(props: { searchParams: Promise<{ discordConfi
 
     const {discordConfigId} = searchParams;
 
+    if (!discordConfigId) {
+        notFound();
+    }
+
     const discordConfig = await prisma.discordConfig.findUnique({
         where: {
             id: discordConfigId,

@@ -1,12 +1,17 @@
 'use server';
 
-import {AtcBooking} from "@/lib/atcBooking";
+import {AtcBooking, MAX_ATC_BOOKINGS} from "@/lib/atcBooking";
 import {revalidatePath} from "next/cache";
 import prisma from "@/lib/db";
 import {User} from "next-auth";
 import {isTrainingStaff, verifyPermission} from "@/lib/permissions";
-
-const {ATC_BOOKING_TOKEN: token} = process.env;
+import {
+    ATC_BOOKING_API_URL,
+    atcBookingHeaders,
+    fetchAtcBooking,
+    fetchAtcBookings,
+    getAtcBookingError
+} from "@/lib/atcBookingApi";
 
 // training bookings are made by the training staff for training appointments, every other booking must be your own
 const canModifyBooking = (user: User, booking: { cid: number, type?: string, }) => {
@@ -23,53 +28,6 @@ const getBooking = async (id: number) => {
     return Array.isArray(booking) ? booking[0] || null : booking;
 }
 
-export const fetchAtcBookings = async (onlyCid?: string): Promise<AtcBooking[] | string> => {
-    const queryParams = new URLSearchParams();
-    queryParams.append('key_only', '1');
-    queryParams.append('sort', 'start');
-
-    if (onlyCid) {
-        queryParams.append('cid', onlyCid);
-    }
-
-    const res = await fetch(`https://atc-bookings.vatsim.net/api/booking?${queryParams.toString()}`, {
-        headers: {
-            Authorization: `Bearer ${token}`,
-        },
-        next: {
-            revalidate: 0,
-        },
-    });
-
-    const json = await res.json();
-
-    if (!res.ok) {
-        return `Error fetching ATC bookings: ${json.message || res.statusText}`;
-    }
-
-
-    return json;
-}
-
-export const fetchAtcBooking = async (id: number): Promise<AtcBooking | string> => {
-    const res = await fetch(`https://atc-bookings.vatsim.net/api/booking/${id}`, {
-        headers: {
-            Authorization: `Bearer ${token}`,
-        },
-        next: {
-            revalidate: 0,
-        },
-    });
-
-    const json = await res.json();
-
-    if (!res.ok) {
-        return `Error fetching ATC booking: ${json.message || res.statusText}`;
-    }
-
-    return json;
-}
-
 export const createOrUpdateAtcBooking = async (
     booking: Omit<AtcBooking, 'id'> & { id?: number },
 ): Promise<AtcBooking | string> => {
@@ -84,15 +42,13 @@ export const createOrUpdateAtcBooking = async (
             return 'You do not have permission to edit this booking.';
         }
     }
-    const url = isUpdate
-        ? `https://atc-bookings.vatsim.net/api/booking/${booking.id}`
-        : `https://atc-bookings.vatsim.net/api/booking`;
+    const url = isUpdate ? `${ATC_BOOKING_API_URL}/${booking.id}` : ATC_BOOKING_API_URL;
 
     if (booking.type !== 'training') {
         if (!isUpdate) {
             const bookings = await fetchAtcBookings(String(booking.cid));
-            if (Array.isArray(bookings) && bookings.length >= 2) {
-                return 'You have reached the maximum number of active bookings (2). Please delete an existing booking before creating a new one.';
+            if (Array.isArray(bookings) && bookings.length >= MAX_ATC_BOOKINGS) {
+                return `You have reached the maximum number of active bookings (${MAX_ATC_BOOKINGS}). Please delete an existing booking before creating a new one.`;
             }
         }
 
@@ -125,13 +81,11 @@ export const createOrUpdateAtcBooking = async (
     const res = await fetch(url, {
         method,
         headers: {
+            ...atcBookingHeaders,
             'Content-Type': 'application/json',
-            Authorization: `Bearer ${token}`,
         },
         body: JSON.stringify(body),
     });
-
-    const json = await res.json();
 
     if (!res.ok) {
         if (res.status === 404) {
@@ -140,12 +94,11 @@ export const createOrUpdateAtcBooking = async (
                 id: undefined,
             });
         }
-        console.log(json);
-        return `Error ${isUpdate ? 'updating' : 'creating'} ATC booking: ${json.message || res.statusText}`;
+        return `Error ${isUpdate ? 'updating' : 'creating'} ATC booking: ${await getAtcBookingError(res)}`;
     }
 
     revalidatePath('/profile/bookings');
-    return json;
+    return res.json();
 }
 
 export const deleteAtcBooking = async (id: string): Promise<boolean> => {
@@ -157,11 +110,9 @@ export const deleteAtcBooking = async (id: string): Promise<boolean> => {
         return false;
     }
 
-    const res = await fetch(`https://atc-bookings.vatsim.net/api/booking/${id}`, {
+    const res = await fetch(`${ATC_BOOKING_API_URL}/${id}`, {
         method: 'DELETE',
-        headers: {
-            Authorization: `Bearer ${token}`,
-        },
+        headers: atcBookingHeaders,
     });
 
     revalidatePath('/profile/bookings');

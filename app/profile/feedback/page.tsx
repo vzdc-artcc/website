@@ -29,6 +29,12 @@ export default async function Page() {
             controllerId: session.user.id,
             status: "RELEASED",
         },
+        select: {
+            id: true,
+            submittedAt: true,
+            controllerPosition: true,
+            rating: true,
+        },
         orderBy: {
             submittedAt: 'desc'
         },

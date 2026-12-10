@@ -1,6 +1,6 @@
 import React from 'react';
-import {getServerSession} from "next-auth";
-import {authOptions} from "@/auth/auth";
+import {getSession} from "@/lib/permissions";
+import {toFormUser} from "@/lib/user";
 import {Card, CardContent, Container, Typography} from "@mui/material";
 import StaffingRequestFormWrapper from "@/components/StaffingRequest/StaffingRequestFormWrapper";
 import ErrorCard from "@/components/Error/ErrorCard";
@@ -12,19 +12,18 @@ export const metadata: Metadata = {
 
 export default async function Page() {
 
-    const session = await getServerSession(authOptions);
+    const session = await getSession();
 
-    if (!session?.user) {
+    if (!session) {
         return <ErrorCard heading="Staffing Request" message="You must be logged in to view this page."/>
     }
-
 
     return (
         <Container maxWidth="md">
             <Card>
                 <CardContent>
                     <Typography variant="h5" sx={{mb: 2,}}>Staffing Request</Typography>
-                    <StaffingRequestFormWrapper user={session.user}/>
+                    <StaffingRequestFormWrapper user={toFormUser(session.user)}/>
                 </CardContent>
             </Card>
         </Container>

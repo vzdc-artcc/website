@@ -19,18 +19,23 @@ import {isWebSystemStaff, verifyPagePermission} from "@/lib/permissions";
 export default async function Page() {
     await verifyPagePermission(isWebSystemStaff);
 
-
-    const recentLogs = await prisma.log.findMany({
-        take: 10,
-        orderBy: {
-            timestamp: 'desc'
-        },
-        include: {
-            user: true
-        },
-    });
-
-    const syncTimes = await prisma.syncTimes.findFirst();
+    const [recentLogs, syncTimes] = await Promise.all([
+        prisma.log.findMany({
+            take: 10,
+            orderBy: {
+                timestamp: 'desc'
+            },
+            include: {
+                user: {
+                    select: {
+                        cid: true,
+                        fullName: true,
+                    },
+                },
+            },
+        }),
+        prisma.syncTimes.findFirst(),
+    ]);
 
     return (
         (<Grid container columns={20} spacing={2}>

@@ -10,7 +10,7 @@ import {getTop3Controllers} from "@/lib/hours";
 import HeaderText from "@/components/Hero/HeaderText";
 import BackgroundImage from "@/components/Hero/BackgroundImage";
 import QuickLinksList from "@/components/Hero/QuickLinksList";
-import {fetchAtcBookings} from "@/actions/atcBooking";
+import {fetchAtcBookings} from "@/lib/atcBookingApi";
 import {getFileUrl} from "@/lib/files";
 
 const headingFont = Roboto({subsets: ['latin'], weight: ['400']});

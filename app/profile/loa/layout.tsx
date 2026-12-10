@@ -7,7 +7,7 @@ export default async function Layout({children}: { children: React.ReactNode }) 
 
     const session = await verifyPagePermission();
 
-    if (session?.user.noRequestLoas) {
+    if (session.user.noRequestLoas) {
         return <ErrorCard heading="LOA" message="You are not allowed to access this page."/>
     }
 

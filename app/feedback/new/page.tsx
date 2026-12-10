@@ -1,9 +1,9 @@
 import React from 'react';
 import {Card, CardContent, Container, Typography} from "@mui/material";
 import prisma from "@/lib/db";
-import {getServerSession, User} from "next-auth";
 import FeedbackFormWrapper from "@/components/Feedback/FeedbackFormWrapper";
-import {authOptions} from "@/auth/auth";
+import {getSession} from "@/lib/permissions";
+import {toFormUser} from "@/lib/user";
 import ErrorCard from "@/components/Error/ErrorCard";
 import {Metadata} from "next";
 
@@ -13,6 +13,11 @@ export const metadata: Metadata = {
 };
 
 export default async function Page() {
+    const session = await getSession();
+
+    if (!session) {
+        return <ErrorCard heading="Feedback" message="You must be logged in to submit feedback."/>
+    }
 
     const controllers = await prisma.user.findMany({
         select: {
@@ -41,18 +46,12 @@ export default async function Page() {
         },
     });
 
-    const session = await getServerSession(authOptions);
-
-    if (!session || !session.user) {
-        return <ErrorCard heading="Feedback" message="You must be logged in to submit feedback."/>
-    }
-
     return (
         <Container maxWidth="md">
             <Card>
                 <CardContent>
                     <Typography variant="h5">Feedback</Typography>
-                    <FeedbackFormWrapper controllers={controllers as User[]} user={session.user}/>
+                    <FeedbackFormWrapper controllers={controllers} user={toFormUser(session.user)}/>
                 </CardContent>
             </Card>
         </Container>

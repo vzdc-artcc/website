@@ -4,8 +4,7 @@ import {Metadata} from "next";
 import prisma from "@/lib/db";
 import ErrorCard from "@/components/Error/ErrorCard";
 import {formatZuluDate} from "@/lib/date";
-import {getServerSession} from "next-auth";
-import {authOptions} from "@/auth/auth";
+import {getSession} from "@/lib/permissions";
 import SuaRequestDeleteButton from "@/components/SuaRequest/SuaRequestDeleteButton";
 
 export const metadata: Metadata = {
@@ -15,8 +14,12 @@ export const metadata: Metadata = {
 
 export default async function Page({searchParams}: { searchParams: Promise<{ missionId?: string }> }) {
 
-    const {missionId} = await searchParams;
-    const session = await getServerSession(authOptions);
+    const [{missionId}, session] = await Promise.all([searchParams, getSession()]);
+
+    // without an id the OR below would match every mission
+    if (!missionId) {
+        return <ErrorCard heading="Special Use Airspace Request" message="Mission not found."/>
+    }
 
     const suaBlock = await prisma.suaBlock.findFirst({
         where: {
@@ -82,8 +85,8 @@ export default async function Page({searchParams}: { searchParams: Promise<{ mis
                     </CardContent>
                     <CardActions>
                         <Box>
-                            {session?.user?.id === suaBlock.userId &&
-                                <SuaRequestDeleteButton suaRequest={suaBlock}/>
+                            {session?.user.id === suaBlock.userId &&
+                                <SuaRequestDeleteButton suaRequest={{id: suaBlock.id,}}/>
                             }
                         </Box>
                     </CardActions>

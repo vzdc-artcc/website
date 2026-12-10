@@ -11,7 +11,7 @@ export default async function Page() {
 
     const loa = await prisma.lOA.findFirst({
         where: {
-            userId: session?.user.id,
+            userId: session.user.id,
             status: {
                 not: "INACTIVE",
             },
