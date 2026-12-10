@@ -21,17 +21,12 @@ import Image from "next/image";
 import Markdown from "react-markdown";
 import Placeholder from "@/public/img/logo_large.png";
 import {formatTimezoneDate, formatZuluDate} from '@/lib/date';
-import {getServerSession} from 'next-auth';
-import {authOptions} from '@/auth/auth';
+import {getSession} from '@/lib/permissions';
 import EventPositionRequestForm from '@/components/EventPosition/EventPositionRequestForm';
-import {User} from '@/generated/prisma/client';
 import {getFileUrl} from "@/lib/files";
 
 export default async function Page(props: { params: Promise<{ id: string }> }) {
-
-    const session = await getServerSession(authOptions);
-
-    const params = await props.params;
+    const [session, params] = await Promise.all([getSession(), props.params]);
 
     const {id} = params;
 
@@ -48,47 +43,53 @@ export default async function Page(props: { params: Promise<{ id: string }> }) {
 
     const imageUrl = event.bannerKey && getFileUrl(event.bannerKey);
 
-    const eventPosition = await prisma.eventPosition.findUnique({
-        where: {
-            eventId_userId: {
+    // only logged in users see positions
+    const [eventPosition, otherEventPositions] = session ? await Promise.all([
+        prisma.eventPosition.findUnique({
+            where: {
+                eventId_userId: {
+                    eventId: event.id,
+                    userId: session.user.id,
+                },
+            },
+            include: {
+                user: {
+                    select: {
+                        firstName: true,
+                        lastName: true,
+                    },
+                },
+            },
+        }),
+        prisma.eventPosition.findMany({
+            where: {
                 eventId: event.id,
-                userId: session?.user.id || '',
+                userId: {
+                    not: session.user.id,
+                },
+                published: true,
             },
-        },
-        include: {
-            user: {
-                select: {
-                    firstName: true,
-                    lastName: true,
+            orderBy: {
+                user: {
+                    lastName: 'asc',
                 },
             },
-        },
-    });
-
-    const otherEventPositions = await prisma.eventPosition.findMany({
-        where: {
-            eventId: event.id,
-            userId: {
-                not: session?.user.id,
-            },
-            published: true,
-        },
-        orderBy: {
-            user: {
-                lastName: 'asc',
-            },
-        },
-        include: {
-            user: {
-                select: {
-                    firstName: true,
-                    lastName: true,
+            select: {
+                id: true,
+                finalPosition: true,
+                finalStartTime: true,
+                finalEndTime: true,
+                user: {
+                    select: {
+                        firstName: true,
+                        lastName: true,
+                    },
                 },
             },
-        },
-    });
+        }),
+    ]) : [null, []];
 
-    const allPositions = [...otherEventPositions, eventPosition].filter(Boolean).filter(position => position?.published);
+    const allPositions = eventPosition?.published ? [...otherEventPositions, eventPosition] : otherEventPositions;
 
     return (
         <Container maxWidth="md">
@@ -130,7 +131,7 @@ export default async function Page(props: { params: Promise<{ id: string }> }) {
                             of <b>two hours before</b> and <b>two hours after the event</b>. By default, your requested
                             time will be the duration of the event, <b>NOT including the buffer times</b>.
                         </Alert>}
-                        <EventPositionRequestForm event={event} eventPosition={eventPosition} currentUser={session.user as User} />
+                        <EventPositionRequestForm event={event} eventPosition={eventPosition} currentUser={session.user} />
                     </CardContent>
                 </Card> }
                 { session?.user && session.user.controllerStatus !== 'NONE' && !session.user.noEventSignup && eventPosition?.published && <Card>
@@ -167,13 +168,13 @@ export default async function Page(props: { params: Promise<{ id: string }> }) {
                                 </TableHead>
                                 <TableBody>
                                     {allPositions.map((position) => (
-                                        <TableRow key={position?.id}>
+                                        <TableRow key={position.id}>
                                             <TableCell>
-                                                {position?.user?.firstName} {position?.user?.lastName}
+                                                {position.user?.firstName} {position.user?.lastName}
                                             </TableCell>
-                                            <TableCell>{position?.finalPosition}</TableCell>
-                                            <TableCell>{position?.finalStartTime?.getTime() === event.start.getTime() ? 'EVENT' : formatTimezoneDate(position?.finalStartTime || event.start, session.user.timezone)}</TableCell>
-                                            <TableCell>{position?.finalEndTime?.getTime() === event.end.getTime() ? 'EVENT' : formatTimezoneDate(position?.finalEndTime || event.end, session.user.timezone)}</TableCell>
+                                            <TableCell>{position.finalPosition}</TableCell>
+                                            <TableCell>{position.finalStartTime?.getTime() === event.start.getTime() ? 'EVENT' : formatTimezoneDate(position.finalStartTime || event.start, session.user.timezone)}</TableCell>
+                                            <TableCell>{position.finalEndTime?.getTime() === event.end.getTime() ? 'EVENT' : formatTimezoneDate(position.finalEndTime || event.end, session.user.timezone)}</TableCell>
                                         </TableRow>
                                     ))}
                                 </TableBody>

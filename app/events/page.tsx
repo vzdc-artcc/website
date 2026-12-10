@@ -18,8 +18,7 @@ import prisma from '@/lib/db';
 import {formatZuluDate} from '@/lib/date';
 import Placeholder from '@/public/img/logo_large.png';
 import {ExpandMore} from '@mui/icons-material';
-import {getServerSession} from "next-auth";
-import {authOptions} from "@/auth/auth";
+import {getSession} from "@/lib/permissions";
 import {getFileUrl} from "@/lib/files";
 
 export const metadata: Metadata = {
@@ -29,16 +28,26 @@ export const metadata: Metadata = {
 
 export default async function Page() {
 
-    const events = await prisma.event.findMany({
-        where: {
-            hidden: false,
-        },
-        orderBy: {
-            start: 'asc',
-        },
-    });
-
-    const session = await getServerSession(authOptions);
+    const [events, session] = await Promise.all([
+        prisma.event.findMany({
+            where: {
+                hidden: false,
+            },
+            select: {
+                id: true,
+                name: true,
+                type: true,
+                start: true,
+                end: true,
+                bannerKey: true,
+                featuredFields: true,
+            },
+            orderBy: {
+                start: 'asc',
+            },
+        }),
+        getSession(),
+    ]);
 
     return (
         <Container maxWidth="lg">
@@ -107,7 +116,7 @@ export default async function Page() {
             </Card>
             {events.length > 0 && <Typography variant="h6" sx={{my: 2,}}>List View</Typography>}
             <Stack direction="column" spacing={2}>
-                {events.slice(0, 10).map(async (event) => (
+                {events.slice(0, 10).map((event) => (
                     <Card key={event.id}>
                         <CardContent>
                             <Link href={`/events/${event.id}`} style={{color: 'inherit', textDecoration: 'none',}}>

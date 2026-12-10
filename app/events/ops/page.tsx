@@ -14,6 +14,15 @@ export default async function Page() {
             opsPlanPublished: true,
             hidden: false
         },
+        select: {
+            id: true,
+            name: true,
+            start: true,
+            end: true,
+            bannerKey: true,
+            featuredFields: true,
+        },
+        take: 10,
         orderBy: {
             start: 'asc',
         },
@@ -37,7 +46,7 @@ export default async function Page() {
                 </Paper>
             ) : (
                 <Stack direction="column" spacing={2}>
-                    {events.slice(0, 10).map(async (event) => (
+                    {events.map((event) => (
                         <Card key={event.id}>
                             <CardContent>
                                 <Link href={`/events/${event.id}/ops`} style={{color: 'inherit', textDecoration: 'none',}}>

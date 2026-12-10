@@ -1,4 +1,4 @@
-import prisma from "@/lib/db";
+import {getOpsPlanEvent} from "@/lib/opsPlan";
 import {notFound} from "next/navigation";
 import {Box, Divider, Paper, Typography} from "@mui/material";
 import OpsPlanView from "@/components/OpsPlan/OpsPlanView";
@@ -9,22 +9,8 @@ type Params = { params: Promise<{ id: string }> };
 export default async function Page({ params }: Params) {
     const { id } = await params;
 
-    const event = await prisma.event.findUnique({
-        where: { id },
-        select: {
-            id: true,
-            name: true,
-            host: true,
-            start: true,
-            end: true,
-            opsPlanPublished: true,
-            opsFreeText: true,
-            featuredFields: true,
-            featuredFieldConfigs: true,
-            hidden: true,
-            archived: true,
-        },
-    });
+    // OpsPlanView reuses this query
+    const event = await getOpsPlanEvent(id, true);
 
     if (!event) return notFound();
     if (event.hidden || event.archived) return notFound();

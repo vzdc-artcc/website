@@ -8,7 +8,10 @@ import dayjs from "dayjs";
 import utc from "dayjs/plugin/utc";
 import tz from "dayjs/plugin/timezone";
 
-export default function EventCalendar({events, timeZone}: { events: any[], timeZone: string, }) {
+export default function EventCalendar({events, timeZone}: {
+    events: { id: string, name: string, type: EventType, start: Date, end: Date, }[],
+    timeZone: string,
+}) {
 
     const router = useRouter();
 
