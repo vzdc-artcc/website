@@ -37,3 +37,9 @@ export const sendBccEmail = (recipients: string[], subject: string, html: string
     html,
     ...options,
 });
+
+// sends a batch of emails without one failure stopping the rest
+export const sendAllEmails = async (emails: Promise<unknown>[]) => {
+    const results = await Promise.allSettled(emails);
+    results.filter((result) => result.status === 'rejected').forEach((result) => console.error(result.reason));
+}

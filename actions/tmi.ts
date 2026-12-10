@@ -1,12 +1,20 @@
 'use server';
 
 import prisma from '@/lib/db';
-import { getServerSession } from 'next-auth';
-import { authOptions } from '@/auth/auth';
 import { after } from 'next/server';
+import { revalidatePath } from 'next/cache';
 import { log } from "@/actions/lib/log";
 import {TmiCategory, EventTmi} from '@/generated/prisma/client';
-import {isEventStaff, verifyPermission} from '@/lib/permissions';
+import {getSession, isEventStaff, verifyPermission} from '@/lib/permissions';
+
+const isTmiCategory = (category: string): category is TmiCategory => Object.values(TmiCategory).includes(category as TmiCategory);
+
+async function getTmiSession() {
+    const session = await getSession();
+    if (!session?.user) return { error: 'You must be logged in to perform this action' };
+    if (!isEventStaff(session.user)) return { error: 'You do not have permission to perform this action' };
+    return { session };
+}
 
 export const fetchTmis = async (eventId: string): Promise<EventTmi[]> => {
     await verifyPermission(isEventStaff);
@@ -21,31 +29,28 @@ export const fetchTmis = async (eventId: string): Promise<EventTmi[]> => {
 
 
 export const addTmi = async (eventId: string, formData: FormData, admin?: boolean) => {
-    const session = await getServerSession(authOptions);
-    if (!session?.user) {
-        return { errors: [{ message: 'You must be logged in to perform this action' }] };
-    }
-    const allowed = session.user.roles.includes('STAFF') || session.user.roles.includes('EVENT_STAFF');
-    if (!allowed) return { errors: [{ message: 'You do not have permission to perform this action' }] };
+    const { session, error } = await getTmiSession();
+    if (!session) return { errors: [{ message: error }] };
 
     const text = (formData.get('text') as string) || '';
-    const categoryRaw = (formData.get('category') as string) || '';
+    const categoryRaw = (formData.get('category') as string) || 'LOCAL';
     if (!text.trim()) return { errors: [{ message: 'TMI cannot be empty' }] };
+    if (!isTmiCategory(categoryRaw)) return { errors: [{ message: 'Invalid TMI category' }] };
 
-    const category = (categoryRaw as keyof typeof TmiCategory) || 'LOCAL';
+    const category = categoryRaw;
 
     try {
         const created = await prisma.eventTmi.create({
             data: {
                 eventId,
                 text: text.trim(),
-                category: category as TmiCategory,
+                category,
                 createdBy: session.user.id,
             },
         });
 
         after(async () => await log('CREATE', 'EVENT', `Added TMI to event ${eventId}`));
-        try { const { revalidatePath } = await import('next/cache'); revalidatePath(`/events/admin/events/${eventId}/manager`); } catch {}
+        revalidatePath(`/events/admin/events/${eventId}/manager`);
 
         return { tmi: created };
     } catch (err) {
@@ -55,26 +60,25 @@ export const addTmi = async (eventId: string, formData: FormData, admin?: boolea
 };
 
 export const updateTmi = async (tmiId: string, formData: FormData, admin?: boolean) => {
-    const session = await getServerSession(authOptions);
-    if (!session?.user) return { errors: [{ message: 'You must be logged in to perform this action' }] };
-    const allowed = session.user.roles.includes('STAFF') || session.user.roles.includes('EVENT_STAFF');
-    if (!allowed) return { errors: [{ message: 'You do not have permission to perform this action' }] };
+    const { session, error } = await getTmiSession();
+    if (!session) return { errors: [{ message: error }] };
 
     const text = (formData.get('text') as string) || '';
     const categoryRaw = (formData.get('category') as string) || '';
     if (!text.trim()) return { errors: [{ message: 'TMI cannot be empty' }] };
+    if (!isTmiCategory(categoryRaw)) return { errors: [{ message: 'Invalid TMI category' }] };
 
     try {
         const updated = await prisma.eventTmi.update({
             where: { id: tmiId },
             data: {
                 text: text.trim(),
-                category: categoryRaw as TmiCategory,
+                category: categoryRaw,
             },
         });
 
         after(async () => await log('UPDATE', 'EVENT', `Updated TMI ${tmiId}`));
-        try { const { revalidatePath } = await import('next/cache'); revalidatePath(`/events/admin/events/${updated.eventId}/manager`); } catch {}
+        revalidatePath(`/events/admin/events/${updated.eventId}/manager`);
 
         return { tmi: updated };
     } catch (err) {
@@ -84,11 +88,8 @@ export const updateTmi = async (tmiId: string, formData: FormData, admin?: boole
 };
 
 export const deleteTmi = async (tmiId: string, admin?: boolean) => {
-    
-    const session = await getServerSession(authOptions);
-    if (!session?.user) return { errors: [{ message: 'You must be logged in to perform this action' }] };
-    const allowed = session.user.roles.includes('STAFF') || session.user.roles.includes('EVENT_STAFF');
-    if (!allowed) return { errors: [{ message: 'You do not have permission to perform this action' }] };
+    const { session, error } = await getTmiSession();
+    if (!session) return { errors: [{ message: error }] };
 
     try {
         const deleted = await prisma.eventTmi.delete({
@@ -96,7 +97,7 @@ export const deleteTmi = async (tmiId: string, admin?: boolean) => {
         });
 
         after(async () => await log('DELETE', 'EVENT', `Deleted TMI ${tmiId}`));
-        try { const { revalidatePath } = await import('next/cache'); revalidatePath(`/events/admin/events/${deleted.eventId}/manager`); } catch {}
+        revalidatePath(`/events/admin/events/${deleted.eventId}/manager`);
 
         return { tmi: deleted };
     } catch (err) {

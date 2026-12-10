@@ -73,7 +73,7 @@ export default function OpsPlanForm({ admin, currentUser, event, eventPosition }
             formData.set('eventId', event.id);
             formData.set('featuredFieldConfigs', JSON.stringify(fieldConfigs));
 
-            const { errors } = await saveOpsPlan(event, formData, admin);
+            const { errors } = await saveOpsPlan(event.id, formData, admin);
 
             if (errors) {
                 toast.error(errors.map((error) => error.message).join('.  '));

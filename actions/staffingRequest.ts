@@ -1,7 +1,9 @@
 'use server';
 
 import prisma from "@/lib/db";
-import {Prisma, StaffingRequest} from "@/generated/prisma/client";
+import {Prisma} from "@/generated/prisma/client";
+import {after} from "next/server";
+import {sortOrderBy, stringFilter, userSearchWhere} from "@/lib/dataGrid";
 import {log} from "@/actions/lib/log";
 import {revalidatePath} from "next/cache";
 import {z} from "zod";
@@ -44,32 +46,31 @@ export const createStaffingRequest = async (formData: FormData) => {
         }
     });
 
-    revalidatePath("/admin/staffing-requests");
-    return {staffingRequest};
+    revalidatePath("/events/admin/staffing-requests");
+    return {staffingRequest: {id: staffingRequest.id}};
 }
 
-export const closeStaffingRequest = async (staffingRequest: StaffingRequest) => {
+export const closeStaffingRequest = async (id: string) => {
     await verifyPermission(isEventStaff);
 
     const deletedStaffingRequest = await prisma.staffingRequest.delete({
         where: {
-            id: staffingRequest.id,
+            id,
         },
     });
 
-    await log("DELETE", "STAFFING_REQUEST", `Deleted staffing request ${deletedStaffingRequest.name}`);
-    revalidatePath("/admin/staffing-requests");
-    return deletedStaffingRequest;
+    after(() => log("DELETE", "STAFFING_REQUEST", `Deleted staffing request ${deletedStaffingRequest.name}`));
+    revalidatePath("/events/admin/staffing-requests", 'layout');
 }
 
 export const fetchStaffingRequests = async (pagination: GridPaginationModel, sort: GridSortModel, filter?: GridFilterItem) => {
     await verifyPermission(isEventStaff);
 
-    const orderBy: Prisma.StaffingRequestOrderByWithRelationInput = {};
-    if (sort.length > 0) {
-        const sortField = sort[0].field as keyof Prisma.StaffingRequestOrderByWithRelationInput;
-        orderBy[sortField] = sort[0].sort === 'asc' ? 'asc' : 'desc';
-    }
+    const orderBy: Prisma.StaffingRequestOrderByWithRelationInput = sort[0]?.field === 'cid' || sort[0]?.field === 'email' ? {
+        user: {
+            [sort[0].field]: sort[0].sort === 'asc' ? 'asc' : 'desc',
+        },
+    } : sortOrderBy(sort, ['name']);
 
     return prisma.$transaction([
         prisma.staffingRequest.count({
@@ -81,60 +82,43 @@ export const fetchStaffingRequests = async (pagination: GridPaginationModel, sor
             take: pagination.pageSize,
             skip: pagination.page * pagination.pageSize,
             include: {
-                user: true,
+                user: {
+                    select: {
+                        cid: true,
+                        firstName: true,
+                        lastName: true,
+                        email: true,
+                    },
+                },
             },
         })
     ]);
 };
 
 const getWhere = (filter?: GridFilterItem): Prisma.StaffingRequestWhereInput => {
-    if (!filter) {
+    if (!filter || filter.value === undefined || filter.value === '') {
         return {};
     }
-    switch (filter?.field) {
+    switch (filter.field) {
         case 'user':
             return {
-                user: {
-                    OR: [
-                        {
-                            cid: {
-                                [filter.operator]: filter.value as string,
-                                mode: 'insensitive',
-                            }
-                        },
-                        {
-                            fullName: {
-                                [filter.operator]: filter.value as string,
-                                mode: 'insensitive',
-                            }
-                        },
-                    ],
-                },
+                user: userSearchWhere(filter),
             };
         case 'cid':
             return {
                 user: {
-                    cid: {
-                        [filter.operator]: filter.value as string,
-                        mode: 'insensitive',
-                    }
+                    cid: stringFilter(filter),
                 }
             };
         case 'email':
             return {
                 user: {
-                    email: {
-                        [filter.operator]: filter.value as string,
-                        mode: 'insensitive',
-                    }
+                    email: stringFilter(filter),
                 }
             };
         case 'name':
             return {
-                name: {
-                    [filter.operator]: filter.value as string,
-                    mode: 'insensitive',
-                },
+                name: stringFilter(filter),
             };
         default:
             return {};

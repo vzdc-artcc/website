@@ -17,7 +17,14 @@ export default async function Page(props: { params: Promise<{ id: string }> }) {
             id: id,
         },
         include: {
-            user: true,
+            user: {
+                select: {
+                    cid: true,
+                    firstName: true,
+                    lastName: true,
+                    email: true,
+                },
+            },
         },
     });
 
@@ -68,7 +75,7 @@ export default async function Page(props: { params: Promise<{ id: string }> }) {
                         <Typography variant="body2">{staffingRequest.description}</Typography>
                     </Grid>
                     <Grid size={2}>
-                        <StaffingRequestDecisionForm staffingRequest={staffingRequest}/>
+                        <StaffingRequestDecisionForm staffingRequestId={staffingRequest.id}/>
                     </Grid>
                 </Grid>
             </CardContent>

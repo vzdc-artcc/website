@@ -1,20 +1,18 @@
 'use server';
 
 import prisma from "@/lib/db";
-import {getServerSession} from "next-auth";
-import {authOptions} from "@/auth/auth";
 import {after} from "next/server";
+import {revalidatePath} from "next/cache";
 import {log} from "@/actions/lib/log";
-import {Event} from "@/generated/prisma/client";
+import {getSession, isEventStaff} from "@/lib/permissions";
 
-export const saveOpsPlan = async (event: Event, formData: FormData, admin?: boolean) => {
-    const session = await getServerSession(authOptions);
+export const saveOpsPlan = async (eventId: string, formData: FormData, admin?: boolean) => {
+    const session = await getSession();
     if (!session?.user) {
         return { errors: [{ message: 'You must be logged in to perform this action' }] };
     }
 
-    const allowed = session.user.roles.includes('STAFF') || session.user.roles.includes('EVENT_STAFF');
-    if (!allowed) {
+    if (!isEventStaff(session.user)) {
         return { errors: [{ message: 'You do not have permission to perform this action' }] };
     }
 
@@ -36,20 +34,17 @@ export const saveOpsPlan = async (event: Event, formData: FormData, admin?: bool
         updateData.opsPlannerId = rawPlannerId || null;
 
         const updated = await prisma.event.update({
-            where: { id: event.id },
+            where: { id: eventId },
             data: updateData,
+            select: { id: true, name: true },
         });
 
         after(async () => {
-            await log("UPDATE", "EVENT", `Updated OPS plan for event ${event.name}.`);
+            await log("UPDATE", "EVENT", `Updated OPS plan for event ${updated.name}.`);
         });
 
-        try {
-            const { revalidatePath } = await import("next/cache");
-            revalidatePath(`/events/admin/events/${event.id}/manager`);
-            revalidatePath(`/events/${event.id}/ops`);
-        } catch (e) {
-        }
+        revalidatePath(`/events/admin/events/${eventId}/manager`);
+        revalidatePath(`/events/${eventId}/ops`);
 
         return { event: updated };
     } catch (err) {

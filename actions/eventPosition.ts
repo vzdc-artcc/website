@@ -510,38 +510,6 @@ export const fetchCertificationsForUsers = async (userIds: string[]): Promise<Re
     return map;
 };
 
-export const fetchLastControlledEventForUser = async (userId: string) => {
-    await verifyPermission(isEventStaff);
-
-    if (!userId) return null;
-
-    const pos = await prisma.eventPosition.findFirst({
-        where: {
-            userId,
-            published: true,
-            event: { archived: { not: null } },
-        },
-        include: {
-            event: true,
-        },
-        orderBy: [
-            { event: { start: 'desc' } },
-        ],
-    });
-
-    if (!pos || !(pos as any).event) return null;
-
-    const evt = (pos as any).event;
-    return {
-        id: evt.id,
-        name: evt.name,
-        date: evt.start ?? null,
-        assignedPosition: pos.finalPosition ?? pos.requestedPosition ?? null,
-        eventPositionId: pos.id,
-    };
-};
-
-
 export const fetchLastControlledEventsForUsers = async (userIds: string[]) : Promise<Record<string, {
     id: string;
     name: string;

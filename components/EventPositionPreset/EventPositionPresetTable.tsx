@@ -2,7 +2,6 @@
 import {GridActionsCellItem, GridColDef} from "@mui/x-data-grid";
 import DataTable, {containsOnlyFilterOperator, equalsOnlyFilterOperator} from "../DataTable/DataTable";
 import {fetchEventPresets} from "@/actions/eventPreset";
-import {EventPositionPreset} from "@/generated/prisma/browser";
 import {EventPositionPresetDeleteButton} from "./EventPositionPresetDeleteButton";
 import {Tooltip} from "@mui/material";
 import {Edit} from "@mui/icons-material";
@@ -46,7 +45,7 @@ export function EventPositionPresetTable() {
                         onClick={() => router.push(`/events/admin/event-presets/${params.row.id}`)}
                     />
                 </Tooltip>,
-                <EventPositionPresetDeleteButton key={`deletebtn-${params.row.id}`} positionPreset={params.row as EventPositionPreset} />,
+                <EventPositionPresetDeleteButton key={`deletebtn-${params.row.id}`} positionPreset={params.row}/>,
             ],
         }
     ];

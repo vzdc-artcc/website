@@ -10,7 +10,6 @@ import {
     Box,
     Button,
     Chip,
-    CircularProgress,
     FormControl,
     FormControlLabel,
     Grid,
@@ -30,9 +29,10 @@ import MarkdownEditor from "@uiw/react-markdown-editor";
 import dayjs, {Dayjs} from "dayjs";
 import utc from "dayjs/plugin/utc";
 import Form from "next/form";
-import {ReactNode, useEffect, useMemo, useState} from "react";
+import {ReactNode, useEffect, useState} from "react";
 import FormSaveButton from "../Form/FormSaveButton";
-import {upsertEvent, validateEvent} from "@/actions/event";
+import {upsertEvent} from "@/actions/event";
+import {validateEventInput} from "@/lib/event";
 import {toast} from "react-toastify";
 import {useRouter} from "next/navigation";
 import Markdown from "react-markdown";
@@ -58,52 +58,29 @@ export default function EventForm({ event }: { event?: Event, }) {
     const [description, setDescription] = useState<string>(event?.description || '');
     const [featuredFields, setFeaturedFields] = useState<string[]>(event?.featuredFields || []);
 
-    const [status, setStatus] = useState<ReactNode[]>([
-        <CircularProgress key={1} color="inherit" size={20} />,
-        <CircularProgress key={2} color="inherit" size={20} />,
-        <CircularProgress key={3} color="inherit" size={20} />,
-        <CircularProgress key={4} color="inherit" size={20} />,
-        <CircularProgress key={5} color="inherit" size={20} />,
-    ]);
+    // each step shows a warning while any of its fields is invalid
+    const validation = validateEventInput({
+        id: event?.id,
+        name,
+        host,
+        start: start?.toDate(),
+        end: end?.toDate(),
+        type: type?.toString() || '',
+        enableBufferTimes,
+        description,
+        bannerUrl,
+        featuredFields,
+    });
 
-    const debounce = (func: Function, wait: number) => {
-        let timeout: NodeJS.Timeout;
-        return (...args: any[]) => {
-            clearTimeout(timeout);
-            timeout = setTimeout(() => func(...args), wait);
-        };
-    };
-
-    const debouncedUpdateStatus = useMemo(
-        () => debounce(async () => {
-            const res = await validateEvent({
-                id: event?.id,
-                name,
-                host,
-                start: start?.toDate(),
-                end: end?.toDate(),
-                type: type?.toString() || '',
-                enableBufferTimes,
-                description,
-                bannerUrl,
-                featuredFields,
-            }) as ZodErrorSlimResponse;
-
-            const firstStep = await getStepStatus(res, { name, start: start?.toDate(), end: end?.toDate(), });
-
-            if (event?.archived) {
-                setStatus([<CheckCircle key={1} color="success" />, <CheckCircle key={2} color="success" />, <CheckCircle key={3} color="success" />, <CheckCircle key={4} color="success" />, <CheckCircle key={5} color="success" />]);
-                return;
-            }
-
-            const secondStep = await getStepStatus(res, {type: type?.toString() || '', host});
-            const thirdStep = await getStepStatus(res, { description });
-            const fourthStep = await getStepStatus(res, { bannerUrl });
-            const fifthStep = await getStepStatus(res, { featuredFields });
-            setStatus([firstStep, secondStep, thirdStep, fourthStep, fifthStep]);
-        }, 500),
-        [event?.archived, event?.id, name, host, start, end, type, description, bannerUrl, featuredFields]
-    );
+    const status: ReactNode[] = event?.archived ?
+        [1, 2, 3, 4, 5].map((key) => <CheckCircle key={key} color="success"/>) :
+        [
+            ['name', 'start', 'end'],
+            ['type', 'host'],
+            ['description'],
+            ['bannerUrl'],
+            ['featuredFields'],
+        ].map((paths, index) => getStepStatus(validation, paths, index));
 
     const handleSubmit = async (formData: FormData) => {
 
@@ -140,8 +117,7 @@ export default function EventForm({ event }: { event?: Event, }) {
         if (type === EventType.HOME && host !== 'ZDC') {
             setHost('ZDC');
         }
-        debouncedUpdateStatus();
-    }, [debouncedUpdateStatus, type, host]);
+    }, [type, host]);
 
     const handleOpen = (panel: number) => (event: React.SyntheticEvent, isExpanded: boolean) => {
         setOpen(isExpanded ? panel : -1);
@@ -149,12 +125,10 @@ export default function EventForm({ event }: { event?: Event, }) {
 
     const back = () => {
         setOpen((prev) => prev - 1);
-        debouncedUpdateStatus();
     }
 
     const forward = () => {
         setOpen((prev) => prev + 1);
-        debouncedUpdateStatus();
     }
 
     const NextButton =
@@ -385,15 +359,9 @@ const getDescription = (type: EventType) => {
     }
 }
 
-const getStepStatus = async (parse: ZodErrorSlimResponse, input: { [key: string]: any }) => {
-
-    if (parse.success || parse.errors.length === 0) {
-        return <CheckCircle color="success" />;
+const getStepStatus = (validation: ZodErrorSlimResponse, paths: string[], key: number) => {
+    if (validation.errors.some((error) => paths.includes(error.path))) {
+        return <Info key={key} color="warning"/>;
     }
-    
-    if (parse.errors.filter((error) => Object.keys(input).includes(error.path)).length > 0) {
-        return <Info color="warning" />;
-    } else {
-        return <CheckCircle color="success" />;
-    }
+    return <CheckCircle key={key} color="success"/>;
 }

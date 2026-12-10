@@ -3,22 +3,25 @@
 import prisma from "@/lib/db";
 import {after} from "next/server";
 import {log} from "@/actions/lib/log";
-import {User as NAUser} from "next-auth";
-import {Event} from "@/generated/prisma/client";
+import {User} from "next-auth";
 import {revalidatePath} from "next/cache";
 import {sendEventPositionEmail, sendEventPositionRemovalEmail, sendEventPostedEmail} from "./mail/event";
 import {UTApi} from "uploadthing/server";
 import {isEventStaff, verifyPermission} from "@/lib/permissions";
+import {sendAllEmails} from "@/lib/email";
 
 const ut = new UTApi();
 
-export const toggleEventHidden = async (event: Event) => {
+export const toggleEventHidden = async (eventId: string) => {
     await verifyPermission(isEventStaff);
 
-    // use the event from the database, not the one sent by the client
-    event = await prisma.event.findUniqueOrThrow({
-        where: {id: event.id},
+    const event = await prisma.event.findUniqueOrThrow({
+        where: {id: eventId},
     });
+
+    if (event.archived) {
+        return {errors: [{message: 'Archived events cannot be shown.'}]};
+    }
 
     await prisma.event.update({
         where: {
@@ -31,7 +34,7 @@ export const toggleEventHidden = async (event: Event) => {
         }
     });
 
-    revalidatePath(`/admin/events/${event.id}/manager`);
+    revalidatePath('/events', 'layout');
 
     after(async () => {
         await log("UPDATE", "EVENT", `${event.hidden ? 'Showed' : 'Hidden'} event ${event.name}.`);
@@ -46,59 +49,64 @@ export const toggleEventHidden = async (event: Event) => {
                 },
             });
 
-            for (const user of users) {
-                sendEventPostedEmail(user as NAUser, event);
-            }
+            await sendAllEmails(users.map((user) => sendEventPostedEmail(user as User, event)));
         }
     });
+
+    return {};
 }
 
-export const toggleEventArchived = async (event: Event) => {
-        await verifyPermission(isEventStaff);
+export const toggleEventArchived = async (eventId: string) => {
+    await verifyPermission(isEventStaff);
 
-        // use the event from the database, not the one sent by the client
-        event = await prisma.event.findUniqueOrThrow({
-            where: {id: event.id},
-        });
+    const event = await prisma.event.findUniqueOrThrow({
+        where: {id: eventId},
+    });
 
-        const updatedEvent = await prisma.event.update({
-            where: {
-                id: event.id,
-            },
-            data: {
-                archived: event.archived ? null : new Date(),
-                hidden: true,
-                positionsLocked: true,
-                manualPositionsOpen: false,
-                bannerKey: event.archived ? event.bannerKey : null,
-            },
-            include: {
-                positions: {
-                    include: {
-                        user: true,
-                    },
+    if (event.archived && event.end < new Date()) {
+        return {errors: [{message: 'Cannot unarchive an event that has ended. If you really want to unarchive this event, please change the start and end times.'}]};
+    }
+
+    // archiving removes the banner
+    const updatedEvent = await prisma.event.update({
+        where: {
+            id: event.id,
+        },
+        data: {
+            archived: event.archived ? null : new Date(),
+            hidden: true,
+            positionsLocked: true,
+            manualPositionsOpen: false,
+            bannerKey: event.archived ? event.bannerKey : null,
+        },
+        include: {
+            positions: {
+                where: {
+                    published: true,
+                },
+                include: {
+                    user: true,
                 },
             },
-        });
-    
-        revalidatePath(`/admin/events/${event.id}/manager`);
-        revalidatePath(`/admin/events/${event.id}`);
-    
-        after(async () => {
-            await log("UPDATE", "EVENT", `${event.archived ? 'Unarchived' : 'Archived'} event ${event.name}.`);
+        },
+    });
 
-            if (updatedEvent.archived) {
-                await ut.deleteFiles(event.bannerKey || '');
-            }
+    revalidatePath('/events', 'layout');
 
-            if (updatedEvent.start.getTime() < new Date().getTime()) {
-                for (const position of updatedEvent.positions.filter(p => p.published)) {
-                    if (updatedEvent.archived) {
-                        sendEventPositionRemovalEmail(position.user as NAUser, position, updatedEvent);
-                    } else {
-                        sendEventPositionEmail(position.user as NAUser, position, updatedEvent);
-                    }
-                }   
-            }
-        });
-    }
+    after(async () => {
+        await log("UPDATE", "EVENT", `${event.archived ? 'Unarchived' : 'Archived'} event ${event.name}.`);
+
+        if (updatedEvent.archived && event.bannerKey) {
+            await ut.deleteFiles(event.bannerKey).catch(console.error);
+        }
+
+        // the assigned controllers are only told about events that have not started
+        if (updatedEvent.start > new Date()) {
+            await sendAllEmails(updatedEvent.positions.map((position) => updatedEvent.archived ?
+                sendEventPositionRemovalEmail(position.user as User, position, updatedEvent) :
+                sendEventPositionEmail(position.user as User, position, updatedEvent)));
+        }
+    });
+
+    return {};
+}
