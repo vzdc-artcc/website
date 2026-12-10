@@ -1,28 +1,13 @@
 'use client';
-import React, {useState} from 'react';
-import {FileCategory} from "@/generated/prisma/browser";
-import {toast} from "react-toastify";
-import {IconButton} from "@mui/material";
-import {Delete} from "@mui/icons-material";
+import React from 'react';
 import {deleteFileCategory} from "@/actions/files";
+import ConfirmDeleteButton from "@/components/Form/ConfirmDeleteButton";
 
-export default function FileCategoryDeleteButton({fileCategory}: { fileCategory: FileCategory }) {
-    const [clicked, setClicked] = useState(false);
-
-    const handleClick = async () => {
-        if (clicked) {
-            await deleteFileCategory(fileCategory.id);
-            toast(`'${fileCategory.name}' deleted successfully!`, {type: 'success'});
-        } else {
-            toast(`This will delete all the files in this category.  Click again to confirm.`, {type: 'warning'});
-            setClicked(true);
-        }
-
-    }
-
+export default function FileCategoryDeleteButton({fileCategory}: { fileCategory: { id: string, name: string, } }) {
     return (
-        <IconButton onClick={handleClick}>
-            {clicked ? <Delete color="warning"/> : <Delete/>}
-        </IconButton>
+        <ConfirmDeleteButton variant="icon" label="Delete Category"
+                             warningMessage="This will delete all the files in this category.  Click again to confirm."
+                             successMessage={`'${fileCategory.name}' deleted successfully!`}
+                             onDelete={() => deleteFileCategory(fileCategory.id)}/>
     );
 }

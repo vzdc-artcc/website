@@ -12,18 +12,27 @@ export default async function Page({params}: { params: Promise<{ categoryId: str
     const {categoryId} = await params;
     const fileCategory = await prisma.fileCategory.findUnique({
         where: {id: categoryId},
+        select: {
+            id: true,
+            name: true,
+            files: {
+                select: {
+                    id: true,
+                    name: true,
+                    order: true,
+                },
+                orderBy: {
+                    order: 'asc',
+                },
+            },
+        },
     });
 
     if (!fileCategory) {
         notFound();
     }
 
-    const files = await prisma.file.findMany({
-        where: {categoryId},
-        orderBy: {
-            order: 'asc',
-        },
-    });
+    const {files} = fileCategory;
 
     return (
         <Card>
@@ -33,10 +42,7 @@ export default async function Page({params}: { params: Promise<{ categoryId: str
                     id: fc.id,
                     name: fc.name,
                     order: fc.order,
-                }))} onSubmit={async (order) => {
-                    'use server'
-                    await updateFileOrder(fileCategory, order)
-                }}/>
+                }))} onSubmit={updateFileOrder.bind(null, fileCategory.id)}/>
             </CardContent>
         </Card>
     );

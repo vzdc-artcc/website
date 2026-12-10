@@ -67,7 +67,7 @@ export default async function Page() {
                                         <Edit/>
                                     </IconButton>
                                 </Link>
-                                <FileCategoryDeleteButton fileCategory={fileCategory}/>
+                                <FileCategoryDeleteButton fileCategory={{id: fileCategory.id, name: fileCategory.name,}}/>
                             </Box>
                         </Stack>
                         <FileTable files={fileCategory.files} admin/>

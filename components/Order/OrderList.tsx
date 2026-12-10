@@ -10,8 +10,12 @@ export type OrderItem = {
     order: number,
 };
 
-export default function OrderList({items, onSubmit}: { items: OrderItem[], onSubmit: (items: OrderItem[]) => void }) {
+export default function OrderList({items, onSubmit}: {
+    items: OrderItem[],
+    onSubmit: (items: OrderItem[]) => Promise<unknown> | void,
+}) {
     const [orderedItems, setOrderedItems] = useState<OrderItem[]>([...items].sort((a, b) => a.order - b.order));
+    const [saving, setSaving] = useState(false);
 
     const moveItem = (index: number, direction: 'up' | 'down') => {
         const newItems = [...orderedItems];
@@ -20,9 +24,15 @@ export default function OrderList({items, onSubmit}: { items: OrderItem[], onSub
         setOrderedItems(newItems.map((item, idx) => ({...item, order: idx + 1})));
     };
 
-    const handleSubmit = () => {
-        onSubmit(orderedItems);
-        toast.success("Order updated successfully!");
+    const handleSubmit = async () => {
+        setSaving(true);
+        try {
+            await onSubmit(orderedItems);
+            toast.success("Order updated successfully!");
+        } catch {
+            toast.error("The order could not be saved.  Please try again.");
+        }
+        setSaving(false);
     };
 
     if (items.length === 0) {
@@ -50,7 +60,7 @@ export default function OrderList({items, onSubmit}: { items: OrderItem[], onSub
                     </ListItem>
                 ))}
             </List>
-            <Button variant="contained" color="primary" onClick={handleSubmit}>
+            <Button variant="contained" color="primary" onClick={handleSubmit} disabled={saving}>
                 Submit Order
             </Button>
         </Box>

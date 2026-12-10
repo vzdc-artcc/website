@@ -6,7 +6,8 @@ import prisma from "@/lib/db";
 import {log} from "@/actions/lib/log";
 import {revalidatePath} from "next/cache";
 import {OrderItem} from "@/components/Order/OrderList";
-import {FileCategory, HighlightColorType} from "@/generated/prisma/client";
+import {HighlightColorType} from "@/generated/prisma/client";
+import {after} from "next/server";
 import {isStaff, verifyPermission} from "@/lib/permissions";
 
 const ut = new UTApi();
@@ -51,16 +52,14 @@ export const createOrUpdateFileCategory = async (formData: FormData) => {
 export const updateFileCategoryOrder = async (order: OrderItem[]) => {
     await verifyPermission(isStaff);
 
-    for (const item of order) {
-        await prisma.fileCategory.update({
-            where: {id: item.id},
-            data: {
-                order: item.order,
-            },
-        });
-    }
+    await prisma.$transaction(order.map((item) => prisma.fileCategory.update({
+        where: {id: item.id},
+        data: {
+            order: item.order,
+        },
+    })));
 
-    await log("UPDATE", "FILE_CATEGORY", `Updated file category order`);
+    after(() => log("UPDATE", "FILE_CATEGORY", `Updated file category order`));
 
     revalidatePath('/admin/files', 'layout');
     revalidatePath('/publications/downloads');
@@ -72,7 +71,11 @@ export const deleteFileCategory = async (id: string) => {
     const fileCategory = await prisma.fileCategory.findUnique({
         where: {id},
         include: {
-            files: true,
+            files: {
+                select: {
+                    key: true,
+                },
+            },
         },
     });
 
@@ -80,19 +83,20 @@ export const deleteFileCategory = async (id: string) => {
         return;
     }
 
-    for (const file of fileCategory.files) {
-        await ut.deleteFiles(file.key);
-        await prisma.file.delete({
-            where: {id: file.id},
-        });
-    }
-
+    // the files are deleted with their category
     await prisma.fileCategory.delete({
         where: {id},
     });
 
-    await log("DELETE", "FILE_CATEGORY", `Deleted file category ${fileCategory.name}`);
-    revalidatePath('/admin/files');
+    after(async () => {
+        if (fileCategory.files.length > 0) {
+            await ut.deleteFiles(fileCategory.files.map((file) => file.key)).catch(console.error);
+        }
+        await log("DELETE", "FILE_CATEGORY", `Deleted file category ${fileCategory.name}`);
+    });
+
+    revalidatePath('/admin/files', 'layout');
+    revalidatePath('/publications/downloads');
 }
 
 export const createOrUpdateFile = async (formData: FormData) => {
@@ -124,17 +128,24 @@ export const createOrUpdateFile = async (formData: FormData) => {
         return {errors: result.error.issues};
     }
 
-    const fileExists = await prisma.file.findUnique({
-        where: {
-            id: result.data.id || '',
-        },
-    });
-
-    const aliasExists = await prisma.file.findUnique({
-        where: {
-            alias: result.data.alias || '',
-        },
-    });
+    const [fileExists, aliasExists] = await Promise.all([
+        result.data.id ? prisma.file.findUnique({
+            where: {
+                id: result.data.id,
+            },
+            select: {
+                key: true,
+            },
+        }) : null,
+        result.data.alias ? prisma.file.findUnique({
+            where: {
+                alias: result.data.alias,
+            },
+            select: {
+                id: true,
+            },
+        }) : null,
+    ]);
 
     if (aliasExists && aliasExists.id !== result.data.id) {
         return {errors: [{message: "Alias must be unique"}]};
@@ -146,13 +157,10 @@ export const createOrUpdateFile = async (formData: FormData) => {
     if (inputFile && inputFile.size > 0) {
         const res = await ut.uploadFiles(inputFile);
         if (res.error) {
-            console.log(res.error);
-            throw new Error("Error saving file");
+            console.error(res.error);
+            return {errors: [{message: "Error saving file"}]};
         }
         fileKey = res.data.key;
-        if (fileExists) {
-            await ut.deleteFiles(fileExists.key);
-        }
     } else if (!fileExists) {
         return {errors: [{message: "File is required for new entries"}]};
     }
@@ -184,36 +192,44 @@ export const createOrUpdateFile = async (formData: FormData) => {
             isGoap: result.data.isGoap || false,
             isTrainingOrder: result.data.isTrainingOrder || false,
         },
-        include: {
-            category: true,
-        },
     });
 
-    if (!fileExists) {
-        await log("CREATE", "FILE", `Created file ${file.name}`);
-    } else {
-        await log("UPDATE", "FILE", `Updated file ${file.name}`);
-    }
+    after(async () => {
+        // the old upload is only removed once the file points at the new one
+        if (fileExists && fileExists.key !== fileKey) {
+            await ut.deleteFiles(fileExists.key).catch(console.error);
+        }
+        await log(fileExists ? "UPDATE" : "CREATE", "FILE", `${fileExists ? 'Updated' : 'Created'} file ${file.name}`);
+    });
 
-    revalidatePath(`/admin/files/${file.category.id}`);
-    revalidatePath(`/admin/files/${file.category.id}/${file.id}`);
-    revalidatePath('/admin/files');
+    revalidatePath('/admin/files', 'layout');
+    revalidatePath('/publications/downloads');
+    revalidatePath(`/publications/${file.id}`);
     return {file}
 }
 
-export const updateFileOrder = async (category: FileCategory, order: OrderItem[]) => {
+export const updateFileOrder = async (categoryId: string, order: OrderItem[]) => {
     await verifyPermission(isStaff);
 
-    for (const item of order) {
-        await prisma.file.update({
-            where: {id: item.id},
+    const [category] = await prisma.$transaction([
+        prisma.fileCategory.findUniqueOrThrow({
+            where: {id: categoryId},
+            select: {
+                name: true,
+            },
+        }),
+        ...order.map((item) => prisma.file.update({
+            where: {
+                id: item.id,
+                categoryId,
+            },
             data: {
                 order: item.order,
             },
-        });
-    }
+        })),
+    ]);
 
-    await log("UPDATE", "FILE", `Updated file order for category ${category.name}`);
+    after(() => log("UPDATE", "FILE", `Updated file order for category ${category.name}`));
 
     revalidatePath('/admin/files', 'layout');
     revalidatePath('/publications/downloads');
@@ -222,41 +238,44 @@ export const updateFileOrder = async (category: FileCategory, order: OrderItem[]
 export const deleteFile = async (id: string) => {
     await verifyPermission(isStaff);
 
-    const file = await prisma.file.findUnique({
+    const file = await prisma.file.delete({
         where: {id},
-        include: {
-            category: true,
-        },
-    });
+    }).catch(() => null);
 
     if (!file) {
         return;
     }
 
-    await ut.deleteFiles(file.key);
-
-    await prisma.file.delete({
-        where: {id},
+    after(async () => {
+        await ut.deleteFiles(file.key).catch(console.error);
+        await log("DELETE", "FILE", `Deleted file ${file.name}`);
     });
 
-    await ut.deleteFiles(file.key);
-    await log("DELETE", "FILE", `Deleted file ${file.name}`);
-    revalidatePath(`/admin/files/${file.category.id}`);
-    revalidatePath('/admin/files');
+    revalidatePath('/admin/files', 'layout');
+    revalidatePath('/publications/downloads');
 }
 
 export const fetchAdminDocs = async () => {
-    const goap = await prisma.file.findFirst({
-        where: {
-            isGoap: true,
-        },
-    });
+    await verifyPermission();
 
-    const trainingOrder = await prisma.file.findFirst({
-        where: {
-            isTrainingOrder: true,
-        },
-    });
+    const [goap, trainingOrder] = await Promise.all([
+        prisma.file.findFirst({
+            where: {
+                isGoap: true,
+            },
+            select: {
+                key: true,
+            },
+        }),
+        prisma.file.findFirst({
+            where: {
+                isTrainingOrder: true,
+            },
+            select: {
+                key: true,
+            },
+        }),
+    ]);
 
     return {
         goap: goap?.key,
@@ -265,6 +284,8 @@ export const fetchAdminDocs = async () => {
 }
 
 export const fetchOnboardingFiles = async () => {
+    await verifyPermission();
+
     return prisma.fileCategory.findMany({
         include: {
             files: {

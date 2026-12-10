@@ -1,5 +1,5 @@
 import prisma from "@/lib/db";
-import {notFound, permanentRedirect} from "next/navigation";
+import {notFound, redirect} from "next/navigation";
 import {getFileUrl} from "@/lib/files";
 
 export default async function Page({params}: { params: Promise<{ alias: string }>, }) {
@@ -15,5 +15,5 @@ export default async function Page({params}: { params: Promise<{ alias: string }
         notFound();
     }
 
-    permanentRedirect(getFileUrl(file.key));
+    redirect(getFileUrl(file.key));
 }

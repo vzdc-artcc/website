@@ -75,7 +75,7 @@ export default async function Page() {
                                             <Link href={`/admin/innovation/${project.id}`}>
                                                 <IconButton><Edit/></IconButton>
                                             </Link>
-                                            <InnovationLabDeleteButton project={project}/>
+                                            <InnovationLabDeleteButton project={{id: project.id, name: project.name,}}/>
                                         </TableCell>
                                     </TableRow>
                                 ))}

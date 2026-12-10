@@ -49,7 +49,7 @@ export default async function FileTable({files, admin, ids = true,}: {
                                         <Edit/>
                                     </IconButton>
                                 </Link>
-                                <FileDeleteButton file={file}/>
+                                <FileDeleteButton file={{id: file.id, name: file.name,}}/>
                             </TableCell>}
                         </TableRow>
                     ))}

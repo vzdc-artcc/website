@@ -1,6 +1,6 @@
 import React from 'react';
 import prisma from "@/lib/db";
-import {permanentRedirect} from "next/navigation";
+import {redirect} from "next/navigation";
 import {Button, Card, CardContent, Typography} from "@mui/material";
 import Link from "next/link";
 import {Home} from "@mui/icons-material";
@@ -25,5 +25,5 @@ export default async function Page({params}: { params: Promise<{ alias: string }
         </Card>;
     }
 
-    permanentRedirect(`/publications/${file.id}`);
+    redirect(`/publications/${file.id}`);
 }
