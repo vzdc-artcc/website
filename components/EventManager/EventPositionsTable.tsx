@@ -1,4 +1,3 @@
-import {EventPositionWithSolo} from "@/app/events/admin/events/[id]/manager/page";
 import {
     Box,
     ButtonGroup,
@@ -15,7 +14,7 @@ import {
     Typography
 } from "@mui/material";
 import {formatZuluDate} from "@/lib/date";
-import {Event, EventPosition} from "@/generated/prisma/browser";
+import {Event} from "@/generated/prisma/client";
 import TogglePositionsLockButton from "./TogglePositionsLockButton";
 import ForcePositionsToggleSwitch from "./ForcePositionsToggleSwitch";
 import EventPositionDeleteButton from "./EventPositionDeleteButton";
@@ -24,24 +23,16 @@ import EventPositionPublishButton from "./EventPositionPublishButton";
 import EventPositionPublishAllButton from "./EventPositionPublishAllButton";
 import SendDiscordEventDataButton from "@/components/EventManager/SendDiscordEventDataButton";
 import EventPositionCsvButton from "@/components/EventManager/EventPositionCsvButton";
-import {fetchCertificationsForUsers, fetchLastControlledEventsForUsers} from "@/actions/eventPosition";
+import {getEventControllerInfo, ManagerEventPosition} from "@/lib/eventPosition";
 import ControllerChip from "@/components/EventManager/ControllerChip";
 
-export default async function EventPositionsTable({ event, positions }: { event: Event, positions: EventPositionWithSolo[] }) {
-    const userIds = Array.from(
-        new Set(
-            positions
-                .map(p => p.user?.id)
-                .filter((id): id is string => typeof id === 'string' && id.length > 0)
-        )
-    );
+export default async function EventPositionsTable({event, positions}: {
+    event: Event,
+    positions: ManagerEventPosition[],
+}) {
+    const {certifications, lastControlled} = await getEventControllerInfo(positions.map((position) => position.userId).filter((id): id is string => !!id));
 
-    const certificationsByUser: Record<string, any[]> = await fetchCertificationsForUsers(userIds);
-    const lastControlledByUser = await fetchLastControlledEventsForUsers(userIds);
-
-
-
-    const getTimeRectangle = (position: EventPosition, eventStart: Date, start: Date, eventEnd: Date, end: Date) => {
+    const getTimeRectangle = (position: ManagerEventPosition, eventStart: Date, start: Date, eventEnd: Date, end: Date) => {
 
         const bufferMs = 60 * 60 * 1000 * 2;
         const totalStart = event.enableBufferTimes ? new Date(eventStart.getTime() - bufferMs) : eventStart;
@@ -151,7 +142,7 @@ export default async function EventPositionsTable({ event, positions }: { event:
         <Card>
             <CardContent>
                 <Typography variant="h6" gutterBottom>Controller Positions</Typography>
-                <Stack direction="row" spacing={2} sx={{ my: 2, }}>
+                <Stack direction="row" spacing={2} useFlexGap sx={{my: 2, flexWrap: 'wrap',}}>
                     <Box>
                         <EventPositionPublishAllButton event={event} positions={positions} />
                     </Box>
@@ -159,21 +150,15 @@ export default async function EventPositionsTable({ event, positions }: { event:
                         <TogglePositionsLockButton event={event} />
                     </Box>
                     <Box>
-                        <SendDiscordEventDataButton event={event} positions={positions}/>
+                        <SendDiscordEventDataButton event={event}/>
                     </Box>
-                    <Box sx={{ display: { xs: 'none', sm: 'inherit', }}}>
-                       <ForcePositionsToggleSwitch event={event} /> 
+                    <Box>
+                        <ForcePositionsToggleSwitch event={event}/>
                     </Box>
-                    <Box sx={{display: {xs: 'none', sm: 'inherit',}}}>
+                    <Box>
                         <EventPositionCsvButton event={event} positions={positions}/>
                     </Box>
                 </Stack>
-                <Box sx={{ display: { sm: 'none', }}}>
-                       <ForcePositionsToggleSwitch event={event} /> 
-                </Box>
-                <Box sx={{display: {sm: 'none',}}}>
-                    <EventPositionCsvButton event={event} positions={positions}/>
-                </Box>
                 <TableContainer>
                     <Table size="small">
                         <TableHead>
@@ -196,16 +181,15 @@ export default async function EventPositionsTable({ event, positions }: { event:
                                     <TableCell>
                                         <ControllerChip
                                             user={position.user}
-                                            soloCert={position.soloCert as any}
+                                            soloCert={position.soloCert}
                                             published={position.published}
                                             eventInfo={{
                                                 requestedPosition: position.requestedPosition ?? null,
                                                 eventNotes: position.notes ?? null,
                                                 finalPosition: position.finalPosition ?? null,
                                                 finalNotes: position.finalNotes ?? null,
-                                                assignedPosition: (position as any).assignedPosition ?? null,
-                                                lastControlledEvent: lastControlledByUser[position.user.id] ?? null,
-                                                certifications: certificationsByUser[position.user.id] ?? null,
+                                                                                                lastControlledEvent: lastControlled[position.user.id] ?? null,
+                                                certifications: certifications[position.user.id] ?? null,
                                             }}
                                         />
                                     </TableCell>
@@ -226,9 +210,9 @@ export default async function EventPositionsTable({ event, positions }: { event:
                                     <TableCell>{position.finalNotes}</TableCell>
                                     { !event.archived && <TableCell>
                                         <ButtonGroup variant="outlined" color="inherit" size="small">
-                                            <EventPositionPublishButton event={event} position={position} />
+                                            <EventPositionPublishButton position={position}/>
                                             <EventPositionEditButton event={event} position={position} />
-                                            <EventPositionDeleteButton event={event} position={position} />
+                                            <EventPositionDeleteButton position={position}/>
                                         </ButtonGroup>
                                     </TableCell> }
                                 </TableRow>

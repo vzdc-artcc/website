@@ -1,7 +1,6 @@
 'use client';
 import React from 'react';
-import {EventPositionWithSolo} from "@/app/events/admin/events/[id]/manager/page";
-import {Event} from "@/generated/prisma/browser";
+import type {ManagerEventPosition} from "@/lib/eventPosition";
 import {IconButton, Tooltip} from "@mui/material";
 import {Download} from "@mui/icons-material";
 import {formatZuluDate} from "@/lib/date";
@@ -9,8 +8,8 @@ import {toast} from "react-toastify";
 import {stringify} from "csv-stringify";
 
 export default function EventPositionCsvButton({event, positions}: {
-    event: Event,
-    positions: EventPositionWithSolo[]
+    event: { name: string, },
+    positions: ManagerEventPosition[],
 }) {
 
     const onClick = async () => {

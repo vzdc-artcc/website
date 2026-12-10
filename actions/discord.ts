@@ -1,7 +1,6 @@
 'use server';
-import {Event} from '@/generated/prisma/client';
 import {log} from "@/actions/lib/log";
-import {EventPositionWithSolo} from "@/app/events/admin/events/[id]/manager/page";
+import {after} from "next/server";
 import prisma from "@/lib/db";
 import {isEventStaff, isStaff, verifyPermission} from "@/lib/permissions";
 import {getFileUrl} from "@/lib/files";
@@ -112,10 +111,31 @@ export async function sendAnnouncement(
     }
 }
 
-export const sendDiscordEventPositionData = async (event: Event, positions: EventPositionWithSolo[], ping: boolean) => {
+// posts the published positions of an event
+export const sendDiscordEventPositionData = async (eventId: string, ping: boolean) => {
     await verifyPermission(isEventStaff);
 
-    const publishedPositions = positions.filter((position) => position.published);
+    const event = await prisma.event.findUniqueOrThrow({
+        where: {
+            id: eventId,
+        },
+        include: {
+            positions: {
+                where: {
+                    published: true,
+                },
+                include: {
+                    user: {
+                        select: {
+                            fullName: true,
+                            discordUid: true,
+                            rating: true,
+                        },
+                    },
+                },
+            },
+        },
+    });
 
     const res = await fetch(`${BOT_API_BASE_URL}/event_position_posting`, {
         method: 'POST',
@@ -132,7 +152,7 @@ export const sendDiscordEventPositionData = async (event: Event, positions: Even
             event_start_time: event.start,
             event_end_time: event.end,
             enable_buffer_times: event.enableBufferTimes,
-            controllers: publishedPositions.map((position) => ({
+            controllers: event.positions.map((position) => ({
                 controller_name: position.user?.fullName,
                 controller_discord_id: position.user?.discordUid,
                 controller_rating: position.user?.rating,
@@ -148,7 +168,7 @@ export const sendDiscordEventPositionData = async (event: Event, positions: Even
         return res.status;
     }
 
-    await log("CREATE", "DISCORD_MESSAGE", `Sent Discord event position data for event ${event.name}`);
+    after(() => log("CREATE", "DISCORD_MESSAGE", `Sent Discord event position data for event ${event.name}`));
 }
 
 export const sendEventPromotionalMessage = async (title: string, body: string, bannerKey: string) => {

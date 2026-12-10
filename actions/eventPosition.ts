@@ -1,11 +1,10 @@
 'use server';
 
-import {authOptions} from "@/auth/auth";
 import prisma from "@/lib/db";
 import {Event, EventPosition} from "@/generated/prisma/client";
-import {getServerSession, User} from "next-auth";
+import {User} from "next-auth";
 import {after} from "next/server";
-import {z, ZodSafeParseResult} from "zod";
+import {z} from "zod";
 import {log} from "@/actions/lib/log";
 import {revalidatePath} from "next/cache";
 import {
@@ -13,94 +12,66 @@ import {
     sendEventPositionRemovalEmail,
     sendEventPositionRequestDeletedEmail
 } from "./mail/event";
-import {ZodErrorSlimResponse} from "@/types";
-import dayjs from "dayjs";
-import {isEventStaff, isRostered, verifyPermission} from "@/lib/permissions";
+import {getSession, isEventStaff, isRostered, verifyPermission} from "@/lib/permissions";
+import {getPositionTimeBounds} from "@/lib/event";
+import {sendAllEmails} from "@/lib/email";
 
-export const toggleManualPositionOpen = async (event: Event) => {
+// the manager page, the event page and the ops plan all show the positions
+const revalidateEvent = (eventId: string) => {
+    revalidatePath(`/events/admin/events/${eventId}/manager`);
+    revalidatePath(`/events/${eventId}`);
+    revalidatePath(`/events/${eventId}/ops`);
+}
+
+export const toggleManualPositionOpen = async (eventId: string) => {
     await verifyPermission(isEventStaff);
 
-    // use the event from the database, not the one sent by the client
-    event = await prisma.event.findUniqueOrThrow({
-        where: {id: event.id},
+    const event = await prisma.event.findUniqueOrThrow({
+        where: {id: eventId},
     });
 
     await prisma.event.update({
-        where: { id: event.id },
+        where: {id: event.id},
         data: {
             manualPositionsOpen: !event.manualPositionsOpen,
         },
     });
 
-    after(async () => {
-        await log("UPDATE", "EVENT", `Toggled manual position open for event ${event.name}`);
-    });
+    after(() => log("UPDATE", "EVENT", `Toggled manual position open for event ${event.name}`));
 
-    revalidatePath(`/admin/events/${event.id}/manager`);
+    revalidateEvent(event.id);
 }
 
-export const togglePositionsLocked = async (event: Event) => {
+export const togglePositionsLocked = async (eventId: string) => {
     await verifyPermission(isEventStaff);
 
-    // use the event from the database, not the one sent by the client
-    event = await prisma.event.findUniqueOrThrow({
-        where: {id: event.id},
+    const event = await prisma.event.findUniqueOrThrow({
+        where: {id: eventId},
     });
 
     await prisma.event.update({
-        where: { id: event.id },
+        where: {id: event.id},
         data: {
             positionsLocked: !event.positionsLocked,
         },
     });
 
-    after(async () => {
-        await log("UPDATE", "EVENT", `Toggled positions locked for event ${event.name}`);
-    });
+    after(() => log("UPDATE", "EVENT", `Toggled positions locked for event ${event.name}`));
 
-    revalidatePath(`/admin/events/${event.id}/manager`);
+    revalidateEvent(event.id);
 }
 
-export const saveEventPosition = async (event: Event, formData: FormData, admin?: boolean) => {
+const secondaryPositionRequest = ["Delivery", "Ground", "Tower", "Approach", "Center"];
 
-    const session = await getServerSession(authOptions);
+const getEventPositionZ = (event: Event) => {
+    const {minStart, maxEnd} = getPositionTimeBounds(event);
+    const requestedTime = z.date().min(minStart, {
+        error: 'Requested time must be within the event'
+    }).max(maxEnd, {
+        error: 'Requested time must be within the event'
+    });
 
-    if (!session?.user) {
-        return { errors: [{ message: 'You must be logged in to perform this action' }] };
-    }
-
-    if (!session.user.roles.includes('STAFF') && !session.user.roles.includes("EVENT_STAFF") && admin) {
-        return { errors: [{ message: 'You do not have permission to perform this action' }] };
-    }
-
-    // same as the event page: only rostered controllers that are allowed to sign up can request a position
-    if (!admin && (!isRostered(session.user) || session.user.noEventSignup)) {
-        return { errors: [{ message: 'You do not have permission to perform this action' }] };
-    }
-
-    // use the event from the database, not the one sent by the client
-    const dbEvent = await prisma.event.findUnique({ where: { id: event.id } });
-
-    if (!dbEvent || (!admin && (dbEvent.hidden || dbEvent.archived))) {
-        return { errors: [{ message: 'Event not found' }] };
-    }
-
-    event = dbEvent;
-
-    if (!admin && event.positionsLocked) {
-        return { errors: [{ message: 'Positions are locked for this event' }] };
-    }
-
-    if ((await prisma.eventPosition.count({ where: { eventId: event.id, userId: admin ? formData.get('userId') as string : session.user.id } })) > 0) {
-        return { errors: [{ message: admin ? 'This controller already has a position request' : 'You have already requested a position for this event' }] };
-    }
-
-    const minStart = event.enableBufferTimes ? dayjs.utc(event.start).subtract(2, 'hour').toDate() : event.start;
-    const maxEnd = event.enableBufferTimes ? dayjs.utc(event.end).add(2, 'hour').toDate() : event.end;
-
-    const secondaryPositionRequest = ["Delivery", "Ground", "Tower", "Approach", "Center"]
-
-    const eventPositionZ = z.object({
+    return z.object({
         controllerId: z.string().min(1, {
             error: 'Controller is required'
         }),
@@ -109,37 +80,62 @@ export const saveEventPosition = async (event: Event, formData: FormData, admin?
         }).max(50, {
             error: 'Requested Position must be less than 50 characters'
         }),
-        requestedSecondaryPosition: z.string().refine((val) => {
-            return secondaryPositionRequest.includes(val);
-        }, {
+        requestedSecondaryPosition: z.string().refine((val) => secondaryPositionRequest.includes(val), {
             error: 'Requested Secondary Position must be one of the preset positions'
         }),
-        requestedStartTime: z.date().min(minStart, {
-            error: 'Requested time must be within the event'
-        }).max(maxEnd, {
-            error: 'Requested time must be within the event'
-        }),
-        requestedEndTime: z.date().min(minStart, {
-            error: 'Requested time must be within the event'
-        }).max(maxEnd, {
-            error: 'Requested time must be within the event'
-        }),
+        requestedStartTime: requestedTime,
+        requestedEndTime: requestedTime,
         notes: z.string().optional(),
     });
+}
 
-    const result = eventPositionZ.safeParse({
+// controllers request positions from the event page, and event staff add them from the manager page
+export const saveEventPosition = async (eventId: string, formData: FormData, admin?: boolean) => {
+    const session = await getSession();
+
+    if (!session?.user) {
+        return {errors: [{message: 'You must be logged in to perform this action'}]};
+    }
+
+    if (admin && !isEventStaff(session.user)) {
+        return {errors: [{message: 'You do not have permission to perform this action'}]};
+    }
+
+    // same as the event page: only rostered controllers that are allowed to sign up can request a position
+    if (!admin && (!isRostered(session.user) || session.user.noEventSignup)) {
+        return {errors: [{message: 'You do not have permission to perform this action'}]};
+    }
+
+    const event = await prisma.event.findUnique({where: {id: eventId}});
+
+    if (!event || (!admin && (event.hidden || event.archived))) {
+        return {errors: [{message: 'Event not found'}]};
+    }
+
+    if (!admin && event.positionsLocked) {
+        return {errors: [{message: 'Positions are locked for this event'}]};
+    }
+
+    const result = getEventPositionZ(event).safeParse({
         controllerId: admin ? formData.get('userId') : session.user.id,
         requestedPosition: formData.get('requestedPosition'),
         requestedSecondaryPosition: formData.get('requestedSecondaryPosition'),
         requestedStartTime: new Date(formData.get('requestedStartTime') as string),
         requestedEndTime: new Date(formData.get('requestedEndTime') as string),
-        notes: formData.get('notes'),
+        notes: formData.get('notes') || undefined,
     });
 
     if (!result.success) {
         return {errors: result.error.issues};
     }
 
+    if ((await prisma.eventPosition.count({where: {eventId: event.id, userId: result.data.controllerId}})) > 0) {
+        return {errors: [{message: admin ? 'This controller already has a position request' : 'You have already requested a position for this event'}]};
+    }
+
+    const notes = result.data.notes || '';
+
+    // positions added by staff start with their final values filled in, unpublished
     const eventPosition = await prisma.eventPosition.create({
         data: {
             eventId: event.id,
@@ -148,153 +144,154 @@ export const saveEventPosition = async (event: Event, formData: FormData, admin?
             requestedSecondaryPosition: result.data.requestedSecondaryPosition,
             requestedStartTime: result.data.requestedStartTime,
             requestedEndTime: result.data.requestedEndTime,
-            notes: `${result.data.notes}${admin ? `\n(MAN ASSIGN)` : ''}`,
+            notes: `${notes}${admin ? `\n(MAN ASSIGN)` : ''}`,
+            ...(admin && {
+                finalPosition: result.data.requestedPosition,
+                finalStartTime: result.data.requestedStartTime,
+                finalEndTime: result.data.requestedEndTime,
+                finalNotes: notes,
+            }),
         },
         include: {
-            user: true,
+            user: {
+                select: {
+                    firstName: true,
+                    lastName: true,
+                },
+            },
         },
     });
 
     if (admin) {
-        await prisma.eventPosition.update({
-            where: {
-                id: eventPosition.id,
-            },
-            data: {
-                finalPosition: result.data.requestedPosition,
-                finalStartTime: result.data.requestedStartTime,
-                finalEndTime: result.data.requestedEndTime,
-                finalNotes: result.data.notes,
-            },
-            include: {
-                user: true,
-            },
-        });
+        after(() => log("CREATE", "EVENT_POSITION", `Created event position for ${eventPosition.user?.firstName} ${eventPosition.user?.lastName} for ${eventPosition.requestedPosition} from ${eventPosition.requestedStartTime.toUTCString()} to ${eventPosition.requestedEndTime.toUTCString()}`));
     }
-    
+
+    revalidateEvent(event.id);
+
+    return {eventPosition: {id: eventPosition.id}};
+}
+
+export const deleteEventPosition = async (eventPositionId: string, admin?: boolean) => {
+    const session = await getSession();
+
+    if (!session?.user) {
+        return {errors: [{message: 'You must be logged in to perform this action'}]};
+    }
+
+    const eventPosition = await prisma.eventPosition.findUnique({
+        where: {
+            id: eventPositionId,
+        },
+        include: {
+            user: true,
+            event: true,
+        },
+    });
+
+    if (!eventPosition) {
+        return {errors: [{message: 'Event position not found'}]};
+    }
+
+    // controllers can remove their own request until positions are locked
+    if (!isEventStaff(session.user) && (eventPosition.userId !== session.user.id || eventPosition.event.positionsLocked)) {
+        return {errors: [{message: 'You do not have permission to perform this action'}]};
+    }
+
+    await prisma.eventPosition.delete({
+        where: {
+            id: eventPositionId,
+        },
+    });
+
     after(async () => {
-        if (admin && eventPosition) {
-            await log("CREATE", "EVENT_POSITION", `Created event position for ${eventPosition.user?.firstName} ${eventPosition.user?.lastName} for ${eventPosition.requestedPosition} from ${eventPosition.requestedStartTime.toUTCString()} to ${eventPosition.requestedEndTime.toUTCString()}`);
+        if (admin) {
+            await log("DELETE", "EVENT_POSITION", `Deleted event position for ${eventPosition.user?.firstName} ${eventPosition.user?.lastName}`);
+        }
+
+        if (!eventPosition.user) return;
+
+        if (eventPosition.published) {
+            await sendEventPositionRemovalEmail(eventPosition.user as User, eventPosition, eventPosition.event).catch(console.error);
+        } else if (admin) {
+            await sendEventPositionRequestDeletedEmail(eventPosition.user as User, eventPosition.event).catch(console.error);
         }
     });
 
-    revalidatePath(`/events/${event.id}`);
-    
-    return { eventPosition };
+    revalidateEvent(eventPosition.eventId);
+    return {};
 }
 
-export const deleteEventPosition = async (event: Event, eventPositionId: string, admin?: boolean) => {
-    
-        const session = await getServerSession(authOptions);
-    
-        if (!session?.user) {
-            return { errors: [{ message: 'You must be logged in to perform this action' }] };
-        }
-    
-        const eventPosition = await prisma.eventPosition.findUnique({
-            where: {
-                id: eventPositionId,
-            },
-            include: {
-                user: true,
-            },
-        });
-    
-        if (!eventPosition) {
-            return { errors: [{ message: 'Event position not found' }] };
-        }
-    
-        if (!session.user.roles.includes('STAFF') && eventPosition.userId !== session.user.id) {
-            return { errors: [{ message: 'You do not have permission to perform this action' }] };
-        }
+const booleanFlag = z.preprocess((v) => typeof v === 'string' ? v === 'true' : v, z.boolean().optional());
 
-        // use the event of the position from the database, not the one sent by the client
-        event = await prisma.event.findUniqueOrThrow({
-            where: {id: eventPosition.eventId},
-        });
-    
-        const deletedPosition = await prisma.eventPosition.delete({
-            where: {
-                id: eventPositionId,
-            },
-        });
-    
-        after(async () => {
-            if (deletedPosition && admin) {
-                await log("DELETE", "EVENT_POSITION", `Deleted event position for ${eventPosition.user?.firstName} ${eventPosition.user?.lastName}`);
-            }
+const getFinalEventPositionZ = (event: Event) => {
+    const {minStart, maxEnd} = getPositionTimeBounds(event);
+    const finalTime = z.date().min(minStart, {
+        error: 'Final time must be within the event'
+    }).max(maxEnd, {
+        error: 'Final time must be within the event'
+    });
 
-            if (deletedPosition.published) {
-                sendEventPositionRemovalEmail(eventPosition.user as User, eventPosition, event);
-            } else if (admin) {
-                sendEventPositionRequestDeletedEmail(eventPosition.user as User, event);
-            }
-        });
-    
-        revalidatePath(`/events/${event.id}`);
-    
-}
-
-export const validateFinalEventPosition = async (event: Event, formData: FormData, zodResponse?: boolean): Promise<ZodErrorSlimResponse | ZodSafeParseResult<any>> => {
-    await verifyPermission(isEventStaff);
-
-    const minStart = event.enableBufferTimes ? dayjs.utc(event.start).subtract(2, 'hour').toDate() : event.start;
-    const maxEnd = event.enableBufferTimes ? dayjs.utc(event.end).add(2, 'hour').toDate() : event.end;
-
-    const eventPositionZ = z.object({
+    return z.object({
         finalPosition: z.string().min(1, {
             error: 'Final Position is required and could not be autofilled.'
         }).max(50, {
             error: 'Final Position must be less than 50 characters'
         }),
-        finalStartTime: z.date().min(minStart, {
-            error: 'Final time must be within the event'
-        }).max(maxEnd, {
-            error: 'Final time must be within the event'
-        }),
-        finalEndTime: z.date().min(minStart, {
-            error: 'Final time must be within the event'
-        }).max(maxEnd, {
-            error: 'Final time must be within the event'
-        }),
+        finalStartTime: finalTime,
+        finalEndTime: finalTime,
         finalNotes: z.string().optional(),
-        
-        controllingCategory: z.enum(['ADMIN','ENROUTE','TERMINAL','LOCAL']).optional(),
-        isInstructor: z.preprocess((v) => {
-            if (typeof v === 'string') return v === 'true';
-            return v;
-        }, z.boolean().optional()),
-        isSolo: z.preprocess((v) => {
-            if (typeof v === 'string') return v === 'true';
-            return v;
-        }, z.boolean().optional()),
-        isOts: z.preprocess((v) => {
-            if (typeof v === 'string') return v === 'true';
-            return v;
-        }, z.boolean().optional()),
-        isTmu: z.preprocess((v) => {
-            if (typeof v === 'string') return v === 'true';
-            return v;
-        }, z.boolean().optional()),
-        isCic: z.preprocess((v) => {
-            if (typeof v === 'string') return v === 'true';
-            return v;
-        }, z.boolean().optional()),
+        controllingCategory: z.enum(['ADMIN', 'ENROUTE', 'TERMINAL', 'LOCAL']).optional(),
+        isInstructor: booleanFlag,
+        isSolo: booleanFlag,
+        isOts: booleanFlag,
+        isTmu: booleanFlag,
+        isCic: booleanFlag,
     });
+}
 
+// the final position falls back to the requested one when it is one of the event's presets
+const getFinalPosition = (event: Event, position: EventPosition) =>
+    position.finalPosition || (event.presetPositions.includes(position.requestedPosition) ? position.requestedPosition : '');
 
-    const requestedPosition = formData.get('requestedPosition') as string;
+// checks the values a position would be published with
+const validatePublish = (event: Event, position: EventPosition) => getFinalEventPositionZ(event).safeParse({
+    finalPosition: getFinalPosition(event, position),
+    finalStartTime: position.finalStartTime || position.requestedStartTime,
+    finalEndTime: position.finalEndTime || position.requestedEndTime,
+    finalNotes: position.finalNotes || '',
+    controllingCategory: position.controllingCategory || 'LOCAL',
+    isInstructor: position.isInstructor,
+    isSolo: position.isSolo,
+    isOts: position.isOts,
+    isTmu: position.isTmu,
+    isCic: position.isCic,
+});
+
+const getPositionWithEvent = (id: string) => prisma.eventPosition.findUniqueOrThrow({
+    where: {id},
+    include: {
+        event: true,
+        user: true,
+    },
+});
+
+export const adminSaveEventPosition = async (eventPositionId: string, formData: FormData, publish?: boolean) => {
+    await verifyPermission(isEventStaff);
+
+    const position = await getPositionWithEvent(eventPositionId);
+    const {event} = position;
+
     let finalPosition = formData.get('finalPosition') as string;
-    if (!finalPosition && event.presetPositions.includes(requestedPosition)) {
-        finalPosition = requestedPosition;
+    if (!finalPosition && event.presetPositions.includes(position.requestedPosition)) {
+        finalPosition = position.requestedPosition;
     }
 
-    const data = eventPositionZ.safeParse({
+    const result = getFinalEventPositionZ(event).safeParse({
         finalPosition,
         finalStartTime: new Date(formData.get('finalStartTime') as string),
         finalEndTime: new Date(formData.get('finalEndTime') as string),
-        finalNotes: formData.get('finalNotes'),
-        controllingCategory: formData.get('controllingCategory') as string | null,
+        finalNotes: formData.get('finalNotes') || undefined,
+        controllingCategory: formData.get('controllingCategory') || undefined,
         isInstructor: formData.get('isInstructor'),
         isSolo: formData.get('isSolo'),
         isOts: formData.get('isOts'),
@@ -302,36 +299,13 @@ export const validateFinalEventPosition = async (event: Event, formData: FormDat
         isCic: formData.get('isCic'),
     });
 
-
-    if (zodResponse) {
-        return data;
-    }
-
-    return {
-        success: data.success,
-        errors: data.error ? data.error.issues.map((e) => ({
-            path: e.path.join('.'),
-            message: e.message,
-        })) : [],
-    };
-}
-
-export const adminSaveEventPosition = async (event: Event, position: EventPosition, formData: FormData) => {
-    await verifyPermission(isEventStaff);
-
-    // use the event from the database, not the one sent by the client
-    event = await prisma.event.findUniqueOrThrow({
-        where: {id: event.id},
-    });
-
-    const result = await validateFinalEventPosition(event, formData, true) as ZodSafeParseResult<any>;
-
     if (!result.success) {
         return {errors: result.error.issues};
     }
 
+    // saving and publishing is one update
     const eventPosition = await prisma.eventPosition.update({
-        where: { id: position.id },
+        where: {id: position.id},
         data: {
             finalPosition: result.data.finalPosition,
             finalStartTime: result.data.finalStartTime,
@@ -343,67 +317,33 @@ export const adminSaveEventPosition = async (event: Event, position: EventPositi
             isOts: result.data.isOts ?? false,
             isTmu: result.data.isTmu ?? false,
             isCic: result.data.isCic ?? false,
-        },
-        include: {
-            user: true,
+            published: publish || undefined,
         },
     });
-
 
     after(async () => {
-        if (eventPosition) {
-            await log("UPDATE", "EVENT_POSITION", `Updated event position for ${eventPosition.user?.firstName} ${eventPosition.user?.lastName} to ${eventPosition.finalPosition} from ${eventPosition.finalStartTime?.toUTCString()} to ${eventPosition.finalEndTime?.toUTCString()}`);
-        }
+        await log("UPDATE", "EVENT_POSITION", `${publish ? 'Updated and published' : 'Updated'} event position for ${position.user?.firstName} ${position.user?.lastName} to ${eventPosition.finalPosition} from ${eventPosition.finalStartTime?.toUTCString()} to ${eventPosition.finalEndTime?.toUTCString()}`);
 
-        if (eventPosition.published) {
-            sendEventPositionEmail(eventPosition.user as User, eventPosition, event);
+        if (eventPosition.published && position.user) {
+            await sendEventPositionEmail(position.user as User, eventPosition, event).catch(console.error);
         }
     });
 
-    revalidatePath(`/admin/events/${event.id}/manager`);
+    revalidateEvent(event.id);
 
-    return { eventPosition };
+    return {eventPosition: {id: eventPosition.id}};
 }
 
-export const publishEventPosition = async (event: Event, position: EventPosition) => {
+export const publishEventPosition = async (eventPositionId: string) => {
     await verifyPermission(isEventStaff);
 
-    // use the event from the database, not the one sent by the client
-    event = await prisma.event.findUniqueOrThrow({
-        where: {id: event.id},
-    });
-    position = await prisma.eventPosition.findUniqueOrThrow({
-        where: {id: position.id},
-    });
+    const position = await getPositionWithEvent(eventPositionId);
+    const {event} = position;
 
-    const formData = new FormData();
-    let finalPosition = position.finalPosition || '';
-
-    if (!finalPosition && event.presetPositions.includes(position.requestedPosition)) {
-        finalPosition = position.requestedPosition;
-    }
-
-    formData.set('finalPosition', finalPosition);
-    formData.set('finalStartTime', position.finalStartTime?.toISOString() || position.requestedStartTime?.toISOString() || '');
-    formData.set('finalEndTime', position.finalEndTime?.toISOString() || position.requestedEndTime?.toISOString() || '');
-    formData.set('finalNotes', position.finalNotes || '');
-    formData.set('controllingCategory', position.controllingCategory || 'LOCAL');
-    formData.set('isInstructor', String(Boolean(position.isInstructor)));
-    formData.set('isSolo', String(Boolean(position.isSolo)));
-    formData.set('isOts', String(Boolean(position.isOts)));
-    formData.set('isTmu', String(Boolean(position.isTmu)));
-    formData.set('isCic', String(Boolean(position.isCic)));
-
-    const result = await validateFinalEventPosition(event, formData, true) as ZodSafeParseResult<any>;
+    const result = validatePublish(event, position);
 
     if (!result.success) {
-        return { error: {
-            success: false,
-                errors: result.error.issues.map((e) => ({
-                path: e.path.join('.'),
-                message: e.message,
-            })),
-        } as ZodErrorSlimResponse };
+        return {errors: result.error.issues};
     }
 
     const eventPosition = await prisma.eventPosition.update({
@@ -411,34 +351,32 @@ export const publishEventPosition = async (event: Event, position: EventPosition
             id: position.id,
         },
         data: {
-            finalPosition,
+            finalPosition: result.data.finalPosition,
             published: true,
-        },
-        include: {
-            user: true,
         },
     });
 
     after(async () => {
-        if (eventPosition && eventPosition.user) {
-            await log("UPDATE", "EVENT_POSITION", `Published event position for ${eventPosition.user?.firstName} ${eventPosition.user?.lastName} for ${eventPosition.finalPosition} from ${eventPosition.finalStartTime?.toUTCString()} to ${eventPosition.finalEndTime?.toUTCString()}`);
-        }
+        await log("UPDATE", "EVENT_POSITION", `Published event position for ${position.user?.firstName} ${position.user?.lastName} for ${eventPosition.finalPosition} from ${eventPosition.finalStartTime?.toUTCString()} to ${eventPosition.finalEndTime?.toUTCString()}`);
 
-        sendEventPositionEmail(eventPosition.user as User, eventPosition, event);
+        if (position.user) {
+            await sendEventPositionEmail(position.user as User, eventPosition, event).catch(console.error);
+        }
     });
 
-    revalidatePath(`/admin/events/${event.id}/manager`);
+    revalidateEvent(event.id);
 
-    return { eventPosition };
+    return {};
 }
 
-export const unpublishEventPosition = async (event: Event, position: EventPosition) => {
+export const unpublishEventPosition = async (eventPositionId: string) => {
     await verifyPermission(isEventStaff);
 
-    // use the event from the database, not the one sent by the client
-    event = await prisma.event.findUniqueOrThrow({
-        where: {id: event.id},
-    });
+    const position = await getPositionWithEvent(eventPositionId);
+
+    if (!position.published) {
+        return {};
+    }
 
     const eventPosition = await prisma.eventPosition.update({
         where: {
@@ -447,121 +385,108 @@ export const unpublishEventPosition = async (event: Event, position: EventPositi
         data: {
             published: false,
         },
-        include: {
-            user: true,
-        },
     });
 
     after(async () => {
-        if (eventPosition) {
-            await log("UPDATE", "EVENT_POSITION", `Unpublished event position for ${eventPosition.user?.firstName} ${eventPosition.user?.lastName} for ${eventPosition.finalPosition} from ${eventPosition.finalStartTime?.toUTCString()} to ${eventPosition.finalEndTime?.toUTCString()}`);
-        
-            sendEventPositionRemovalEmail(eventPosition.user as User, eventPosition, event);
+        await log("UPDATE", "EVENT_POSITION", `Unpublished event position for ${position.user?.firstName} ${position.user?.lastName} for ${eventPosition.finalPosition} from ${eventPosition.finalStartTime?.toUTCString()} to ${eventPosition.finalEndTime?.toUTCString()}`);
+
+        if (position.user) {
+            await sendEventPositionRemovalEmail(position.user as User, eventPosition, position.event).catch(console.error);
         }
     });
 
-    revalidatePath(`/admin/events/${event.id}/manager`);
+    revalidateEvent(position.eventId);
 
-    return { eventPosition };
+    return {};
 }
 
-export const fetchAllUsers = async () => {
+// publishes every position of an event (none if any of them cannot be published), or unpublishes them all
+export const setAllEventPositionsPublished = async (eventId: string, publish: boolean) => {
     await verifyPermission(isEventStaff);
 
-    return prisma.user.findMany({
-        select: {
-            id: true,
-            cid: true,
-            firstName: true,
-            lastName: true,
-            rating: true,
-        },
-        where: {
-            controllerStatus: {
-                not: 'NONE',
+    const event = await prisma.event.findUniqueOrThrow({
+        where: {id: eventId},
+        include: {
+            positions: {
+                include: {
+                    user: true,
+                },
             },
         },
     });
-}
 
-export const fetchCertificationsForUsers = async (userIds: string[]): Promise<Record<string, any[]>> => {
-    await verifyPermission(isEventStaff);
+    if (publish) {
+        const problems: { name: string, errors: string[], }[] = [];
 
-    if (!userIds || userIds.length === 0) {
-        return {};
-    }
+        for (const position of event.positions) {
+            if (!position.user) continue;
 
-    const certs = await prisma.certification.findMany({
-        where: {
-            userId: { in: userIds },
-        },
-        include: {
-            certificationType: true,
-        },
-        orderBy: { certificationTypeId: 'asc' },
-    });
+            const errors: string[] = [];
 
-    // group by userId
-    const map: Record<string, any[]> = {};
-    for (const c of certs) {
-        if (!map[c.userId]) map[c.userId] = [];
-        map[c.userId].push(c);
-    }
-    return map;
-};
+            const duplicate = event.positions.find((p) => p !== position && p.requestedPosition === position.requestedPosition && p.finalPosition === position.finalPosition);
+            if (duplicate) {
+                errors.push(`Duplicate position ${position.requestedPosition}`);
+            }
 
-export const fetchLastControlledEventsForUsers = async (userIds: string[]) : Promise<Record<string, {
-    id: string;
-    name: string;
-    date: Date | null;
-    assignedPosition: string | null;
-    eventPositionId: string;
-}>> => {
-    await verifyPermission(isEventStaff);
+            const result = validatePublish(event, position);
+            if (!result.success) {
+                errors.push(...result.error.issues.map((issue) => issue.message));
+            }
 
-    if (!userIds || userIds.length === 0) return {};
+            if (errors.length > 0) {
+                problems.push({name: `${position.user.firstName} ${position.user.lastName}`, errors});
+            }
+        }
 
-    const positions = await prisma.eventPosition.findMany({
-        where: {
-            userId: { in: userIds },
-            published: true,
-            event: { archived: { not: null } },
-        },
-        include: {
-            event: true,
-        },
-        orderBy: [{ event: { start: 'desc' } }],
-    });
-
-    const map: Record<string, any> = {};
-    for (const p of positions as any[]) {
-        if (!p.userId || !p.event) continue;
-        if (!map[p.userId]) {
-            map[p.userId] = {
-                id: p.event.id,
-                name: p.event.name,
-                date: p.event.start ?? null,
-                assignedPosition: p.finalPosition ?? p.requestedPosition ?? null,
-                eventPositionId: p.id,
-            };
+        if (problems.length > 0) {
+            return {problems};
         }
     }
 
-    return map;
-};
+    const changing = event.positions
+        .filter((position) => position.published !== publish && position.user)
+        .map((position) => ({...position, finalPosition: publish ? getFinalPosition(event, position) : position.finalPosition}));
 
-export const saveOpsPlanFreeText = async (event: Event, formData: FormData, admin?: boolean) => {
-    const session = await getServerSession(authOptions);
+    await prisma.$transaction(changing.map((position) => prisma.eventPosition.update({
+        where: {
+            id: position.id,
+        },
+        data: {
+            finalPosition: position.finalPosition,
+            published: publish,
+        },
+    })));
+
+    after(async () => {
+        await log("UPDATE", "EVENT_POSITION", `${publish ? 'Published' : 'Unpublished'} ${changing.length} event positions for ${event.name}`);
+
+        await sendAllEmails(changing.map((position) => publish ?
+            sendEventPositionEmail(position.user as User, position, event) :
+            sendEventPositionRemovalEmail(position.user as User, position, event)));
+    });
+
+    revalidateEvent(event.id);
+
+    return {};
+}
+
+export const saveOpsPlanFreeText = async (eventId: string, formData: FormData, admin?: boolean) => {
+    const session = await getSession();
     if (!session?.user) {
         return { errors: [{ message: "You must be logged in to perform this action" }] };
     }
 
-    const allowed = session.user.roles.includes("STAFF") || session.user.roles.includes("EVENT_STAFF");
-    if (!allowed) {
+    if (!isEventStaff(session.user)) {
         return { errors: [{ message: "You do not have permission to perform this action" }] };
     }
 
-    if (!admin && (await prisma.event.findUnique({ where: { id: event.id } }))?.positionsLocked) {
+    const event = await prisma.event.findUnique({ where: { id: eventId }, select: { name: true, positionsLocked: true } });
+
+    if (!event) {
+        return { errors: [{ message: "Event not found" }] };
+    }
+
+    if (!admin && event.positionsLocked) {
         return { errors: [{ message: "Positions are locked for this event" }] };
     }
 
@@ -569,21 +494,18 @@ export const saveOpsPlanFreeText = async (event: Event, formData: FormData, admi
 
     try {
         const updated = await prisma.event.update({
-            where: { id: event.id },
+            where: { id: eventId },
             data: {
                 opsFreeText: opsFreeText || null,
             },
+            select: { id: true, opsFreeText: true },
         });
 
         after(async () => {
             await log("UPDATE", "EVENT", `Updated OPS free text for event ${event.name}`);
         });
 
-        try {
-            const { revalidatePath } = await import("next/cache");
-            revalidatePath(`/events/admin/events/${event.id}/manager`);
-        } catch (e) {
-        }
+        revalidateEvent(eventId);
 
         return { event: updated };
     } catch (err) {
@@ -592,15 +514,13 @@ export const saveOpsPlanFreeText = async (event: Event, formData: FormData, admi
     }
 };
 
-
 export async function setOpsPlanPublished(formData: FormData) {
-    const session = await getServerSession(authOptions);
+    const session = await getSession();
     if (!session?.user) {
         return { errors: [{ message: "You must be logged in to perform this action" }] };
     }
 
-    const allowed = session.user.roles.includes("STAFF") || session.user.roles.includes("EVENT_STAFF");
-    if (!allowed) {
+    if (!isEventStaff(session.user)) {
         return { errors: [{ message: "You do not have permission to perform this action" }] };
     }
 
@@ -611,6 +531,7 @@ export async function setOpsPlanPublished(formData: FormData) {
         const updated = await prisma.event.update({
             where: { id: eventId },
             data: { opsPlanPublished: publish },
+            select: { id: true, opsPlanPublished: true },
         });
 
         after(async () => {
@@ -621,11 +542,8 @@ export async function setOpsPlanPublished(formData: FormData) {
             );
         });
 
-        try {
-            revalidatePath(`/events/admin/events/${eventId}/manager`);
-        } catch (e) {
-            // Ignore revalidation errors
-        }
+        revalidateEvent(eventId);
+        revalidatePath('/events/ops');
 
         return updated;
     } catch (err) {

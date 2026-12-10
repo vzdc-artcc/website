@@ -3,16 +3,15 @@
 import React, {useEffect, useState} from "react";
 import {Autocomplete, Box, Button, Divider, Grid, TextField, Typography} from "@mui/material";
 import {getRating} from "@/lib/vatsim";
-import {fetchAllUsers} from "@/actions/eventPosition";
-import {User} from "@/generated/prisma/browser";
+import type {UserOption} from "@/lib/user";
 import Form from "next/form";
 import {toast} from "react-toastify";
 import FormSaveButton from "../Form/FormSaveButton";
 import {saveOpsPlan} from "@/actions/opsPlan";
 
 
-export default function OpsPlanForm({ admin, currentUser, event, eventPosition }: any) {
-    const [allUsers, setAllUsers] = useState<User[]>([]);
+export default function OpsPlanForm({ admin, currentUser, event, eventPosition, allUsers }: any) {
+    const users: UserOption[] = allUsers || [];
     const [user, setUser] = useState<string>(event.opsPlannerId ?? event.opsPlanner?.id ?? currentUser.id ?? '');
     const [fieldConfigs, setFieldConfigs] = useState<Record<string, string>>({});
     const [saving, setSaving] = useState<boolean>(false);
@@ -58,12 +57,6 @@ export default function OpsPlanForm({ admin, currentUser, event, eventPosition }
     }, [event?.id, event?.opsPlannerId, event?.opsPlanner?.id, currentUser.id]);
 
 
-    useEffect(() => {
-        if (admin) {
-            fetchAllUsers().then((users) => setAllUsers(users as User[]));
-        }
-    }, [admin]);
-
     const handleSubmit = async (formData: FormData) => {
         if (!admin && (eventPosition || event.positionsLocked)) return;
 
@@ -97,9 +90,9 @@ export default function OpsPlanForm({ admin, currentUser, event, eventPosition }
                 { admin && (
                     <Grid size={6}>
                         <Autocomplete
-                            options={allUsers}
+                            options={users}
                             getOptionLabel={(option) => `${option.firstName} ${option.lastName} - ${getRating(option.rating)} (${option.cid})`}
-                            value={allUsers.find((u) => u.id === user) || null}
+                            value={users.find((u) => u.id === user) || null}
                             onChange={(event, newValue) => {
                                 setUser(newValue ? newValue.id : '');
                             }}

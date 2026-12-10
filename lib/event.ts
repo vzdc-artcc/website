@@ -80,3 +80,12 @@ export const validateEventInput = (input: { [key: string]: unknown }): ZodErrorS
         })) : [],
     };
 }
+
+// positions of a buffered event can start 2 hours before it and end 2 hours after it
+export const getPositionTimeBounds = (event: { start: Date, end: Date, enableBufferTimes: boolean, }) => {
+    const buffer = event.enableBufferTimes ? 1000 * 60 * 60 * 2 : 0;
+    return {
+        minStart: new Date(event.start.getTime() - buffer),
+        maxEnd: new Date(event.end.getTime() + buffer),
+    };
+}
