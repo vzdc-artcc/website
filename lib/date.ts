@@ -127,6 +127,6 @@ export const getYearRangeUTC = (year: number) => ({
     end: new Date(Date.UTC(year + 1, 0, 1)),
 });
 
-export const isValidStatisticsYear = (year: number) => !isNaN(year) && year >= 2000 && year <= new Date().getFullYear();
+export const isValidStatisticsYear = (year: number) => Number.isInteger(year) && year >= 2000 && year <= new Date().getUTCFullYear();
 
-export const isValidStatisticsMonth = (month: number) => !isNaN(month) && month >= 0 && month <= 11;
+export const isValidStatisticsMonth = (month: number) => Number.isInteger(month) && month >= 0 && month <= 11;

@@ -15,7 +15,7 @@ import {
 import {getRating} from "@/lib/vatsim";
 import {Metadata} from "next";
 import MatrixName from "@/components/Misc/MatrixName";
-import {User} from "next-auth";
+import {Role, StaffPosition} from "@/generated/prisma/client";
 import {getChips} from "@/lib/staffPositions";
 
 export const metadata: Metadata = {
@@ -27,141 +27,52 @@ const VATUSA_FACILITY = process.env.VATUSA_FACILITY;
 
 export default async function Page() {
 
-    const atm = await prisma.user.findFirst({
+    // everyone with a staff position or a training role, split up below
+    const staff = await prisma.user.findMany({
         where: {
-            staffPositions: {
-                has: 'ATM',
-            },
+            OR: [
+                {
+                    staffPositions: {
+                        isEmpty: false,
+                    },
+                },
+                {
+                    roles: {
+                        hasSome: ['INSTRUCTOR', 'MENTOR'],
+                    },
+                },
+            ],
         },
-    });
-
-    const datm = await prisma.user.findFirst({
-        where: {
-            staffPositions: {
-                has: 'DATM',
-            },
-        },
-    });
-
-    const ta = await prisma.user.findFirst({
-        where: {
-            staffPositions: {
-                has: 'TA',
-            },
-        },
-    });
-
-    const fe = await prisma.user.findFirst({
-        where: {
-            staffPositions: {
-                has: 'FE',
-            },
-        },
-    });
-
-    const wm = await prisma.user.findFirst({
-        where: {
-            staffPositions: {
-                has: 'WM',
-            },
-        },
-    });
-
-    const ec = await prisma.user.findFirst({
-        where: {
-            staffPositions: {
-                has: 'EC',
-            },
-        },
-    });
-
-    const atas = await prisma.user.findMany({
-        where: {
-            staffPositions: {
-                has: 'ATA',
-            },
+        select: {
+            id: true,
+            firstName: true,
+            lastName: true,
+            rating: true,
+            roles: true,
+            staffPositions: true,
         },
         orderBy: {
             lastName: 'asc',
         },
     });
 
-    const awms = await prisma.user.findMany({
-        where: {
-            staffPositions: {
-                has: 'AWM',
-            },
-        },
-        orderBy: {
-            lastName: 'asc',
-        },
-    });
+    const withPosition = (position: StaffPosition) => staff.filter((user) => user.staffPositions.includes(position));
+    const withRole = (role: Role) => staff.filter((user) => user.roles.includes(role));
 
-    const afes = await prisma.user.findMany({
-        where: {
-            staffPositions: {
-                has: 'AFE',
-            },
-        },
-        orderBy: {
-            lastName: 'asc',
-        },
-    });
-
-    const aecs = await prisma.user.findMany({
-        where: {
-            staffPositions: {
-                has: 'AEC',
-            },
-        },
-        orderBy: {
-            lastName: 'asc',
-        },
-    });
-
-    const instructors = await prisma.user.findMany({
-        where: {
-            roles: {
-                has: 'INSTRUCTOR',
-            },
-        },
-        orderBy: {
-            lastName: 'asc',
-        },
-    });
-
-    const mentors = await prisma.user.findMany({
-        where: {
-            roles: {
-                has: 'MENTOR',
-            },
-        },
-        orderBy: {
-            lastName: 'asc',
-        },
-    });
-
-    const fcs = await prisma.user.findMany({
-        where: {
-            staffPositions: {
-                has: 'FC',
-            },
-        },
-        orderBy: {
-            lastName: 'asc',
-        },
-    });
-
-    const eps = await prisma.user.findMany({
-        where: {
-            staffPositions: {
-                has: 'EP',
-            },
-        },
-        orderBy: {
-            lastName: 'asc',
-        },
-    });
+    const [atm] = withPosition('ATM');
+    const [datm] = withPosition('DATM');
+    const [ta] = withPosition('TA');
+    const [fe] = withPosition('FE');
+    const [wm] = withPosition('WM');
+    const [ec] = withPosition('EC');
+    const atas = withPosition('ATA');
+    const awms = withPosition('AWM');
+    const afes = withPosition('AFE');
+    const aecs = withPosition('AEC');
+    const instructors = withRole('INSTRUCTOR');
+    const mentors = withRole('MENTOR');
+    const fcs = withPosition('FC');
+    const eps = withPosition('EP');
 
     return (
         (<Grid container columns={12} spacing={2}>
@@ -211,7 +122,7 @@ export default async function Page() {
                         <Typography>ta@vzdc.org</Typography>
                         <Typography variant="subtitle2" sx={{mt: 4,}}>Assistant Training Administrators
                             (ATAs)</Typography>
-                        {getAssistantTable(atas as User[])}
+                        {getAssistantTable(atas)}
                     </CardContent>
                 </Card>
             </Grid>
@@ -227,7 +138,7 @@ export default async function Page() {
                         <Typography variant="h4">{ec?.firstName} {ec?.lastName}</Typography>
                         <Typography>ec@vzdc.org</Typography>
                         <Typography variant="subtitle2" sx={{mt: 4,}}>Assistant Event Coordinators (AECs)</Typography>
-                        {getAssistantTable(aecs as User[])}
+                        {getAssistantTable(aecs)}
                     </CardContent>
                 </Card>
             </Grid>
@@ -243,7 +154,7 @@ export default async function Page() {
                         <Typography variant="h4">{fe?.firstName} {fe?.lastName}</Typography>
                         <Typography>fe@vzdc.org</Typography>
                         <Typography variant="subtitle2" sx={{mt: 4,}}>Assistant Facility Engineers (AFEs)</Typography>
-                        {getAssistantTable(afes as User[])}
+                        {getAssistantTable(afes)}
                     </CardContent>
                 </Card>
             </Grid>
@@ -259,7 +170,7 @@ export default async function Page() {
                         <MatrixName firstName={wm?.firstName ?? ''} lastName={wm?.lastName ?? ''}/>
                         <Typography>wm@vzdc.org</Typography>
                         <Typography variant="subtitle2" sx={{mt: 4,}}>Assistant Webmasters (AWMs)</Typography>
-                        {getAssistantTable(awms as User[])}
+                        {getAssistantTable(awms)}
                     </CardContent>
                 </Card>
             </Grid>
@@ -271,7 +182,7 @@ export default async function Page() {
                 <Card sx={{height: '100%',}}>
                     <CardContent>
                         <Typography variant="h6">Instructors</Typography>
-                        {getAssistantTable(instructors as User[])}
+                        {getAssistantTable(instructors)}
                     </CardContent>
                 </Card>
             </Grid>
@@ -283,7 +194,7 @@ export default async function Page() {
                 <Card sx={{height: '100%',}}>
                     <CardContent>
                         <Typography variant="h6">Mentors</Typography>
-                        {getAssistantTable(mentors as User[])}
+                        {getAssistantTable(mentors)}
                     </CardContent>
                 </Card>
             </Grid>
@@ -294,7 +205,7 @@ export default async function Page() {
                 <Card sx={{height: '100%',}}>
                     <CardContent>
                         <Typography variant="h6">Financial Committee</Typography>
-                        {getAssistantTable(fcs as User[], "Staff Position(s)", getChips)}
+                        {getAssistantTable(fcs, "Staff Position(s)", getChips)}
                     </CardContent>
                 </Card>
             </Grid>
@@ -305,7 +216,7 @@ export default async function Page() {
                 <Card sx={{height: '100%',}}>
                     <CardContent>
                         <Typography variant="h6">Event Planners</Typography>
-                        {getAssistantTable(eps as User[], "Staff Position(s)", getChips)}
+                        {getAssistantTable(eps, "Staff Position(s)", getChips)}
                     </CardContent>
                 </Card>
             </Grid>
@@ -314,7 +225,15 @@ export default async function Page() {
 
 }
 
-const getAssistantTable = (users: User[], extraColumnName?: string, extraColumn?: (user: User) => ReactNode) => {
+type StaffUser = {
+    id: string,
+    firstName: string | null,
+    lastName: string | null,
+    rating: number,
+    staffPositions: StaffPosition[],
+};
+
+const getAssistantTable = (users: StaffUser[], extraColumnName?: string, extraColumn?: (user: StaffUser) => ReactNode) => {
     return users.length > 0 ? (
         <TableContainer sx={{maxHeight: 600}}>
             <Table size="small">

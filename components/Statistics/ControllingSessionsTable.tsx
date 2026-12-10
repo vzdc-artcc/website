@@ -1,9 +1,10 @@
 import React from 'react';
-import {ControllerPosition} from "@/generated/prisma/browser";
 import {Table, TableBody, TableCell, TableContainer, TableHead, TableRow, Typography} from "@mui/material";
 import {formatZuluDate, getDuration} from "@/lib/date";
 
-export default function ControllingSessionsTable({positions}: { positions: ControllerPosition[], }) {
+export default function ControllingSessionsTable({positions}: {
+    positions: { position: string, start: Date, end: Date | null, }[],
+}) {
 
     if (positions.length === 0) {
         return <Typography>No controlling sessions during this time frame.</Typography>

@@ -1,9 +1,7 @@
-import {permanentRedirect, RedirectType} from "next/navigation";
+import {redirect, RedirectType} from "next/navigation";
 
 export default async function Page() {
+    const now = new Date();
 
-    const year = new Date().getFullYear().toString();
-    const month = new Date().getMonth().toString();
-
-    permanentRedirect(`/controllers/statistics/${year}/${month}`, RedirectType.replace);
+    redirect(`/controllers/statistics/${now.getUTCFullYear()}/${now.getUTCMonth()}`, RedirectType.replace);
 }

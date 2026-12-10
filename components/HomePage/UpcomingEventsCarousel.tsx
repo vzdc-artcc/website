@@ -1,6 +1,5 @@
 'use client'
 import React from 'react';
-import {Event} from "@/generated/prisma/browser";
 import Carousel from "react-material-ui-carousel";
 import {Box, Typography} from "@mui/material";
 import Image from "next/image";
@@ -9,7 +8,7 @@ import Link from "next/link";
 import Placeholder from "@/public/img/logo_large.png"
 
 export default function UpcomingEventsCarousel({events, imageUrls}: {
-    events: Event[],
+    events: { id: string, name: string, start: Date, }[],
     imageUrls: { // noinspection JSUnusedLocalSymbols
         [key: string]: string
     },

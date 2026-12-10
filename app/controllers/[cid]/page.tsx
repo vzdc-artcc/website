@@ -5,9 +5,9 @@ import {Card, CardContent, Grid, Typography} from "@mui/material";
 import ProfileCard from "@/components/Profile/ProfileCard";
 import {User} from "next-auth";
 import StatisticsTable from "@/components/Statistics/StatisticsTable";
-import {getMonthLog} from "@/lib/hours";
+import {getMonthLogs} from "@/lib/hours";
 import ControllingSessionsTable from "@/components/Statistics/ControllingSessionsTable";
-import {getMonth} from "@/lib/date";
+import {getMonth, getMonthRangeUTC} from "@/lib/date";
 
 export default async function Page(props: { params: Promise<{ cid: string }> }) {
 
@@ -28,40 +28,37 @@ export default async function Page(props: { params: Promise<{ cid: string }> }) 
         notFound();
     }
 
-    const logs = await prisma.controllerLogMonth.findMany({
-        where: {
-            year: new Date().getFullYear(),
-            log: {
-                user: {
-                    cid,
-                },
-            },
-        },
-        include: {
-            log: {
-                include: {
-                    user: true
-                }
-            }
-        }
-    });
+    const now = new Date();
+    const {start, end} = getMonthRangeUTC(now.getUTCFullYear(), now.getUTCMonth());
 
-    const positionsWorked = await prisma.controllerPosition.findMany({
-        where: {
+    const [monthLog, positionsWorked] = await Promise.all([
+        getMonthLogs({
+            year: now.getUTCFullYear(),
             log: {
-                user: {
-                    cid,
+                userId: user.id,
+            },
+        }),
+        prisma.controllerPosition.findMany({
+            where: {
+                log: {
+                    userId: user.id,
+                },
+                start: {
+                    gte: start,
+                    lt: end,
                 },
             },
-            start: {
-                gte: new Date(new Date().getFullYear(), new Date().getMonth(), 1),
-                lt: new Date(new Date().getFullYear(), new Date().getMonth() + 1, 1)
+            select: {
+                id: true,
+                position: true,
+                start: true,
+                end: true,
             },
-        },
-        orderBy: {
-            start: 'desc',
-        },
-    });
+            orderBy: {
+                start: 'desc',
+            },
+        }),
+    ]);
 
     return (
         (<Grid container columns={2} spacing={2}>
@@ -75,8 +72,8 @@ export default async function Page(props: { params: Promise<{ cid: string }> }) 
                 }}>
                 <Card>
                     <CardContent>
-                        <Typography variant="h6">{new Date().getFullYear()} Statistics</Typography>
-                        <StatisticsTable heading="Month" logs={getMonthLog(logs)}/>
+                        <Typography variant="h6">{now.getUTCFullYear()} Statistics</Typography>
+                        <StatisticsTable heading="Month" logs={monthLog}/>
                     </CardContent>
                 </Card>
             </Grid>
@@ -87,7 +84,7 @@ export default async function Page(props: { params: Promise<{ cid: string }> }) 
                 }}>
                 <Card>
                     <CardContent>
-                        <Typography variant="h6">{getMonth(new Date().getMonth())} Controlling Sessions</Typography>
+                        <Typography variant="h6">{getMonth(now.getUTCMonth())} Controlling Sessions</Typography>
                         <ControllingSessionsTable positions={positionsWorked}/>
                     </CardContent>
                 </Card>
