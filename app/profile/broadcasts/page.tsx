@@ -1,5 +1,4 @@
 import React from 'react';
-import {notFound} from "next/navigation";
 import prisma from "@/lib/db";
 import {Box, Button, Card, CardContent, Grid, Stack, Typography} from "@mui/material";
 import Link from "next/link";
@@ -11,10 +10,6 @@ import {verifyPagePermission} from "@/lib/permissions";
 export default async function Page() {
 
     const session = await verifyPagePermission();
-
-    if (!session?.user) {
-        notFound();
-    }
 
     const broadcasts = await prisma.changeBroadcast.findMany({
         where: {
@@ -43,8 +38,16 @@ export default async function Page() {
             ],
         },
         include: {
-            file: true,
+            file: {
+                select: {
+                    id: true,
+                    name: true,
+                },
+            },
             agreedBy: {
+                where: {
+                    id: session.user.id,
+                },
                 select: {
                     id: true,
                 },
@@ -53,9 +56,7 @@ export default async function Page() {
         orderBy: {
             timestamp: 'desc',
         },
-    })
-
-    console.log(broadcasts[1].agreedBy);
+    });
 
     return (
         <Box>
@@ -72,7 +73,7 @@ export default async function Page() {
                             <Grid key={broadcast.id} size={{xs: 4, md: 2, xl: 1}}>
                                 <Card variant="outlined" sx={{
                                     height: '100%',
-                                    borderColor: broadcast.agreedBy.map((b) => b.id).includes(session.user.id) ? undefined : 'red',
+                                    borderColor: broadcast.agreedBy.length > 0 ? undefined : 'red',
                                 }}>
                                     <CardContent sx={{maxHeight: 300, overflow: 'auto',}}>
                                         <Typography variant="caption">{formatZuluDate(broadcast.timestamp)}</Typography>

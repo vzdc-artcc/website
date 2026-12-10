@@ -40,12 +40,13 @@ export async function GET(req: NextRequest) {
     for (const controller of allControllers) {
         const vatsimUser = vatsimData.find((user) => user.cid + '' === controller.cid);
 
-        const activePosition = await prisma.controllerPosition.findFirst({
+        // without a log the controller has no position. an undefined logId would match anyone's active position.
+        const activePosition = controller.log ? await prisma.controllerPosition.findFirst({
             where: {
-                logId: controller.log?.id,
+                logId: controller.log.id,
                 active: true,
             },
-        });
+        }) : null;
 
         if (!vatsimUser || !prefixes?.prefixes.some((prefix) => vatsimUser.callsign.startsWith(prefix + "_"))) {
             // The controller is offline

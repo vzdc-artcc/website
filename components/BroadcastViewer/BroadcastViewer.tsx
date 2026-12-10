@@ -19,15 +19,13 @@ export default async function BroadcastViewer({user, includeSeen}: { user: User,
                         },
                     },
                 },
-                {
-                    ...(includeSeen && {
-                        seenBy: {
-                            some: {
-                                id: user.id,
-                            },
+                ...(includeSeen ? [{
+                    seenBy: {
+                        some: {
+                            id: user.id,
                         },
-                    }),
-                },
+                    },
+                }] : []),
             ],
         },
         orderBy: {
