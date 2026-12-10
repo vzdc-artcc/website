@@ -7,7 +7,7 @@ import {toast} from "react-toastify";
 import {saveStaffPositions} from "@/actions/role";
 import FormSaveButton from "@/components/Form/FormSaveButton";
 
-function StaffPositionForm({user}: { user: User }) {
+function StaffPositionForm({user}: { user: Pick<User, 'id' | 'staffPositions' | 'controllerStatus'>, }) {
 
     const handleSubmit = async (formData: FormData) => {
 

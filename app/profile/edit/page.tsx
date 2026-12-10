@@ -39,7 +39,7 @@ export default async function Page() {
                 </Link>
                 <Typography variant="h4">Edit Profile</Typography>
             </Stack>
-            <ProfileEditCard user={user} sessionUser={user}/>
+            <ProfileEditCard user={user}/>
         </Stack>
     );
 }

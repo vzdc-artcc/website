@@ -28,7 +28,7 @@ export default function OperatingInitialAssignmentItem({ initials, allController
 
         if (!u) return;
 
-        const error = await updateOperatingInitials(u, initials);
+        const error = await updateOperatingInitials(u.id, initials);
 
         if (error) {
             toast.error(error);

@@ -2,11 +2,11 @@ import React from 'react';
 import prisma from "@/lib/db";
 import ProfileEditCard from "@/components/Profile/ProfileEditCard";
 import {notFound} from "next/navigation";
-import {User} from "next-auth";
 import {isTrainingStaff, verifyPagePermission} from "@/lib/permissions";
+import {profileEditSelect} from "@/lib/user";
 
 export default async function Page(props: { params: Promise<{ cid: string }> }) {
-    const session = await verifyPagePermission(isTrainingStaff);
+    await verifyPagePermission(isTrainingStaff);
 
     const params = await props.params;
 
@@ -14,6 +14,7 @@ export default async function Page(props: { params: Promise<{ cid: string }> }) 
         where: {
             cid: params.cid,
         },
+        select: profileEditSelect,
     });
 
     if (!user) {
@@ -21,6 +22,6 @@ export default async function Page(props: { params: Promise<{ cid: string }> }) 
     }
 
     return (
-        <ProfileEditCard user={user as User} sessionUser={session.user} admin/>
+        <ProfileEditCard user={user} admin/>
     );
 }

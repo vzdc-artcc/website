@@ -6,7 +6,6 @@ import Link from "next/link";
 import {saveCertifications} from "@/actions/certifications";
 import {toast} from "react-toastify";
 import {getIconForCertificationOption} from "@/lib/certification";
-import {z} from "zod";
 import FormSaveButton from "@/components/Form/FormSaveButton";
 
 export default function CertificationForm({cid, certificationTypes, certifications, soloCertifications}: {
@@ -17,31 +16,28 @@ export default function CertificationForm({cid, certificationTypes, certificatio
 }) {
 
     const handleSubmit = async (formData: FormData) => {
-        const newCertifications: Certification[] = [];
-        const dossierZ = z.string().min(1);
-        const dossier = dossierZ.safeParse(formData.get('dossier') as string);
-        if (!dossier.success) {
+        const dossier = formData.get('dossier') as string;
+        if (!dossier?.trim()) {
             toast('Dossier entry is required!', {type: 'error',});
             return;
         }
-        for (const certificationType of certificationTypes) {
-            const certificationOption = formData.get(certificationType.id) as CertificationOption || "NONE";
-            const certification = getCertificationForType(certifications, certificationType);
-            if (certification) {
-                if (certification.certificationOption !== certificationOption) {
-                    certification.certificationOption = certificationOption;
-                    newCertifications.push(certification);
-                }
-            } else {
-                newCertifications.push({
-                    id: '',
-                    certificationOption,
-                    certificationTypeId: certificationType.id,
-                    userId: cid,
-                });
-            }
+
+        // only the changed certifications are sent. certifications with a solo endorsement are disabled and not sent.
+        const changes = certificationTypes
+            .filter((certificationType) => !soloCertifications.some((solo) => solo.certificationTypeId === certificationType.id))
+            .map((certificationType) => ({
+                certificationTypeId: certificationType.id,
+                certificationOption: formData.get(certificationType.id) as CertificationOption || "NONE",
+                current: getCertificationForType(certifications, certificationType)?.certificationOption,
+            }))
+            .filter(({certificationOption, current}) => certificationOption !== current)
+            .map(({certificationTypeId, certificationOption}) => ({certificationTypeId, certificationOption}));
+
+        const {errors} = await saveCertifications(cid, changes, dossier);
+        if (errors) {
+            toast(errors.map((e) => e.message).join('. '), {type: 'error',});
+            return;
         }
-        await saveCertifications(cid, newCertifications, dossier.data);
         toast(`Certifications for '${cid}' saved successfully!`, {type: 'success',});
     }
 

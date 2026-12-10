@@ -48,6 +48,21 @@ export const userOptionSelect = {
 
 export type UserOption = Prisma.UserGetPayload<{ select: typeof userOptionSelect, }>;
 
+// the fields of the profile edit form
+export const profileEditSelect = {
+    id: true,
+    cid: true,
+    fullName: true,
+    rating: true,
+    timezone: true,
+    preferredName: true,
+    bio: true,
+    operatingInitials: true,
+    newEventNotifications: true,
+} satisfies Prisma.UserSelect;
+
+export type ProfileEditUser = Prisma.UserGetPayload<{ select: typeof profileEditSelect, }>;
+
 export const getRosteredUserOptions = async () => {
     return prisma.user.findMany({
         where: {
