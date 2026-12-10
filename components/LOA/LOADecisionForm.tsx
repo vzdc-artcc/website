@@ -10,16 +10,20 @@ export default function LoaDecisionForm({loa}: { loa: LOA, }) {
 
     const handleApprove = async () => {
         const result = await approveLoa(loa.id);
-        if (result.loa) {
-            toast("LOA Approved", {type: "success"});
+        if (result.errors) {
+            toast(result.errors.map((e) => e.message).join('. '), {type: "error"});
+            return;
         }
+        toast("LOA Approved", {type: "success"});
     }
 
     const handleDeny = async () => {
         const result = await denyLoa(loa.id);
-        if (result.loa) {
-            toast("LOA Denied", {type: "success"});
+        if (result.errors) {
+            toast(result.errors.map((e) => e.message).join('. '), {type: "error"});
+            return;
         }
+        toast("LOA Denied", {type: "success"});
     }
 
     return (

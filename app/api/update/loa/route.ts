@@ -1,4 +1,4 @@
-import {deleteExpiredLoas} from "@/actions/loa";
+import {expireLoas} from "@/lib/loa";
 import {revalidatePath} from "next/cache";
 import {updateSyncTime} from "@/actions/lib/sync";
 import {verifyUpdaterKey} from "@/lib/update";
@@ -12,7 +12,7 @@ export async function GET(req: NextRequest) {
         return new Response('Unauthorized', {status: 401});
     }
 
-    await deleteExpiredLoas();
+    await expireLoas();
 
     await updateSyncTime({loas: new Date()});
 

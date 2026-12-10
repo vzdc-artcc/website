@@ -1,7 +1,7 @@
 'use client';
 import React from 'react';
-import {GridActionsCellItem, GridColDef} from "@mui/x-data-grid";
-import DataTable from "@/components/DataTable/DataTable";
+import {getGridSingleSelectOperators, GridActionsCellItem, GridColDef} from "@mui/x-data-grid";
+import DataTable, {containsOnlyFilterOperator, equalsOnlyFilterOperator} from "@/components/DataTable/DataTable";
 import {fetchLoas} from "@/actions/loa";
 import {LOAStatus} from "@/generated/prisma/browser";
 import {Chip, Tooltip} from "@mui/material";
@@ -24,6 +24,7 @@ export default function LoaTable() {
             flex: 1,
             sortable: false,
             valueFormatter: (params: User) => `${params.firstName} ${params.lastName} (${params.cid})`,
+            filterOperators: [...equalsOnlyFilterOperator, ...containsOnlyFilterOperator],
         },
         {
             field: 'start',
@@ -46,7 +47,8 @@ export default function LoaTable() {
             flex: 1,
             renderCell: params => (
                 <Chip size="small" color={getStatusColor(params.row.status)} label={params.row.status}/>),
-            valueOptions: Object.keys(LOAStatus)
+            valueOptions: Object.keys(LOAStatus),
+            filterOperators: getGridSingleSelectOperators().filter((operator) => operator.value === 'is'),
         },
         {
             field: 'actions', type: 'actions', headerName: 'Actions', flex: 1,

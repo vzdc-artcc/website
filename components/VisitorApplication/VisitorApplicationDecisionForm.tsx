@@ -1,20 +1,15 @@
 'use client';
 import React from 'react';
-import {VisitorApplication} from "@/generated/prisma/browser";
 import {Box, Button, Divider, Stack, TextField} from "@mui/material";
 import {Check, Clear} from "@mui/icons-material";
 import {addVisitor, rejectVisitor} from "@/actions/visitor";
 import {toast} from "react-toastify";
-import {User} from "next-auth";
 
-export default function VisitorApplicationDecisionForm({application, user}: {
-    application: VisitorApplication,
-    user: User,
-}) {
+export default function VisitorApplicationDecisionForm({applicationId}: { applicationId: string, }) {
 
     const handleAccept = async () => {
         try {
-            await addVisitor(application, user);
+            await addVisitor(applicationId);
             toast("Controller added to roster successfully!", {type: "success"});
         } catch (e) {
             toast("There was an unexpected error trying to add the controller to the visiting roster.", {type: "error"});
@@ -23,7 +18,7 @@ export default function VisitorApplicationDecisionForm({application, user}: {
 
     const handleReject = async (formData: FormData) => {
         try {
-            await rejectVisitor({...application, reasonForDenial: formData.get("reason") as string}, user);
+            await rejectVisitor(applicationId, formData.get("reason") as string);
             toast("Visitor rejected successfully", {type: "success"});
         } catch (e) {
             toast("There was an unexpected error trying to reject the visiting request.", {type: "error"});

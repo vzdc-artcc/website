@@ -4,7 +4,6 @@ import {notFound} from "next/navigation";
 import {Card, CardContent, Chip, Grid, Stack, Typography} from "@mui/material";
 import VisitorApplicationDecisionForm from "@/components/VisitorApplication/VisitorApplicationDecisionForm";
 import {getRating} from "@/lib/vatsim";
-import {User} from "next-auth";
 import {isStaff, verifyPagePermission} from "@/lib/permissions";
 import {getStatusColor} from "@/lib/status";
 
@@ -20,7 +19,14 @@ export default async function Page(props: { params: Promise<{ id: string }> }) {
             id,
         },
         include: {
-            user: true,
+            user: {
+                select: {
+                    cid: true,
+                    fullName: true,
+                    email: true,
+                    rating: true,
+                },
+            },
         },
     });
 
@@ -84,7 +90,7 @@ export default async function Page(props: { params: Promise<{ id: string }> }) {
                     </Grid>}
                 </Grid>
                 {application.status === "PENDING" &&
-                    <VisitorApplicationDecisionForm application={application} user={application.user as User}/>}
+                    <VisitorApplicationDecisionForm applicationId={application.id}/>}
             </CardContent>
         </Card>
     );

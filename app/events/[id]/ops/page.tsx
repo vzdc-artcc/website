@@ -33,7 +33,7 @@ export default async function Page({ params }: Params) {
         return (
             <Box sx={{ px: 2, py: 3 }}>
                 <Paper elevation={2} sx={{ p: 4 }}>
-                    <OpsPlanView eventId={event.id} />
+                    <OpsPlanView eventId={event.id} publishedOnly/>
                     <Divider sx={{ my: 2 }} />
                     <Box sx={{ mt: 3 }}>
                         <OpsPlanFiles eventId={event.id} />
