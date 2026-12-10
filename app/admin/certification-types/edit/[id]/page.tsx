@@ -1,5 +1,5 @@
 import React from 'react';
-import {CertificationType} from "@/generated/prisma/client";
+import {notFound} from "next/navigation";
 import prisma from "@/lib/db";
 import {Box, Card, CardContent, IconButton, Stack, Tooltip, Typography} from "@mui/material";
 import Link from "next/link";
@@ -14,11 +14,15 @@ export default async function Page(props: { params: Promise<{ id: string }> }) {
 
     const {id} = params;
 
-    const certificationType: CertificationType | undefined = (await prisma.certificationType.findUnique({
+    const certificationType = await prisma.certificationType.findUnique({
         where: {
             id,
         },
-    })) || undefined;
+    });
+
+    if (!certificationType) {
+        notFound();
+    }
 
 
     return (

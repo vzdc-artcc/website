@@ -71,7 +71,7 @@ export default async function Page(props: { params: Promise<{ airportId: string,
                                                 </IconButton>
                                             </Link>
                                         </Tooltip>
-                                        <RunwayDeleteButton runway={runway}/>
+                                        <RunwayDeleteButton runway={{id: runway.id, name: runway.name,}}/>
                                     </TableCell>
                                 </TableRow>
                             ))}

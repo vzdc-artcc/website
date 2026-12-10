@@ -72,7 +72,7 @@ export default async function Page(props: { params: Promise<{ airportId: string,
                                                 </IconButton>
                                             </Link>
                                         </Tooltip>
-                                        <ProcedureDeleteButton instruction={instruction}/>
+                                        <ProcedureDeleteButton instruction={{id: instruction.id, route: instruction.route,}}/>
                                     </TableCell>
                                 </TableRow>
                             ))}

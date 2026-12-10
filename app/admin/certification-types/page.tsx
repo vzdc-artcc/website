@@ -27,9 +27,16 @@ export default async function Page() {
         orderBy: {
             order: 'asc',
         },
-        include: {
-            soloCertifications: true,
-        }
+        select: {
+            id: true,
+            name: true,
+            canSoloCert: true,
+            _count: {
+                select: {
+                    soloCertifications: true,
+                },
+            },
+        },
     });
 
     return (
@@ -62,7 +69,7 @@ export default async function Page() {
                             {certificationTypes.map((certificationType) => (
                                 <TableRow key={certificationType.id}>
                                     <TableCell>{certificationType.name}</TableCell>
-                                    <TableCell>{certificationType.canSoloCert ? certificationType.soloCertifications.length :
+                                    <TableCell>{certificationType.canSoloCert ? certificationType._count.soloCertifications :
                                         <Block/>}</TableCell>
                                     <TableCell>
                                         <Link href={`/admin/certification-types/edit/${certificationType.id}`}
@@ -71,7 +78,7 @@ export default async function Page() {
                                                 <Edit/>
                                             </IconButton>
                                         </Link>
-                                        <CertificationTypeDeleteButton certificationType={certificationType}/>
+                                        <CertificationTypeDeleteButton certificationType={{id: certificationType.id, name: certificationType.name,}}/>
                                     </TableCell>
                                 </TableRow>
                             ))

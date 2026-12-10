@@ -65,8 +65,6 @@ export async function sendAnnouncement(
             errors: [{ message: `Failed to retrieve author details: ${dbError instanceof Error ? dbError.message : String(dbError)}` }],
             status: 500,
         };
-    } finally {
-        await prisma.$disconnect();
     }
 
     const payload = {

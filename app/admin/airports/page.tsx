@@ -75,7 +75,7 @@ export default async function Page() {
                                         </IconButton>
                                     </Link>
                                 </Tooltip>
-                                <TraconGroupDeleteButton traconGroup={group}/>
+                                <TraconGroupDeleteButton traconGroup={{id: group.id, name: group.name,}}/>
                             </Box>
 
                         </Stack>
@@ -106,7 +106,7 @@ export default async function Page() {
                                                         </IconButton>
                                                     </Link>
                                                 </Tooltip>
-                                                <AirportDeleteButton airport={airport}/>
+                                                <AirportDeleteButton airport={{icao: airport.icao,}}/>
                                             </TableCell>
                                         </TableRow>
                                     ))}

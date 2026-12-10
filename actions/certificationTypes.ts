@@ -1,6 +1,7 @@
 'use server';
 
 import {CertificationOption} from "@/generated/prisma/client";
+import {after} from "next/server";
 import {z} from "zod";
 import prisma from "@/lib/db";
 import {revalidatePath} from "next/cache";
@@ -26,24 +27,28 @@ export const createOrUpdateCertificationType = async (formData: FormData) => {
         // order: parseInt(formData.get('order') as string),
         canSoloCert: formData.get('canSoloCert') === 'on',
         autoAssignUnrestricted: formData.get('autoAssignUnrestricted') === 'on',
-        certificationOptions: (formData.get('certificationOptions') as unknown as string).split(',') as CertificationOption[],
+        certificationOptions: ((formData.get('certificationOptions') as string) || '').split(',').filter((option) => !!option),
     });
 
     if (!result.success) {
         return {errors: result.error.issues};
     }
 
-    const oldLessonRosterChanges = await prisma.lessonRosterChange.findMany({
+    const oldLessonRosterChanges = result.data.id ? await prisma.lessonRosterChange.findMany({
         where: {
-            certificationTypeId: result.data.id || '',
+            certificationTypeId: result.data.id,
             certificationOption: {
                 notIn: result.data.certificationOptions,
             },
         },
-        include: {
-            lesson: true,
+        select: {
+            lesson: {
+                select: {
+                    identifier: true,
+                },
+            },
         },
-    });
+    }) : [];
 
     if (oldLessonRosterChanges.length > 0) {
         return {errors: [{message: `Cannot update certification type because there are invalid certification options on the following lessons: ${oldLessonRosterChanges.map((change) => change.lesson.identifier).join(', ')}.  Fix these conflicts and then submit your update.`}]};
@@ -68,41 +73,45 @@ export const createOrUpdateCertificationType = async (formData: FormData) => {
         },
     });
 
-    await log(result.data.id ? 'UPDATE' : 'CREATE', 'CERTIFICATION_TYPE', `Saved certification type ${certificationType.name}`);
+    after(() => log(result.data.id ? 'UPDATE' : 'CREATE', 'CERTIFICATION_TYPE', `Saved certification type ${certificationType.name}`));
 
-    revalidatePath('/admin/certifications');
+    revalidateCertificationTypes();
     return {certificationType};
+}
+
+// certification types are shown on the controller pages and the roster
+const revalidateCertificationTypes = () => {
+    revalidatePath('/admin/certification-types', 'layout');
+    revalidatePath('/admin/controller', 'layout');
+    revalidatePath('/training/controller', 'layout');
+    revalidatePath('/controllers/roster', 'layout');
 }
 
 export const updateCertificationTypeOrder = async (items: OrderItem[]) => {
     await verifyPermission(isStaff);
 
-    for (const item of items) {
-        await prisma.certificationType.update({
-            data: {
-                order: item.order,
-            },
-            where: {
-                id: item.id,
-            },
-        });
-    }
+    await prisma.$transaction(items.map((item) => prisma.certificationType.update({
+        data: {
+            order: item.order,
+        },
+        where: {
+            id: item.id,
+        },
+    })));
 
-    await log('UPDATE', 'CERTIFICATION_TYPE', 'Updated certification type order');
-    revalidatePath('/admin/controller', 'layout');
-    revalidatePath('/admin/certification-types', 'layout');
-    revalidatePath('/controllers/roster', 'layout');
+    after(() => log('UPDATE', 'CERTIFICATION_TYPE', 'Updated certification type order'));
+    revalidateCertificationTypes();
 }
 
 export const deleteCertificationType = async (id: string) => {
     await verifyPermission(isStaff);
 
-    revalidatePath('/admin/certifications');
     const data = await prisma.certificationType.delete({
         where: {
             id,
         },
     });
-    await log('DELETE', 'CERTIFICATION_TYPE', `Deleted certification type ${data.name}`)
-    return data;
+
+    after(() => log('DELETE', 'CERTIFICATION_TYPE', `Deleted certification type ${data.name}`));
+    revalidateCertificationTypes();
 }

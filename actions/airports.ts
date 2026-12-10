@@ -5,6 +5,16 @@ import {log} from "@/actions/lib/log";
 import {revalidatePath} from "next/cache";
 import {z} from "zod";
 import {isStaff, verifyPermission} from "@/lib/permissions";
+import {after} from "next/server";
+
+// the airport list, the airport's admin pages and its public page show its runways and procedures
+const revalidateAirport = (airport?: { id: string, icao: string, }) => {
+    revalidatePath("/admin/airports", 'layout');
+    revalidatePath("/airports", 'layout');
+    if (airport) {
+        revalidatePath(`/airports/${airport.icao}`);
+    }
+}
 
 export const upsertInstruction = async (formData: FormData) => {
     await verifyPermission(isStaff);
@@ -48,8 +58,8 @@ export const upsertInstruction = async (formData: FormData) => {
             },
         },
     });
-    await log(result.data.id ? "UPDATE" : "CREATE", "AIRPORT_PROCEDURE", `Saved procedure '${instruction.route}' for runway ${instruction.runway.name} at ${instruction.runway.airport.icao}`);
-    revalidatePath(`/admin/airports/airport/${instruction.runway.airport.id}/${instruction.runway.id}`);
+    after(() => log(result.data.id ? "UPDATE" : "CREATE", "AIRPORT_PROCEDURE", `Saved procedure '${instruction.route}' for runway ${instruction.runway.name} at ${instruction.runway.airport.icao}`));
+    revalidateAirport(instruction.runway.airport);
     return {instruction};
 }
 export const upsertRunway = async (formData: FormData) => {
@@ -86,9 +96,8 @@ export const upsertRunway = async (formData: FormData) => {
             airport: true,
         },
     });
-    await log(result.data.id ? "UPDATE" : "CREATE", "AIRPORT_RUNWAY", `Saved runway ${runway.name} at ${runway.airport.icao}`);
-    revalidatePath(`/admin/airports/airport/${result.data.airportId}`);
-    revalidatePath(`/airports/${result.data.airportId}`);
+    after(() => log(result.data.id ? "UPDATE" : "CREATE", "AIRPORT_RUNWAY", `Saved runway ${runway.name} at ${runway.airport.icao}`));
+    revalidateAirport(runway.airport);
     return {runway};
 }
 export const upsertAirport = async (formData: FormData) => {
@@ -134,11 +143,8 @@ export const upsertAirport = async (formData: FormData) => {
             id: result.data.id || '',
         },
     });
-    await log(result.data.id ? "UPDATE" : "CREATE", "AIRPORT", `Saved airport ${airport.icao} (${airport.name})`);
-    revalidatePath("/admin/airports");
-    revalidatePath("/airports");
-    revalidatePath(`/airports/${airport.id}`);
-    revalidatePath(`/admin/airports/airport/${airport.id}`);
+    after(() => log(result.data.id ? "UPDATE" : "CREATE", "AIRPORT", `Saved airport ${airport.icao} (${airport.name})`));
+    revalidateAirport(airport);
     return {airport};
 }
 
@@ -170,9 +176,8 @@ export const upsertTraconGroup = async (formData: FormData) => {
             id: result.data.id || '',
         },
     });
-    await log(result.data.id ? "UPDATE" : "CREATE", "AIRPORT_TRACON_GROUP", `Saved TRACON group ${traconGroup.name}`);
-    revalidatePath("/admin/airports");
-    revalidatePath("/airports");
+    after(() => log(result.data.id ? "UPDATE" : "CREATE", "AIRPORT_TRACON_GROUP", `Saved TRACON group ${traconGroup.name}`));
+    revalidateAirport();
     return {traconGroup};
 }
 
@@ -184,10 +189,8 @@ export const deleteTraconGroup = async (traconGroupId: string) => {
             id: traconGroupId,
         },
     });
-    await log("DELETE", "AIRPORT_TRACON_GROUP", `Deleted TRACON group ${traconGroup.name}`);
-    revalidatePath("/admin/airports");
-    revalidatePath("/airports");
-    return traconGroup;
+    after(() => log("DELETE", "AIRPORT_TRACON_GROUP", `Deleted TRACON group ${traconGroup.name}`));
+    revalidateAirport();
 }
 export const deleteAirport = async (icao: string) => {
     await verifyPermission(isStaff);
@@ -197,11 +200,8 @@ export const deleteAirport = async (icao: string) => {
             icao,
         }
     });
-    await log("DELETE", "AIRPORT", `Deleted airport ${airport.icao} (${airport.name})`);
-    revalidatePath("/admin/airports");
-    revalidatePath("/airports");
-    revalidatePath(`/airports/${airport.id}`);
-    return airport;
+    after(() => log("DELETE", "AIRPORT", `Deleted airport ${airport.icao} (${airport.name})`));
+    revalidateAirport(airport);
 }
 
 export const deleteRunway = async (runwayId: string) => {
@@ -215,12 +215,8 @@ export const deleteRunway = async (runwayId: string) => {
             airport: true,
         },
     });
-    await log("DELETE", "AIRPORT_RUNWAY", `Deleted runway ${runway.name} at ${runway.airport.icao}`);
-    revalidatePath("/admin/airports");
-    revalidatePath("/airports");
-    revalidatePath(`/admin/airports/airport/${runway.airport.id}`);
-    revalidatePath(`/airports/${runway.airport.id}`);
-    return runway;
+    after(() => log("DELETE", "AIRPORT_RUNWAY", `Deleted runway ${runway.name} at ${runway.airport.icao}`));
+    revalidateAirport(runway.airport);
 }
 
 export const deleteProcedure = async (procedureId: string) => {
@@ -238,7 +234,6 @@ export const deleteProcedure = async (procedureId: string) => {
             },
         },
     });
-    await log("DELETE", "AIRPORT_PROCEDURE", `Deleted procedure ${procedure.route} for runway ${procedure.runway.name} at ${procedure.runway.airport.icao}`);
-    revalidatePath(`/admin/airports/airport/${procedure.runway.airport.id}/${procedure.runway.id}`);
-    return procedure;
+    after(() => log("DELETE", "AIRPORT_PROCEDURE", `Deleted procedure ${procedure.route} for runway ${procedure.runway.name} at ${procedure.runway.airport.icao}`));
+    revalidateAirport(procedure.runway.airport);
 }

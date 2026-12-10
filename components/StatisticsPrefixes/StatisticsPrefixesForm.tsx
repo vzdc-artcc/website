@@ -24,7 +24,6 @@ export default function StatisticsPrefixesForm({prefixes}: { prefixes?: Statisti
 
     return (
         <form action={handleSubmit}>
-            <input type="hidden" name="id" value={prefixes?.id}/>
             <input type="hidden" name="prefixes" value={selectedPrefixes.join(',')}/>
             <Autocomplete
                 sx={{mb: 1,}}
