@@ -1,13 +1,15 @@
 'use client';
 import React, {useState} from 'react';
-import {MailGroup} from "@/app/admin/mail/page";
-import {User} from "next-auth";
+import type {MailGroup} from "@/lib/mailGroups";
 import {Autocomplete, Grid, TextField} from "@mui/material";
 import FormSaveButton from "@/components/Form/FormSaveButton";
 import {sendMail} from "@/actions/mail/general";
 import {toast} from "react-toastify";
 
-export default function MailForm({allUsers, groups}: { allUsers: User[], groups: MailGroup[], }) {
+export default function MailForm({allUsers, groups}: {
+    allUsers: { id: string, cid: string, firstName: string | null, lastName: string | null, }[],
+    groups: MailGroup[],
+}) {
 
     const [selectedOptions, setSelectedOptions] = useState<({ group: string; name: string; ids: string[]; } | {
         name: string;
@@ -32,7 +34,7 @@ export default function MailForm({allUsers, groups}: { allUsers: User[], groups:
         toast('Sending mail...  This could take a while.  Do not close this page.', {type: 'info'})
 
         const {ok, errors} = await sendMail(
-            allUsers.filter(user => uniqueSelectedIds.includes(user.id)).map(user => user.email),
+            uniqueSelectedIds,
             formData.get('subject') as string,
             formData.get('replyTo') as string,
             formData.get('body') as string);

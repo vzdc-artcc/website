@@ -3,13 +3,14 @@ import {Box, Button, Card, CardContent, Stack, Typography} from "@mui/material";
 import Link from "next/link";
 import {Add} from "@mui/icons-material";
 import BroadcastTable from "@/components/Broadcast/BroadcastTable";
-import {deleteStaleBroadcasts} from "@/actions/broadcast";
+import {deleteStaleBroadcasts} from "@/lib/broadcast";
+import {after} from "next/server";
 import {isStaff, verifyPagePermission} from "@/lib/permissions";
 
 export default async function Page() {
     await verifyPagePermission(isStaff);
 
-    await deleteStaleBroadcasts();
+    after(() => deleteStaleBroadcasts().catch(console.error));
 
     return (
         <Card>

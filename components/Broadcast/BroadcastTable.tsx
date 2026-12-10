@@ -8,9 +8,8 @@ import {Edit} from "@mui/icons-material";
 import {useRouter} from "next/navigation";
 import BroadcastDeleteButton from "@/components/Broadcast/BroadcastDeleteButton";
 import {fetchBroadcasts} from "@/actions/broadcast";
-import BroadcastNotAgreedViewerButton from "@/components/Broadcast/BroadcastNotAgreedViewerButton";
+import BroadcastReviewersButton from "@/components/Broadcast/BroadcastReviewersButton";
 import {formatZuluDate} from "@/lib/date";
-import BroadcastAgreedViewerButton from "@/components/Broadcast/BroadcastAgreedViewerButton";
 
 export default function BroadcastTable() {
 
@@ -46,10 +45,11 @@ export default function BroadcastTable() {
         },
         {
             field: 'agreed',
-            type: 'number',
             headerName: 'Reviewed',
             flex: 1,
-            renderCell: (params) => `${params.row.agreedBy.length}/${params.row.seenBy.length + params.row.unseenBy.length + params.row.agreedBy.length}`,
+            sortable: false,
+            filterable: false,
+            renderCell: (params) => `${params.row._count.agreedBy}/${params.row._count.seenBy + params.row._count.unseenBy + params.row._count.agreedBy}`,
         },
         {
             field: 'actions',
@@ -57,10 +57,9 @@ export default function BroadcastTable() {
             headerName: 'Actions',
             flex: 1,
             getActions: (params) => [
-                <BroadcastAgreedViewerButton agreedBy={params.row.agreedBy}
-                                             key={`agreed-${params.row.id}`} broadcast={params.row}/>,
-                <BroadcastNotAgreedViewerButton notAgreedBy={[...params.row.unseenBy, ...params.row.seenBy]}
-                                                key={`notagreed-${params.row.id}`} broadcast={params.row}/>,
+                <BroadcastReviewersButton agreed key={`agreed-${params.row.id}`} broadcast={params.row}/>,
+                <BroadcastReviewersButton agreed={false} key={`notagreed-${params.row.id}`}
+                                          broadcast={params.row}/>,
                 <Tooltip title="Edit Broadcast" key={`edit-${params.row.id}`}>
                     <GridActionsCellItem
                         icon={<Edit/>}
