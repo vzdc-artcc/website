@@ -4,7 +4,7 @@ import {z} from "zod";
 import {Feedback, FeedbackStatus, Prisma} from "@/generated/prisma/client";
 import prisma from "@/lib/db";
 import {revalidatePath} from "next/cache";
-import {log} from "@/actions/log";
+import {log} from "@/actions/lib/log";
 import {sendNewFeedbackEmail} from "@/actions/mail/feedback";
 import {User} from "next-auth";
 import {GridFilterItem, GridPaginationModel, GridSortModel} from "@mui/x-data-grid";

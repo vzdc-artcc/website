@@ -2,33 +2,10 @@
 
 import {LogModel, LogType, Prisma} from "@/generated/prisma/client";
 import prisma from "@/lib/db";
-import {getServerSession} from "next-auth";
-import {authOptions} from "@/auth/auth";
 import {GridFilterItem, GridPaginationModel, GridSortModel} from "@mui/x-data-grid";
-import {DEV_CIDS, isDebugCid} from "@/lib/key";
 import {isEventStaff, isStaff, isTrainingStaff, verifyPermission} from "@/lib/permissions";
 import {EVENT_ONLY_LOG_MODELS, TRAINING_ONLY_LOG_MODELS} from "@/lib/log";
-
-export const log = async (type: LogType, model: LogModel, message: string) => {
-
-    const session = await getServerSession(authOptions);
-
-    if (session && !isDebugCid(DEV_CIDS, session.user.cid)) {
-        await prisma.log.create({
-            data: {
-                user: {
-                    connect: {
-                        id: session.user.id,
-                    }
-                },
-                timestamp: new Date(),
-                type,
-                model,
-                message,
-            }
-        })
-    }
-}
+import {userSearchWhere} from "@/lib/dataGrid";
 
 export const fetchLogs = async (pagination: GridPaginationModel, sort: GridSortModel, filter?: GridFilterItem, onlyModels?: LogModel[]) => {
     const session = await verifyPermission((user) => isStaff(user) || isTrainingStaff(user) || isEventStaff(user));
@@ -57,7 +34,13 @@ export const fetchLogs = async (pagination: GridPaginationModel, sort: GridSortM
         prisma.log.findMany({
             orderBy,
             include: {
-                user: true,
+                user: {
+                    select: {
+                        cid: true,
+                        firstName: true,
+                        lastName: true,
+                    },
+                },
             },
             where,
             take: pagination.pageSize,
@@ -67,52 +50,34 @@ export const fetchLogs = async (pagination: GridPaginationModel, sort: GridSortM
 };
 
 const getWhere = (filter?: GridFilterItem, onlyModels?: LogModel[]): Prisma.LogWhereInput => {
-    if (!filter) {
-        return {
-            model: {
-                in: onlyModels || Object.values(LogModel),
-            },
-        };
-    }
-
-    if (filter.field === 'model') {
-        return {
-            model: {
-                in: [filter.value as LogModel].filter((v) => !!v),
-            },
-        };
-    }
-
-    if (filter.field === 'user') {
-        return {
-            model: {
-                in: onlyModels || Object.values(LogModel),
-            },
-            user: {
-                OR: [
-                    {
-                        cid: {
-                            [filter.operator]: filter.value as string,
-                            mode: 'insensitive',
-                        },
-                    },
-                    {
-                        fullName: {
-                            [filter.operator]: filter.value as string,
-                            mode: 'insensitive',
-                        },
-                    },
-                ],
-            } as Prisma.UserWhereInput,
-        };
-    }
-
-    return {
+    const modelWhere = {
         model: {
             in: onlyModels || Object.values(LogModel),
         },
-        [filter.field]: {
-            equals: filter.value,
-        },
     };
+
+    if (!filter?.value) {
+        return modelWhere;
+    }
+
+    switch (filter.field) {
+        case 'model':
+            return {
+                model: {
+                    in: [filter.value as LogModel],
+                },
+            };
+        case 'type':
+            return {
+                ...modelWhere,
+                type: filter.value as LogType,
+            };
+        case 'user':
+            return {
+                ...modelWhere,
+                user: userSearchWhere(filter),
+            };
+        default:
+            return modelWhere;
+    }
 };

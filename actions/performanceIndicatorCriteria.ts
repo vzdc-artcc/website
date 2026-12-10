@@ -3,7 +3,7 @@
 import {OrderItem} from "@/components/Order/OrderList";
 import prisma from "@/lib/db";
 import {after} from "next/server";
-import {log} from "@/actions/log";
+import {log} from "@/actions/lib/log";
 import {z} from "zod";
 import {revalidatePath} from "next/cache";
 import {isStaff, verifyPermission} from "@/lib/permissions";

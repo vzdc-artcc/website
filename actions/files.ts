@@ -3,7 +3,7 @@
 import {UTApi} from "uploadthing/server";
 import {z} from "zod";
 import prisma from "@/lib/db";
-import {log} from "@/actions/log";
+import {log} from "@/actions/lib/log";
 import {revalidatePath} from "next/cache";
 import {OrderItem} from "@/components/Order/OrderList";
 import {FileCategory, HighlightColorType} from "@/generated/prisma/client";

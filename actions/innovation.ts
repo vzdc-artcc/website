@@ -1,7 +1,7 @@
 'use server';
 import {OrderItem} from "@/components/Order/OrderList";
 import prisma from "@/lib/db";
-import {log} from "@/actions/log";
+import {log} from "@/actions/lib/log";
 import {revalidatePath} from "next/cache";
 import {InnovationLabProject} from "@/generated/prisma/client";
 import {z} from "zod";

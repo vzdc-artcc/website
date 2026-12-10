@@ -1,16 +1,10 @@
 import React from 'react';
 import prisma from "@/lib/db";
-import {getMonth} from "@/lib/date";
+import {getMonth, getMonthRangeUTC, getYearRangeUTC, isValidStatisticsMonth, isValidStatisticsYear} from "@/lib/date";
 import {Typography} from "@mui/material";
 import {getRating} from "@/lib/vatsim";
 import {notFound} from "next/navigation";
-import {
-    getMonthRangeUTC,
-    getTrainingStatistics,
-    getYearRangeUTC,
-    isValidStatisticsMonth,
-    isValidStatisticsYear
-} from "@/actions/trainingStats";
+import {getTrainingStatistics} from "@/actions/trainingStats";
 import {isTrainingStaff, verifyPagePermission} from "@/lib/permissions";
 import TrainingStatisticsCards from "@/components/TrainingStatistics/TrainingStatisticsCards";
 import TrainingStatisticsInvalidCard from "@/components/TrainingStatistics/TrainingStatisticsInvalidCard";

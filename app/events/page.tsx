@@ -20,6 +20,7 @@ import Placeholder from '@/public/img/logo_large.png';
 import {ExpandMore} from '@mui/icons-material';
 import {getServerSession} from "next-auth";
 import {authOptions} from "@/auth/auth";
+import {getFileUrl} from "@/lib/files";
 
 export const metadata: Metadata = {
     title: 'Events | vZDC',
@@ -111,7 +112,7 @@ export default async function Page() {
                         <CardContent>
                             <Link href={`/events/${event.id}`} style={{color: 'inherit', textDecoration: 'none',}}>
                                 <Box sx={{position: 'relative', width: '100%', minHeight: 200,}}>
-                                    <Image src={event.bannerKey ? `https://utfs.io/f/${event.bannerKey}` : Placeholder}
+                                    <Image src={event.bannerKey ? getFileUrl(event.bannerKey) : Placeholder}
                                            alt={event.name} fill style={{objectFit: 'contain'}}/>
                                 </Box>
                             </Link>

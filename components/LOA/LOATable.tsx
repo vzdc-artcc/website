@@ -10,19 +10,8 @@ import LoaDeleteButton from "@/components/LOA/LoaDeleteButton";
 import {formatZuluDate} from "@/lib/date";
 import {useRouter} from "next/navigation";
 import {User} from "next-auth";
+import {getStatusColor} from "@/lib/status";
 
-const getChipColor = (status: LOAStatus) => {
-    switch (status) {
-        case LOAStatus.PENDING:
-            return 'warning';
-        case LOAStatus.APPROVED:
-            return 'success';
-        case LOAStatus.DENIED:
-            return 'error';
-        default:
-            return 'default';
-    }
-}
 
 export default function LoaTable() {
 
@@ -56,7 +45,7 @@ export default function LoaTable() {
             headerName: 'Status',
             flex: 1,
             renderCell: params => (
-                <Chip size="small" color={getChipColor(params.row.status)} label={params.row.status}/>),
+                <Chip size="small" color={getStatusColor(params.row.status)} label={params.row.status}/>),
             valueOptions: Object.keys(LOAStatus)
         },
         {

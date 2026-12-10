@@ -11,6 +11,7 @@ import HeaderText from "@/components/Hero/HeaderText";
 import BackgroundImage from "@/components/Hero/BackgroundImage";
 import QuickLinksList from "@/components/Hero/QuickLinksList";
 import {fetchAtcBookings} from "@/actions/atcBooking";
+import {getFileUrl} from "@/lib/files";
 
 const headingFont = Roboto({subsets: ['latin'], weight: ['400']});
 
@@ -30,7 +31,7 @@ export default async function Home() {
     });
 
     const imageUrls = Object.fromEntries(upcomingEvents.map((event) => {
-        return [event.id, event.bannerKey ? `https://utfs.io/f/${event.bannerKey}` : '/img/logo_large.png'];
+        return [event.id, event.bannerKey ? getFileUrl(event.bannerKey) : '/img/logo_large.png'];
     }));
 
 

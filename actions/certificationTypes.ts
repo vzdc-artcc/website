@@ -4,7 +4,7 @@ import {CertificationOption} from "@/generated/prisma/client";
 import {z} from "zod";
 import prisma from "@/lib/db";
 import {revalidatePath} from "next/cache";
-import {log} from "@/actions/log";
+import {log} from "@/actions/lib/log";
 import {OrderItem} from "@/components/Order/OrderList";
 import {isStaff, verifyPermission} from "@/lib/permissions";
 

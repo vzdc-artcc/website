@@ -2,7 +2,7 @@
 
 import prisma from "@/lib/db";
 import {Prisma, StaffingRequest} from "@/generated/prisma/client";
-import {log} from "@/actions/log";
+import {log} from "@/actions/lib/log";
 import {revalidatePath} from "next/cache";
 import {z} from "zod";
 import {GridFilterItem, GridPaginationModel, GridSortModel} from "@mui/x-data-grid";

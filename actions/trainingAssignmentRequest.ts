@@ -5,7 +5,7 @@ import {ControllerStatus, Prisma} from "@/generated/prisma/client";
 import prisma from "@/lib/db";
 import {revalidatePath} from "next/cache";
 import {User} from "next-auth";
-import {log} from "@/actions/log";
+import {log} from "@/actions/lib/log";
 import {sendTrainingRequestDeletedEmail} from "@/actions/mail/training";
 import {z} from "zod";
 import {formatZuluDate} from "@/lib/date";

@@ -6,7 +6,7 @@ import {Event, EventPosition} from "@/generated/prisma/client";
 import {getServerSession, User} from "next-auth";
 import {after} from "next/server";
 import {z, ZodSafeParseResult} from "zod";
-import {log} from "./log";
+import {log} from "@/actions/lib/log";
 import {revalidatePath} from "next/cache";
 import {
     sendEventPositionEmail,

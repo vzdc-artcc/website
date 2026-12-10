@@ -4,7 +4,7 @@ import {Certification, CertificationOption} from "@/generated/prisma/client";
 import prisma from "@/lib/db";
 import {revalidatePath} from "next/cache";
 import {writeDossier} from "@/actions/dossier";
-import {log} from "@/actions/log";
+import {log} from "@/actions/lib/log";
 import {isStaff, isTrainingStaff, verifyPermission} from "@/lib/permissions";
 
 export const saveCertifications = async (cid: string, certifications: Certification[], dossierMessage: string) => {

@@ -3,7 +3,7 @@
 import {GridFilterItem, GridPaginationModel, GridSortModel} from "@mui/x-data-grid";
 import {Prisma} from "@/generated/prisma/client";
 import prisma from "@/lib/db";
-import {log} from "@/actions/log";
+import {log} from "@/actions/lib/log";
 import {z} from "zod";
 import {revalidatePath} from "next/cache";
 import {isStaff, isTrainingStaff, verifyPermission} from "@/lib/permissions";

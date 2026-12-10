@@ -3,7 +3,7 @@
 import {z} from "zod";
 import prisma from "@/lib/db";
 import {after} from "next/server";
-import {log} from "@/actions/log";
+import {log} from "@/actions/lib/log";
 import {revalidatePath} from "next/cache";
 import {GridFilterItem, GridPaginationModel, GridSortModel} from "@mui/x-data-grid";
 import {Prisma} from "@/generated/prisma/client";

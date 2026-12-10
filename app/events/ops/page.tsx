@@ -6,6 +6,7 @@ import {formatZuluDate} from '@/lib/date';
 import Placeholder from '@/public/img/logo_large.png';
 import {Box, Card, CardContent, Container, Paper, Stack, Typography,} from '@mui/material';
 import Image from "next/image";
+import {getFileUrl} from "@/lib/files";
 
 export default async function Page() {
     const events = await prisma.event.findMany({
@@ -41,7 +42,7 @@ export default async function Page() {
                             <CardContent>
                                 <Link href={`/events/${event.id}/ops`} style={{color: 'inherit', textDecoration: 'none',}}>
                                     <Box sx={{position: 'relative', width: '100%', minHeight: 200,}}>
-                                        <Image src={event.bannerKey ? `https://utfs.io/f/${event.bannerKey}` : Placeholder}
+                                        <Image src={event.bannerKey ? getFileUrl(event.bannerKey) : Placeholder}
                                                alt={event.name} fill style={{objectFit: 'contain'}}/>
                                     </Box>
                                 </Link>

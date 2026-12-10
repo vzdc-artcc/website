@@ -2,7 +2,7 @@
 
 import prisma from "@/lib/db";
 import {revalidatePath} from "next/cache";
-import {log} from "@/actions/log";
+import {log} from "@/actions/lib/log";
 import {removeVatusaController} from "@/actions/vatusa/roster";
 import {sendRosterRemovalEmail} from "@/actions/mail/controller";
 import {getServerSession, User} from "next-auth";

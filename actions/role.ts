@@ -5,7 +5,7 @@ import {z} from "zod";
 import prisma from "@/lib/db";
 import {getServerSession} from "next-auth";
 import {writeDossier} from "@/actions/dossier";
-import {log} from "@/actions/log";
+import {log} from "@/actions/lib/log";
 import {revalidatePath} from "next/cache";
 import {authOptions} from "@/auth/auth";
 import {isStaff, verifyPermission} from "@/lib/permissions";

@@ -2,7 +2,7 @@ import 'server-only';
 
 import {TrainingProgression} from "@/generated/prisma/client";
 import prisma from "@/lib/db";
-import {log} from "@/actions/log";
+import {log} from "@/actions/lib/log";
 import {revalidatePath} from "next/cache";
 import {User} from "next-auth";
 import {sendProgressionAssignedEmail, sendProgressionRemovedEmail} from "@/actions/mail/progression";

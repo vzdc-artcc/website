@@ -3,7 +3,7 @@
 import {z} from "zod";
 import prisma from "@/lib/db";
 import {User} from "next-auth";
-import {log} from "@/actions/log";
+import {log} from "@/actions/lib/log";
 import {revalidatePath} from "next/cache";
 import {sendLoaApprovedEmail, sendLoaDeletedEmail, sendLoaDeniedEmail, sendLoaExpiredEmail,} from "@/actions/mail/loa";
 import {GridFilterItem, GridPaginationModel, GridSortModel} from "@mui/x-data-grid";

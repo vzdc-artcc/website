@@ -3,10 +3,10 @@ import prisma from "@/lib/db";
 import {notFound} from "next/navigation";
 import {Card, CardContent, Chip, Grid, Stack, Typography} from "@mui/material";
 import VisitorApplicationDecisionForm from "@/components/VisitorApplication/VisitorApplicationDecisionForm";
-import {VisitorApplicationStatus} from "@/generated/prisma/client";
 import {getRating} from "@/lib/vatsim";
 import {User} from "next-auth";
 import {isStaff, verifyPagePermission} from "@/lib/permissions";
+import {getStatusColor} from "@/lib/status";
 
 export default async function Page(props: { params: Promise<{ id: string }> }) {
     await verifyPagePermission(isStaff);
@@ -28,18 +28,6 @@ export default async function Page(props: { params: Promise<{ id: string }> }) {
         notFound();
     }
 
-    const getStatusColor = (status: VisitorApplicationStatus) => {
-        switch (status) {
-            case 'PENDING':
-                return 'warning';
-            case 'APPROVED':
-                return 'success';
-            case 'DENIED':
-                return 'error';
-            default:
-                return 'default';
-        }
-    }
 
     return (
         <Card>

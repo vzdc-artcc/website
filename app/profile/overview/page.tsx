@@ -10,7 +10,6 @@ import prisma from "@/lib/db";
 import LoaDeleteButton from "@/components/LOA/LoaDeleteButton";
 import Link from "next/link";
 import {Edit} from "@mui/icons-material";
-import {LOAStatus} from "@/generated/prisma/client";
 import AssignedTrainersCard from "@/components/Profile/AssignedTrainersCard";
 import ProgressionCard from "@/components/Profile/ProgressionCard";
 import {formatTimezoneDate, getTimeIn} from "@/lib/date";
@@ -19,6 +18,7 @@ import SessionJoinInstructionsButton from "@/components/TrainingAppointment/Sess
 import {verifyPagePermission} from "@/lib/permissions";
 import {getLessonsDuration} from "@/lib/training";
 import CardSkeleton from "@/components/Loading/CardSkeleton";
+import {getStatusColor} from "@/lib/status";
 
 export default async function Page() {
 
@@ -75,18 +75,6 @@ export default async function Page() {
         }),
     ]);
 
-    const getLoaColor = (status: LOAStatus) => {
-        switch (status) {
-            case "APPROVED":
-                return "success";
-            case "DENIED":
-                return "error";
-            case "PENDING":
-                return "warning";
-            default:
-                return "info";
-        }
-    }
 
     return (
         <Grid container columns={6} spacing={2}>
@@ -130,7 +118,7 @@ export default async function Page() {
                                 mb: 1
                             }}>
                             <Typography variant="h6">Active LOA Request</Typography>
-                            <Chip label={loa.status} color={getLoaColor(loa.status)}/>
+                            <Chip label={loa.status} color={getStatusColor(loa.status)}/>
                         </Stack>
                         <Typography
                             variant="subtitle2">{loa.start.toDateString()} - {loa.end.toDateString()}</Typography>

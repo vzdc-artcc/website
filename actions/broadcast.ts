@@ -3,7 +3,7 @@
 import {z} from "zod";
 import prisma from "@/lib/db";
 import {after} from "next/server";
-import {log} from "@/actions/log";
+import {log} from "@/actions/lib/log";
 import {sendBroadcastPostedEmail} from "@/actions/mail/broadcast";
 import {User} from "next-auth";
 import {revalidatePath} from "next/cache";
@@ -158,7 +158,7 @@ export const createOrUpdateBroadcast = async (formData: FormData) => {
             }
         }
 
-        sendBroadcastPostedEmail(broadcast, broadcast.unseenBy as User[]).then();
+        sendBroadcastPostedEmail(broadcast, broadcast.unseenBy.map((user) => user.email).filter((email): email is string => !!email)).then();
     }
 
     revalidatePath('/admin/broadcasts');

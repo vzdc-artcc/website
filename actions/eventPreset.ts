@@ -4,7 +4,7 @@ import prisma from "@/lib/db";
 import {GridFilterItem, GridPaginationModel, GridSortModel} from "@mui/x-data-grid";
 import {Prisma} from "@/generated/prisma/client";
 import {after} from "next/server";
-import {log} from "./log";
+import {log} from "@/actions/lib/log";
 import {z} from "zod";
 import {revalidatePath} from "next/cache";
 import {isEventStaff, verifyPermission} from "@/lib/permissions";

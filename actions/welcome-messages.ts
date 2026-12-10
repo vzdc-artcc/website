@@ -1,7 +1,7 @@
 'use server';
 
 import prisma from "@/lib/db";
-import {log} from "@/actions/log";
+import {log} from "@/actions/lib/log";
 import {isStaff, verifyPermission} from "@/lib/permissions";
 
 export const updateWelcomeMessages = async (home: string, visitor: string) => {

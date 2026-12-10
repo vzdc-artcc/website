@@ -1,7 +1,7 @@
 'use server';
 
 import prisma from "@/lib/db";
-import {log} from "@/actions/log";
+import {log} from "@/actions/lib/log";
 import {z} from "zod";
 import {CertificationOption} from "@/generated/prisma/client";
 import {revalidatePath} from "next/cache";

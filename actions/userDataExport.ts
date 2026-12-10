@@ -3,7 +3,7 @@
 import prisma from "@/lib/db";
 import {getServerSession} from "next-auth";
 import {authOptions} from "@/auth/auth";
-import {log} from "@/actions/log";
+import {log} from "@/actions/lib/log";
 import {Prisma} from "@/generated/prisma/client";
 import {after} from "next/server";
 

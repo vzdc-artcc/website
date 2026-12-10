@@ -1,21 +1,10 @@
 import React from 'react';
-import {Feedback, FeedbackStatus} from "@/generated/prisma/browser";
+import {Feedback} from "@/generated/prisma/browser";
 import {Card, CardContent, Chip, Grid, Rating, Stack, Typography} from "@mui/material";
 import FeedbackDecisionForm from "@/components/Feedback/FeedbackDecisionForm";
+import {getStatusColor} from "@/lib/status";
 
 export default function FeedbackCard({feedback, admin}: { feedback: Feedback | any, admin?: boolean, }) {
-    const getStatusColor = (status: FeedbackStatus) => {
-        switch (status) {
-            case 'PENDING':
-                return 'warning';
-            case 'RELEASED':
-                return 'success';
-            case 'STASHED':
-                return 'error';
-            default:
-                return 'default';
-        }
-    }
 
     return (
         <Card>

@@ -14,6 +14,7 @@ import {
 } from '@mui/material';
 import {format} from 'date-fns';
 import {fetchOpsPlanFiles} from '@/actions/opsPlanFiles';
+import {getFileUrl} from "@/lib/files";
 
 type Props = {
     eventId: string;
@@ -58,7 +59,7 @@ export default async function OpsPlanFiles({ eventId }: Props) {
                     <TableBody>
                         {files.map((f: any) => {
                             const updated = f.updatedAt ? format(new Date(f.updatedAt), 'MM/dd/yy HH:mm') : '';
-                            const href = f.key ? `https://utfs.io/f/${f.key}` : '#';
+                            const href = f.key ? getFileUrl(f.key) : '#';
 
                             return (
                                 <TableRow key={f.id} hover>

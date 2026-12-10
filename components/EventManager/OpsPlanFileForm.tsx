@@ -21,6 +21,7 @@ import {createOrUpdateOpsPlanFile, deleteOpsPlanFile, fetchOpsPlanFiles} from '@
 import DeleteConfirmButton from '@/components/EventManager/DeleteConfirmButton';
 import Form from "next/form";
 import {OpsPlanFile} from "@/generated/prisma/browser";
+import {getFileUrl} from "@/lib/files";
 
 export default function OpsPlanFileForm({eventId}: { eventId?: string }) {
 
@@ -113,7 +114,7 @@ export default function OpsPlanFileForm({eventId}: { eventId?: string }) {
                                                     size="small"
                                                     variant="contained"
                                                     component="a"
-                                                    href={f.key ? `https://utfs.io/f/${f.key}` : '#'}
+                                                    href={f.key ? getFileUrl(f.key) : '#'}
                                                     target="_blank"
                                                     rel="noreferrer"
                                                 >

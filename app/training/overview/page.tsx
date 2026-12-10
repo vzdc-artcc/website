@@ -13,13 +13,12 @@ import {
     Tooltip,
     Typography
 } from "@mui/material";
-import {getChipColor, getMinutesAgo, getMonth, getTimeAgo, getTimeIn} from "@/lib/date";
+import {getChipColor, getMinutesAgo, getMonth, getMonthRangeUTC, getTimeAgo, getTimeIn} from "@/lib/date";
 import prisma from "@/lib/db";
 import {TRAINING_ONLY_LOG_MODELS} from "@/lib/log";
 import {Info, PendingOutlined} from "@mui/icons-material";
 import {isTrainingStaff, verifyPagePermission} from "@/lib/permissions";
 import {getAppointmentEnd, getLessonsDuration, getSessionHours, TRAINING_ENVIRONMENTS} from "@/lib/training";
-import {getMonthRangeUTC} from "@/actions/trainingStats";
 
 export default async function Page() {
     await verifyPagePermission(isTrainingStaff);

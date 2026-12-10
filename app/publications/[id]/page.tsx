@@ -6,6 +6,7 @@ import {Card, CardContent, IconButton, Typography} from "@mui/material";
 import {OpenInNew} from "@mui/icons-material";
 import Link from "next/link";
 import {Metadata} from "next";
+import {getFileUrl} from "@/lib/files";
 
 const ut = new UTApi();
 
@@ -46,7 +47,7 @@ export default async function Page(props: {
         notFound();
     }
 
-    const url = `https://utfs.io/f/${file.key}`;
+    const url = getFileUrl(file.key);
 
     if (fileOnly === 'true') {
         permanentRedirect(url);

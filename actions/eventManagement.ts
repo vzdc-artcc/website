@@ -2,7 +2,7 @@
 
 import prisma from "@/lib/db";
 import {after} from "next/server";
-import {log} from "./log";
+import {log} from "@/actions/lib/log";
 import {User as NAUser} from "next-auth";
 import {Event} from "@/generated/prisma/client";
 import {revalidatePath} from "next/cache";

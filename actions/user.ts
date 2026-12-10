@@ -6,7 +6,7 @@ import prisma from "@/lib/db";
 import {revalidatePath} from "next/cache";
 import {z} from "zod";
 import {writeDossier} from "@/actions/dossier";
-import {log} from "@/actions/log";
+import {log} from "@/actions/lib/log";
 import {after} from "next/server";
 import {isStaff, verifyPermission} from "@/lib/permissions";
 import {refreshAccountData as refreshUserAccountData} from "@/lib/user";

@@ -1,9 +1,10 @@
 'use server';
 import {Event} from '@/generated/prisma/client';
-import {log} from "@/actions/log";
+import {log} from "@/actions/lib/log";
 import {EventPositionWithSolo} from "@/app/events/admin/events/[id]/manager/page";
 import prisma from "@/lib/db";
 import {isEventStaff, isStaff, verifyPermission} from "@/lib/permissions";
+import {getFileUrl} from "@/lib/files";
 
 const BOT_API_BASE_URL = process.env.BOT_API_BASE_URL || 'http://localhost:5500';
 const BOT_API_SECRET_KEY = process.env.BOT_API_SECRET_KEY || '1234';
@@ -129,7 +130,7 @@ export const sendDiscordEventPositionData = async (event: Event, positions: Even
             event_name: event.name,
             event_id: event.id,
             event_description: event.description,
-            event_banner_url: `https://utfs.io/f/${event.bannerKey}`,
+            event_banner_url: event.bannerKey ? getFileUrl(event.bannerKey) : null,
             event_start_time: event.start,
             event_end_time: event.end,
             enable_buffer_times: event.enableBufferTimes,
@@ -168,7 +169,7 @@ export const sendEventPromotionalMessage = async (title: string, body: string, b
                 author_name: session.user.fullName,
                 title,
                 body,
-                banner_url: `https://utfs.io/f/${bannerKey}`,
+                banner_url: getFileUrl(bannerKey),
                 guild_id: DISCORD_GUILD_ID
             }),
         });

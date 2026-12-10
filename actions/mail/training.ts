@@ -2,7 +2,7 @@ import 'server-only';
 
 import {Lesson, OtsRecommendation, TrainingSession} from "@/generated/prisma/client";
 import {User} from "next-auth";
-import {FROM_EMAIL, mailTransport} from "@/lib/email";
+import {sendBccEmail, sendEmail} from "@/lib/email";
 import {trainingSessionCreated} from "@/templates/TrainingSession/TrainingSessionCreated";
 import {instructorNotification} from "@/templates/TrainingSession/InstructorNotification";
 import {assignmentFulfilledStudent} from "@/templates/TrainingAssignment/AssignmentFulfilledStudent";
@@ -19,25 +19,9 @@ import {instructorOtsUnassignedNotification} from "@/templates/TrainingSession/I
 import {studentOtsUnassignedNotification} from "@/templates/TrainingSession/StudentOtsUnassignedNotification";
 import {otsRecDeleted} from "@/templates/TrainingSession/OtsRecDeleted";
 
-const sendEmail = (recipient: User, subject: string, html: string) => mailTransport.sendMail({
-    from: FROM_EMAIL,
-    to: recipient.email,
-    subject,
-    html,
-});
-
-// the recipients are blind copied so they do not see each other's address
-const sendBccEmail = (recipients: string[], subject: string, html: string) => mailTransport.sendMail({
-    from: FROM_EMAIL,
-    to: FROM_EMAIL,
-    bcc: recipients.join(', '),
-    subject,
-    html,
-});
-
 export const sendTrainingSessionCreatedEmail = async (student: User, trainingSession: TrainingSession) => {
     const {html} = await trainingSessionCreated(student, trainingSession);
-    await sendEmail(student, "New Training Session", html);
+    await sendEmail(student.email, "New Training Session", html);
 }
 
 export const sendInstructorsTrainingSessionCreatedEmail = async (student: User, trainingSession: TrainingSession, lesson: Lesson) => {
@@ -47,27 +31,27 @@ export const sendInstructorsTrainingSessionCreatedEmail = async (student: User, 
 
 export const sendStudentOtsRecNotificationEmail = async (student: User, rec: OtsRecommendation) => {
     const {html} = await studentOtsRecNotification(student, rec);
-    await sendEmail(student, "OTS Recommendation", html);
+    await sendEmail(student.email, "OTS Recommendation", html);
 }
 
 export const sendStudentOtsAssignedNotificationEmail = async (student: User, instructor: User) => {
     const {html} = await studentOtsAssignedNotification(student, instructor);
-    await sendEmail(student, "OTS Assignment", html);
+    await sendEmail(student.email, "OTS Assignment", html);
 }
 
 export const sendStudentOtsUnassignedNotificationEmail = async (student: User) => {
     const {html} = await studentOtsUnassignedNotification(student);
-    await sendEmail(student, "OTS Assignment Removed", html);
+    await sendEmail(student.email, "OTS Assignment Removed", html);
 }
 
 export const sendInstructorOtsAssignedNotificationEmail = async (student: User, instructor: User) => {
     const {html} = await instructorOtsAssignedNotification(student, instructor);
-    await sendEmail(instructor, "OTS Assignment", html);
+    await sendEmail(instructor.email, "OTS Assignment", html);
 }
 
 export const sendInstructorOtsUnassignedNotificationEmail = async (student: User, instructor: User) => {
     const {html} = await instructorOtsUnassignedNotification(student, instructor);
-    await sendEmail(instructor, "OTS Assignment Removed", html);
+    await sendEmail(instructor.email, "OTS Assignment Removed", html);
 }
 
 export const sendOtsRecDeletedEmail = async (student: User, instructor?: User) => {
@@ -82,16 +66,16 @@ export const sendTrainingAssignmentUpdatedEmail = async (student: User, primaryT
         addedTrainers.length > 0 && assignmentOtherTrainer(student, primaryTrainer)
             .then(({html}) => sendBccEmail(addedTrainers.map((trainer) => trainer.email), "Training Assignment Updated - Trainer Added", html)),
         primaryChanged && assignmentPrimaryTrainer(student, primaryTrainer)
-            .then(({html}) => sendEmail(primaryTrainer, "Training Assignment Updated - Primary Trainer", html)),
+            .then(({html}) => sendEmail(primaryTrainer.email, "Training Assignment Updated - Primary Trainer", html)),
         assignmentUpdatedStudent(student)
-            .then(({html}) => sendEmail(student, "Training Assignment Updated", html)),
+            .then(({html}) => sendEmail(student.email, "Training Assignment Updated", html)),
     ]);
 };
 
 export const sendTrainingAssignmentDeletedEmail = async (student: User, trainers: User[]) => {
     await Promise.all([
         releaseRequestApprovedStudent(student, true)
-            .then(({html}) => sendEmail(student, "Training Assignment Deleted", html)),
+            .then(({html}) => sendEmail(student.email, "Training Assignment Deleted", html)),
         assignmentTrainerRemoved(student)
             .then(({html}) => sendBccEmail(trainers.map((trainer) => trainer.email), "Training Assignment Released", html)),
     ]);
@@ -100,7 +84,7 @@ export const sendTrainingAssignmentDeletedEmail = async (student: User, trainers
 export const sendReleaseRequestApprovedEmail = async (student: User, trainers: User[]) => {
     await Promise.all([
         releaseRequestApprovedStudent(student)
-            .then(({html}) => sendEmail(student, "Release Request Approved", html)),
+            .then(({html}) => sendEmail(student.email, "Release Request Approved", html)),
         assignmentTrainerRemoved(student)
             .then(({html}) => sendBccEmail(trainers.map((trainer) => trainer.email), "Release Request Approved", html)),
     ]);
@@ -109,9 +93,9 @@ export const sendReleaseRequestApprovedEmail = async (student: User, trainers: U
 export const sendTrainingRequestFulfilledEmail = async (student: User, primaryTrainer: User, otherTrainers: User[]) => {
     await Promise.all([
         assignmentFulfilledStudent(student, primaryTrainer, otherTrainers)
-            .then(({html}) => sendEmail(student, "Training Assignment Fulfilled", html)),
+            .then(({html}) => sendEmail(student.email, "Training Assignment Fulfilled", html)),
         assignmentPrimaryTrainer(student, primaryTrainer)
-            .then(({html}) => sendEmail(primaryTrainer, "Training Assignment - Primary", html)),
+            .then(({html}) => sendEmail(primaryTrainer.email, "Training Assignment - Primary", html)),
         assignmentOtherTrainer(student, primaryTrainer)
             .then(({html}) => sendBccEmail(otherTrainers.map((trainer) => trainer.email), "Training Request Fulfilled", html)),
     ]);
@@ -119,5 +103,5 @@ export const sendTrainingRequestFulfilledEmail = async (student: User, primaryTr
 
 export const sendTrainingRequestDeletedEmail = async (student: User) => {
     const {html} = await requestDeleted(student);
-    await sendEmail(student, "Training Assignment Request Deleted", html);
+    await sendEmail(student.email, "Training Assignment Request Deleted", html);
 };

@@ -1,19 +1,10 @@
 import 'server-only';
 
-import {User} from "next-auth";
-import {FROM_EMAIL, mailTransport} from "@/lib/email";
 import {ChangeBroadcast} from "@/generated/prisma/client";
+import {sendBccEmail} from "@/lib/email";
 import {broadcastPosted} from "@/templates/Broadcast/BroadcastPosted";
 
-export const sendBroadcastPostedEmail = async (broadcast: ChangeBroadcast, users: User[]) => {
-
+export const sendBroadcastPostedEmail = async (broadcast: ChangeBroadcast, emails: string[]) => {
     const {html} = await broadcastPosted(broadcast);
-
-    await mailTransport.sendMail({
-        from: FROM_EMAIL,
-        to: FROM_EMAIL,
-        bcc: users.map(user => user.email).join(','),
-        subject: `Broadcast: ${broadcast.title}`,
-        html,
-    });
+    await sendBccEmail(emails, `Broadcast: ${broadcast.title}`, html);
 }

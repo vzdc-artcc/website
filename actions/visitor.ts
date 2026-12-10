@@ -4,7 +4,7 @@ import {Prisma, VisitorApplication, VisitorApplicationStatus} from "@/generated/
 import prisma from "@/lib/db";
 import {z} from "zod";
 import {revalidatePath} from "next/cache";
-import {log} from "@/actions/log";
+import {log} from "@/actions/lib/log";
 import {User} from "next-auth";
 import {addVatusaVisitor} from "@/actions/vatusa/roster";
 import {sendVisitorApplicationAcceptedEmail, sendVisitorApplicationRejectedEmail} from "@/actions/mail/visitor";

@@ -4,7 +4,7 @@ import prisma from '@/lib/db';
 import { getServerSession } from 'next-auth';
 import { authOptions } from '@/auth/auth';
 import { after } from 'next/server';
-import { log } from './log';
+import { log } from "@/actions/lib/log";
 import {TmiCategory, EventTmi} from '@/generated/prisma/client';
 import {isEventStaff, verifyPermission} from '@/lib/permissions';
 

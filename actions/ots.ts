@@ -10,7 +10,7 @@ import {
     sendStudentOtsRecNotificationEmail,
     sendStudentOtsUnassignedNotificationEmail
 } from "@/actions/mail/training";
-import {log} from "@/actions/log";
+import {log} from "@/actions/lib/log";
 import {revalidatePath} from "next/cache";
 import {isTaOrWm, isTrainingStaff, verifyPermission} from "@/lib/permissions";
 import {after} from "next/server";

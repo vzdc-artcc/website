@@ -2,7 +2,7 @@
 
 import {z} from "zod";
 import prisma from "@/lib/db";
-import {log} from "@/actions/log";
+import {log} from "@/actions/lib/log";
 import {addVatusaSolo, deleteVatusaSolo} from "@/actions/vatusa/controller";
 import {sendSoloAddedEmail, sendSoloDeletedEmail} from "@/actions/mail/solo";
 import {User} from "next-auth";

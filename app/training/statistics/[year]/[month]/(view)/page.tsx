@@ -1,12 +1,7 @@
 import React from "react";
 import {Typography} from "@mui/material";
-import {getMonth} from "@/lib/date";
-import {
-    getMonthRangeUTC,
-    getTrainingStatistics,
-    isValidStatisticsMonth,
-    isValidStatisticsYear
-} from "@/actions/trainingStats";
+import {getMonth, getMonthRangeUTC, isValidStatisticsMonth, isValidStatisticsYear} from "@/lib/date";
+import {getTrainingStatistics} from "@/actions/trainingStats";
 import {isTrainingStaff, verifyPagePermission} from "@/lib/permissions";
 import TrainingStatisticsCards from "@/components/TrainingStatistics/TrainingStatisticsCards";
 import TrainingStatisticsInvalidCard from "@/components/TrainingStatistics/TrainingStatisticsInvalidCard";

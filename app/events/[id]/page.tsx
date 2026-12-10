@@ -25,6 +25,7 @@ import {getServerSession} from 'next-auth';
 import {authOptions} from '@/auth/auth';
 import EventPositionRequestForm from '@/components/EventPosition/EventPositionRequestForm';
 import {User} from '@/generated/prisma/client';
+import {getFileUrl} from "@/lib/files";
 
 export default async function Page(props: { params: Promise<{ id: string }> }) {
 
@@ -45,7 +46,7 @@ export default async function Page(props: { params: Promise<{ id: string }> }) {
         notFound();
     }
 
-    const imageUrl = event.bannerKey && `https://utfs.io/f/${event.bannerKey}`;
+    const imageUrl = event.bannerKey && getFileUrl(event.bannerKey);
 
     const eventPosition = await prisma.eventPosition.findUnique({
         where: {

@@ -4,7 +4,7 @@ import {z} from "zod";
 import prisma from "@/lib/db";
 import {User} from "next-auth";
 import {revalidatePath} from "next/cache";
-import {log} from "@/actions/log";
+import {log} from "@/actions/lib/log";
 import {formatZuluDate} from "@/lib/date";
 import {GridFilterItem, GridPaginationModel, GridSortModel} from "@mui/x-data-grid";
 import {Prisma} from "@/generated/prisma/client";
