@@ -4,7 +4,12 @@ import {Card, CardContent, Chip, Grid, Rating, Stack, Typography} from "@mui/mat
 import FeedbackDecisionForm from "@/components/Feedback/FeedbackDecisionForm";
 import {getStatusColor} from "@/lib/status";
 
-export default function FeedbackCard({feedback, admin}: { feedback: Feedback | any, admin?: boolean, }) {
+type FeedbackUser = { cid: string, firstName: string | null, lastName: string | null, };
+
+export default function FeedbackCard({feedback, admin}: {
+    feedback: Feedback & { controller: FeedbackUser, pilot?: FeedbackUser & { email: string | null, }, },
+    admin?: boolean,
+}) {
 
     return (
         <Card>
@@ -28,7 +33,7 @@ export default function FeedbackCard({feedback, admin}: { feedback: Feedback | a
                                 }}>
                                 <Typography variant="subtitle2">Pilot Name</Typography>
                                 <Typography
-                                    variant="body2">{feedback.pilot.firstName} {feedback.pilot.lastName}</Typography>
+                                    variant="body2">{feedback.pilot?.firstName} {feedback.pilot?.lastName}</Typography>
                             </Grid>
                             <Grid
                                 size={{
@@ -36,7 +41,7 @@ export default function FeedbackCard({feedback, admin}: { feedback: Feedback | a
                                     md: 1
                                 }}>
                                 <Typography variant="subtitle2">Pilot CID</Typography>
-                                <Typography variant="body2">{feedback.pilot.cid}</Typography>
+                                <Typography variant="body2">{feedback.pilot?.cid}</Typography>
                             </Grid>
                             <Grid
                                 size={{
@@ -44,7 +49,7 @@ export default function FeedbackCard({feedback, admin}: { feedback: Feedback | a
                                     md: 1
                                 }}>
                                 <Typography variant="subtitle2">Pilot Email</Typography>
-                                <Typography variant="body2">{feedback.pilot.email}</Typography>
+                                <Typography variant="body2">{feedback.pilot?.email}</Typography>
                             </Grid>
                         </>
                     )}
@@ -81,7 +86,7 @@ export default function FeedbackCard({feedback, admin}: { feedback: Feedback | a
                         <Typography variant="body2">{feedback.staffComments || 'N/A'}</Typography>
                     </Grid>}
                 </Grid>
-                {admin && <FeedbackDecisionForm feedback={feedback}/>}
+                {admin && <FeedbackDecisionForm feedbackId={feedback.id} initialStaffComments={feedback.staffComments}/>}
             </CardContent>
         </Card>
     );

@@ -26,13 +26,8 @@ export default async function Page() {
 
     const feedback = await prisma.feedback.findMany({
         where: {
-            controller: {
-                id: session?.user.id
-            },
+            controllerId: session.user.id,
             status: "RELEASED",
-        },
-        include: {
-            controller: true,
         },
         orderBy: {
             submittedAt: 'desc'

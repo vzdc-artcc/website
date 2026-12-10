@@ -1,15 +1,18 @@
 'use client'
 import React from 'react';
-import {IncidentReport} from "@/generated/prisma/browser";
 import {Button} from "@mui/material";
 import {closeIncident} from "@/actions/incident";
 import {toast} from "react-toastify";
 import {Check} from "@mui/icons-material";
 
-export default function IncidentCloseButton({incident}: { incident: IncidentReport, }) {
+export default function IncidentCloseButton({incidentId}: { incidentId: string, }) {
 
     const handleClick = async () => {
-        await closeIncident(incident);
+        const {errors} = await closeIncident(incidentId);
+        if (errors) {
+            toast(errors.map((e) => e.message).join('. '), {type: 'error'});
+            return;
+        }
 
         toast('Incident closed successfully.', {type: 'success'});
     }

@@ -18,7 +18,13 @@ export default async function Page(props: { params: Promise<{ id: string }> }) {
             id,
         },
         include: {
-            user: true,
+            user: {
+                select: {
+                    cid: true,
+                    firstName: true,
+                    lastName: true,
+                },
+            },
         },
     });
 
@@ -60,7 +66,7 @@ export default async function Page(props: { params: Promise<{ id: string }> }) {
                         <Typography variant="body2">{loa.reason}</Typography>
                     </Grid>
                     {loa.status === "PENDING" && <Grid size={2}>
-                        <LoaDecisionForm loa={loa}/>
+                        <LoaDecisionForm loaId={loa.id}/>
                     </Grid>}
                 </Grid>
             </CardContent>

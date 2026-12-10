@@ -1,15 +1,14 @@
 'use client';
 import React from 'react';
-import {LOA} from "@/generated/prisma/browser";
 import {Button, Stack} from "@mui/material";
 import {Check, Close} from "@mui/icons-material";
 import {approveLoa, denyLoa} from "@/actions/loa";
 import {toast} from "react-toastify";
 
-export default function LoaDecisionForm({loa}: { loa: LOA, }) {
+export default function LoaDecisionForm({loaId}: { loaId: string, }) {
 
     const handleApprove = async () => {
-        const result = await approveLoa(loa.id);
+        const result = await approveLoa(loaId);
         if (result.errors) {
             toast(result.errors.map((e) => e.message).join('. '), {type: "error"});
             return;
@@ -18,7 +17,7 @@ export default function LoaDecisionForm({loa}: { loa: LOA, }) {
     }
 
     const handleDeny = async () => {
-        const result = await denyLoa(loa.id);
+        const result = await denyLoa(loaId);
         if (result.errors) {
             toast(result.errors.map((e) => e.message).join('. '), {type: "error"});
             return;

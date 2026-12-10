@@ -1,7 +1,7 @@
 'use server';
 
 import {z} from "zod";
-import {Feedback, FeedbackStatus, Prisma} from "@/generated/prisma/client";
+import {FeedbackStatus, Prisma} from "@/generated/prisma/client";
 import prisma from "@/lib/db";
 import {revalidatePath} from "next/cache";
 import {log} from "@/actions/lib/log";
@@ -10,9 +10,12 @@ import {User} from "next-auth";
 import {GridFilterItem, GridPaginationModel, GridSortModel} from "@mui/x-data-grid";
 import {isStaff, verifyPermission} from "@/lib/permissions";
 import {validateCaptcha} from "@/actions/captcha";
+import {after} from "next/server";
+import {sortOrderBy, stringFilter, userSearchWhere} from "@/lib/dataGrid";
 
 const operatorMapping: { [key: string]: keyof Prisma.IntFilter } = {
     '=': 'equals',
+    '!=': 'not',
     '<': 'lt',
     '>': 'gt',
     '<=': 'lte',
@@ -78,132 +81,121 @@ export const submitFeedback = async (formData: FormData) => {
     return {feedback};
 }
 
-export const releaseFeedback = async (feedback: Feedback) => {
+const decideFeedback = async (id: string, status: "RELEASED" | "STASHED", staffComments: string) => {
     await verifyPermission(isStaff);
 
-    const releasedFeedback = await prisma.feedback.update({
+    // feedback that already has this status is left alone, so releasing twice does not email the controller twice
+    const {count} = await prisma.feedback.updateMany({
         where: {
-            id: feedback.id,
+            id,
+            status: {
+                not: status,
+            },
         },
         data: {
-            status: "RELEASED",
-            staffComments: feedback.staffComments,
+            status,
+            staffComments: staffComments.trim() || null,
             decidedAt: new Date(),
+        },
+    });
+
+    if (count === 0) {
+        return {errors: [{message: `This feedback is already ${status.toLowerCase()}.`}]};
+    }
+
+    const feedback = await prisma.feedback.findUniqueOrThrow({
+        where: {
+            id,
         },
         include: {
             controller: true,
         },
     });
 
-    await sendNewFeedbackEmail(releasedFeedback.controller as User, releasedFeedback);
-
-    await log("UPDATE", "FEEDBACK", `Released feedback for ${releasedFeedback.controller.firstName} ${releasedFeedback.controller.lastName} (${releasedFeedback.controller.cid})`);
-    revalidatePath('/admin/feedback');
-    revalidatePath(`/admin/feedback/${feedback.id}`);
-}
-
-export const stashFeedback = async (feedback: Feedback) => {
-    await verifyPermission(isStaff);
-
-    const stashedFeedback = await prisma.feedback.update({
-        where: {
-            id: feedback.id,
-        },
-        data: {
-            status: "STASHED",
-            decidedAt: new Date(),
-        },
-        include: {
-            controller: true,
-        },
+    after(async () => {
+        if (status === "RELEASED") {
+            await sendNewFeedbackEmail(feedback.controller as User, feedback).catch(console.error);
+        }
+        await log("UPDATE", "FEEDBACK", `${status === "RELEASED" ? 'Released' : 'Stashed'} feedback for ${feedback.controller.firstName} ${feedback.controller.lastName} (${feedback.controller.cid})`);
     });
-    await log("UPDATE", "FEEDBACK", `Stashed feedback for ${stashedFeedback.controller.firstName} ${stashedFeedback.controller.lastName} (${stashedFeedback.controller.cid})`);
+
     revalidatePath('/admin/feedback');
-    revalidatePath(`/admin/feedback/${feedback.id}`);
+    revalidatePath(`/admin/feedback/${id}`);
+    revalidatePath('/profile/feedback');
+    return {};
 }
+
+export const releaseFeedback = async (id: string, staffComments: string) => decideFeedback(id, "RELEASED", staffComments);
+
+export const stashFeedback = async (id: string, staffComments: string) => {
+    if (!staffComments.trim()) {
+        return {errors: [{message: "Staff comments are required when stashing feedback"}]};
+    }
+
+    return decideFeedback(id, "STASHED", staffComments);
+}
+
+const feedbackUserSelect = {
+    select: {
+        id: true,
+        cid: true,
+        firstName: true,
+        lastName: true,
+    },
+};
 
 export const fetchFeedback = async (pagination: GridPaginationModel, sort: GridSortModel, filter?: GridFilterItem) => {
     await verifyPermission(isStaff);
-
-    const orderBy: Prisma.FeedbackOrderByWithRelationInput = {};
-    if (sort.length > 0) {
-        const sortField = sort[0].field as keyof Prisma.FeedbackOrderByWithRelationInput;
-        orderBy[sortField] = sort[0].sort === 'asc' ? 'asc' : 'desc';
-    }
 
     return prisma.$transaction([
         prisma.feedback.count({
             where: getWhere(filter),
         }),
         prisma.feedback.findMany({
-            orderBy,
+            orderBy: sortOrderBy(sort, ['submittedAt', 'controllerPosition', 'rating', 'status']),
             where: getWhere(filter),
             take: pagination.pageSize,
             skip: pagination.page * pagination.pageSize,
-            include: {
-                pilot: true,
-                controller: true,
+            select: {
+                id: true,
+                submittedAt: true,
+                controllerPosition: true,
+                rating: true,
+                status: true,
+                pilot: feedbackUserSelect,
+                controller: feedbackUserSelect,
             },
         })
     ]);
 }
 
 const getWhere = (filter?: GridFilterItem): Prisma.FeedbackWhereInput => {
-    if (!filter) {
+    if (!filter || filter.value === undefined || filter.value === '') {
         return {};
     }
-    switch (filter?.field) {
+    switch (filter.field) {
         case 'controller':
             return {
-                controller: {
-                    OR: [
-                        {
-                            cid: {
-                                [filter.operator]: filter.value as string,
-                                mode: 'insensitive',
-                            }
-                        },
-                        {
-                            fullName: {
-                                [filter.operator]: filter.value as string,
-                                mode: 'insensitive',
-                            }
-                        },
-                    ],
-                },
+                controller: userSearchWhere(filter),
             };
         case 'pilot':
             return {
-                pilot: {
-                    OR: [
-                        {
-                            cid: {
-                                [filter.operator]: filter.value as string,
-                                mode: 'insensitive',
-                            }
-                        },
-                        {
-                            fullName: {
-                                [filter.operator]: filter.value as string,
-                                mode: 'insensitive',
-                            }
-                        },
-                    ],
-                },
+                pilot: userSearchWhere(filter),
             };
         case 'controllerPosition':
             return {
-                controllerPosition: {
-                    [filter.operator]: filter.value as string,
-                    mode: 'insensitive',
-                },
+                controllerPosition: stringFilter(filter),
             };
-        case 'rating':
+        case 'rating': {
+            const rating = parseInt(filter.value as string) || 0;
+            const operator = operatorMapping[filter.operator];
+            if (!operator) {
+                return {};
+            }
             return {
-                rating: {
-                    [operatorMapping[filter.operator]]: parseInt(filter.value as string) || 0,
-                },
+                rating: operator === 'not' ? {not: rating} : {[operator]: rating},
             };
+        }
         case 'status':
             return {
                 status: filter.value as FeedbackStatus,
