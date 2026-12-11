@@ -1,14 +1,40 @@
 import React from 'react';
 import prisma from "@/lib/db";
-import {User} from "next-auth";
 import {Chip, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, Typography} from "@mui/material";
 import {getRating} from "@/lib/vatsim";
 import {getIconForCertificationOption} from "@/lib/certification";
 import {getChips} from "@/lib/staffPositions";
 import Link from "next/link";
-import {LOA} from "@/generated/prisma/browser";
 
 const VATUSA_FACILITY = process.env.VATUSA_FACILITY || 'ZDC';
+
+type VatusaRosterMember = {
+    cid: number,
+    fname: string,
+    lname: string,
+    rating: number,
+    facility: string,
+    membership: 'home' | 'visit',
+    roles: {
+        facility: string,
+        role: string,
+    }[],
+};
+
+// an empty roster when VATUSA cannot be reached, so the page still shows the website's users
+const fetchVatusaRoster = async (membership: string): Promise<VatusaRosterMember[]> => {
+    const res = await fetch(`https://api.vatusa.net/v2/facility/${VATUSA_FACILITY}/roster/${membership}`, {
+        next: {
+            revalidate: 3600,
+        }
+    });
+
+    if (!res.ok) {
+        return [];
+    }
+
+    return (await res.json()).data || [];
+}
 
 export default async function RosterTable({membership, search, includeVatusa,}: {
     membership: 'home' | 'visit' | 'both',
@@ -16,117 +42,115 @@ export default async function RosterTable({membership, search, includeVatusa,}: 
     includeVatusa?: boolean,
 }) {
 
-    let data: {
-        cid: number,
-        fname: string,
-        lname: string,
-        rating: number,
-        facility: string,
-        membership: 'home' | 'visit',
-        roles: {
-            facility: string,
-            role: string,
-        }[],
-    }[] = [];
+    const now = new Date();
 
-    if (includeVatusa) {
-        const res = await fetch(`https://api.vatusa.net/v2/facility/${VATUSA_FACILITY}/roster/${membership}`, {
-            next: {
-                revalidate: 3600,
-            }
-        });
-        data = (await res.json()).data;
-    }
-
-    const users = await prisma.user.findMany({
-        include: {
-            certifications: {
-                include: {
-                    certificationType: true,
-                },
-            },
-            soloCertifications: {
-                include: {
-                    certificationType: true,
-                },
-            },
-            loas: true,
-        },
-        where: {
-            controllerStatus: membership === 'both' ? undefined : membership === 'home' ? 'HOME' : 'VISITOR',
-            OR: [
-                {
-                    AND: [
+    const [data, users, certificationTypes] = await Promise.all([
+        includeVatusa ? fetchVatusaRoster(membership) : [],
+        prisma.user.findMany({
+            where: {
+                controllerStatus: membership === 'both' ? undefined : membership === 'home' ? 'HOME' : 'VISITOR',
+                OR: [
+                    {
+                        hiddenFromRoster: null,
+                    },
+                    {
+                        hiddenFromRoster: {
+                            not: true,
+                        },
+                    },
+                ],
+                AND: search ? {
+                    OR: [
                         {
-                            OR: [
-                                {
-                                    hiddenFromRoster: null,
-                                },
-                                {
-                                    hiddenFromRoster: {
-                                        not: true,
-                                    },
-                                },
-                            ],
+                            fullName: {
+                                contains: search,
+                                mode: 'insensitive',
+                            },
                         },
                         {
-                            OR: [
-                                {
-                                    fullName: {
-                                        contains: search || '',
-                                        mode: 'insensitive',
-                                    },
-                                },
-                                {
-                                    preferredName: {
-                                        contains: search || '',
-                                        mode: 'insensitive',
-                                    },
-                                },
-                                {
-                                    cid: {
-                                        contains: search || '',
-                                        mode: 'insensitive',
-                                    },
-                                },
-                            ],
+                            preferredName: {
+                                contains: search,
+                                mode: 'insensitive',
+                            },
+                        },
+                        {
+                            cid: {
+                                contains: search,
+                                mode: 'insensitive',
+                            },
                         },
                     ],
+                } : undefined,
+            },
+            select: {
+                cid: true,
+                firstName: true,
+                lastName: true,
+                preferredName: true,
+                rating: true,
+                controllerStatus: true,
+                artcc: true,
+                operatingInitials: true,
+                staffPositions: true,
+                certifications: {
+                    select: {
+                        certificationTypeId: true,
+                        certificationOption: true,
+                    },
                 },
-            ],
-        },
-        orderBy: {
-            fullName: 'asc',
-        },
-    });
+                soloCertifications: {
+                    where: {
+                        expires: {
+                            gt: now,
+                        },
+                    },
+                    select: {
+                        certificationTypeId: true,
+                        position: true,
+                        expires: true,
+                    },
+                },
+                _count: {
+                    select: {
+                        loas: {
+                            where: {
+                                status: 'APPROVED',
+                            },
+                        },
+                    },
+                },
+            },
+            orderBy: {
+                fullName: 'asc',
+            },
+        }),
+        prisma.certificationType.findMany({
+            select: {
+                id: true,
+                name: true,
+            },
+            orderBy: {
+                order: 'asc',
+            },
+        }),
+    ]);
 
-    let controllers: {
-        vatusa: {
-            cid: number,
-            fname: string,
-            lname: string,
-            rating: number,
-            facility: string,
-            membership: 'home' | 'visit',
-            roles: {
-                facility: string,
-                role: string,
-            }[],
-        } | null,
-        user?: User | any,
-    }[];
-    if (includeVatusa) {
-        controllers = data.map((vatusaUser) => ({
+    type RosterUser = typeof users[number];
+
+    // with the VATUSA roster, every VATUSA member is listed and matched to their user when they have one
+    const controllers: { vatusa: VatusaRosterMember | null, user?: RosterUser, }[] = includeVatusa ?
+        data.map((vatusaUser) => ({
             vatusa: vatusaUser,
             user: users.find((user) => user.cid === vatusaUser.cid + ''),
-        }));
-    } else {
-        controllers = users.map((user) => ({
+        })) :
+        users.map((user) => ({
             vatusa: null,
             user,
         }));
-    }
-    controllers = controllers.sort((a, b) => {
+
+    const searchLower = search?.toLowerCase();
+
+    controllers.sort((a, b) => {
         if (a.user && b.user) {
             return (a.user.lastName || '').localeCompare((b.user.lastName || ''));
         } else if (a.user) {
@@ -134,30 +158,15 @@ export default async function RosterTable({membership, search, includeVatusa,}: 
         } else if (b.user) {
             return 1;
         } else {
-            return a.vatusa?.lname.localeCompare(b.vatusa?.lname || '');
+            return (a.vatusa?.lname || '').localeCompare(b.vatusa?.lname || '');
         }
-    }).filter((controller) => {
-        // filter by the search query here
-        if (search !== undefined && search.length > 0) {
-            if (controller.user) {
-                return (controller.user.fullName || '').toLowerCase().includes(search.toLowerCase()) ||
-                    controller.user.cid.toLowerCase().includes(search.toLowerCase()) ||
-                    (controller.user.preferredName || '').toLowerCase().includes(search.toLowerCase());
-            } else {
-                return controller.vatusa?.fname.toLowerCase().includes(search.toLowerCase()) ||
-                    controller.vatusa?.lname.toLowerCase().includes(search.toLowerCase()) ||
-                    (controller.vatusa?.cid + '').toLowerCase().includes(search.toLowerCase());
-            }
-        }
-        return true;
     });
 
-
-    const certificationTypes = await prisma.certificationType.findMany({
-        orderBy: {
-            order: 'asc',
-        },
-    });
+    // the users are already searched by the database, the VATUSA members are searched here
+    const shown = searchLower ? controllers.filter((controller) => controller.user ||
+        controller.vatusa?.fname.toLowerCase().includes(searchLower) ||
+        controller.vatusa?.lname.toLowerCase().includes(searchLower) ||
+        (controller.vatusa?.cid + '').includes(searchLower)) : controllers;
 
     return (
         <TableContainer sx={{maxHeight: '100vh',}}>
@@ -172,12 +181,14 @@ export default async function RosterTable({membership, search, includeVatusa,}: 
                     </TableRow>
                 </TableHead>
                 <TableBody>
-                    {controllers.length + users.length === 0 &&
-                        <Typography>No results found for {search}</Typography>}
-                    {controllers.map((user) => {
+                    {shown.length === 0 && <TableRow>
+                        <TableCell colSpan={certificationTypes.length + 2}>
+                            <Typography>No results found for {search}</Typography>
+                        </TableCell>
+                    </TableRow>}
+                    {shown.map((user) => {
                         if (user.user) {
-
-                            const approvedLoas = user.user.loas.filter((loa: LOA) => loa.status === "APPROVED");
+                            const {certifications, soloCertifications} = user.user;
 
                             return (
                                 <TableRow key={user.user.cid}>
@@ -188,7 +199,7 @@ export default async function RosterTable({membership, search, includeVatusa,}: 
                                                 sx={{
                                                     fontWeight: "bold"
                                                 }}>{user.user.preferredName || `${user.user.firstName} ${user.user.lastName}`}
-                                                {approvedLoas.length > 0 &&
+                                                {user.user._count.loas > 0 &&
                                                     <Chip label="LOA" color="primary" size="small" sx={{ml: 1,}}/>}
                                             </Typography>
                                         </Link>
@@ -196,7 +207,7 @@ export default async function RosterTable({membership, search, includeVatusa,}: 
                                             variant="caption">{user.user.preferredName && `AKA ${user.user.firstName} ${user.user.lastName}`}</Typography>
                                         <Typography
                                             variant="body2">{getRating(user.user.rating)} • {user.user.cid}</Typography>
-                                        {user.user.controllerStatus === "HOME" && getChips(user.user as User)}
+                                        {user.user.controllerStatus === "HOME" && getChips(user.user)}
                                         {user.user.controllerStatus === "VISITOR" &&
                                             <Typography>{user.user.artcc}</Typography>}
                                     </TableCell>
@@ -205,7 +216,7 @@ export default async function RosterTable({membership, search, includeVatusa,}: 
                                     </TableCell>
                                     {certificationTypes.map((certificationType) => (
                                         <TableCell key={certificationType.id}>
-                                            {getIconForCertificationOption(user.user.certifications.find((certification: any) => certification.certificationType.id === certificationType.id)?.certificationOption || "NONE", user.user.soloCertifications.find((soloCertification: any) => soloCertification.certificationType.id === certificationType.id))}
+                                            {getIconForCertificationOption(certifications.find((certification) => certification.certificationTypeId === certificationType.id)?.certificationOption || "NONE", soloCertifications.find((soloCertification) => soloCertification.certificationTypeId === certificationType.id))}
                                         </TableCell>
                                     ))}
                                 </TableRow>
