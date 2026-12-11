@@ -1,6 +1,7 @@
 import {getOpsPlanEvent} from "@/lib/opsPlan";
 import {notFound} from "next/navigation";
-import {Box, Divider, Paper, Typography} from "@mui/material";
+import {Box, Divider, Paper, Skeleton, Typography} from "@mui/material";
+import { Suspense } from "react";
 import OpsPlanView from "@/components/OpsPlan/OpsPlanView";
 import OpsPlanFiles from "@/components/OpsPlan/OpsPlanFiles";
 
@@ -22,7 +23,9 @@ export default async function Page({ params }: Params) {
                     <OpsPlanView eventId={event.id} publishedOnly/>
                     <Divider sx={{ my: 2 }} />
                     <Box sx={{ mt: 3 }}>
-                        <OpsPlanFiles eventId={event.id} />
+                        <Suspense fallback={<Skeleton variant="rounded" height={120} />}>
+                            <OpsPlanFiles eventId={event.id} />
+                        </Suspense>
                     </Box>
                 </Paper>
             </Box>

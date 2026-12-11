@@ -1,4 +1,4 @@
-import React from 'react';
+import React, {Suspense} from 'react';
 import prisma from "@/lib/db";
 import {notFound} from "next/navigation";
 import {Card, CardContent, Grid, Typography} from "@mui/material";
@@ -8,6 +8,45 @@ import StatisticsTable from "@/components/Statistics/StatisticsTable";
 import {getMonthLogs} from "@/lib/hours";
 import ControllingSessionsTable from "@/components/Statistics/ControllingSessionsTable";
 import {getMonth, getMonthRangeUTC} from "@/lib/date";
+import TableSkeleton from "@/components/Loading/TableSkeleton";
+
+async function ProfileMonthStatistics({userId, year}: { userId: string, year: number, }) {
+    const monthLog = await getMonthLogs({
+        year,
+        log: {
+            userId,
+        },
+    });
+
+    return <StatisticsTable heading="Month" logs={monthLog}/>;
+}
+
+async function ProfileControllingSessions({userId, year, month}: { userId: string, year: number, month: number, }) {
+    const {start, end} = getMonthRangeUTC(year, month);
+
+    const positionsWorked = await prisma.controllerPosition.findMany({
+        where: {
+            log: {
+                userId,
+            },
+            start: {
+                gte: start,
+                lt: end,
+            },
+        },
+        select: {
+            id: true,
+            position: true,
+            start: true,
+            end: true,
+        },
+        orderBy: {
+            start: 'desc',
+        },
+    });
+
+    return <ControllingSessionsTable positions={positionsWorked}/>;
+}
 
 export default async function Page(props: { params: Promise<{ cid: string }> }) {
 
@@ -29,36 +68,6 @@ export default async function Page(props: { params: Promise<{ cid: string }> }) 
     }
 
     const now = new Date();
-    const {start, end} = getMonthRangeUTC(now.getUTCFullYear(), now.getUTCMonth());
-
-    const [monthLog, positionsWorked] = await Promise.all([
-        getMonthLogs({
-            year: now.getUTCFullYear(),
-            log: {
-                userId: user.id,
-            },
-        }),
-        prisma.controllerPosition.findMany({
-            where: {
-                log: {
-                    userId: user.id,
-                },
-                start: {
-                    gte: start,
-                    lt: end,
-                },
-            },
-            select: {
-                id: true,
-                position: true,
-                start: true,
-                end: true,
-            },
-            orderBy: {
-                start: 'desc',
-            },
-        }),
-    ]);
 
     return (
         (<Grid container columns={2} spacing={2}>
@@ -73,7 +82,9 @@ export default async function Page(props: { params: Promise<{ cid: string }> }) 
                 <Card>
                     <CardContent>
                         <Typography variant="h6">{now.getUTCFullYear()} Statistics</Typography>
-                        <StatisticsTable heading="Month" logs={monthLog}/>
+                        <Suspense fallback={<TableSkeleton rows={6} headers={['Month', 'Delivery', 'Ground', 'Tower', 'Approach', 'Center', 'Total']}/>}>
+                            <ProfileMonthStatistics userId={user.id} year={now.getUTCFullYear()}/>
+                        </Suspense>
                     </CardContent>
                 </Card>
             </Grid>
@@ -85,7 +96,9 @@ export default async function Page(props: { params: Promise<{ cid: string }> }) 
                 <Card>
                     <CardContent>
                         <Typography variant="h6">{getMonth(now.getUTCMonth())} Controlling Sessions</Typography>
-                        <ControllingSessionsTable positions={positionsWorked}/>
+                        <Suspense fallback={<TableSkeleton rows={6} headers={['Position', 'Start', 'End', 'Duration']}/>}>
+                            <ProfileControllingSessions userId={user.id} year={now.getUTCFullYear()} month={now.getUTCMonth()}/>
+                        </Suspense>
                     </CardContent>
                 </Card>
             </Grid>

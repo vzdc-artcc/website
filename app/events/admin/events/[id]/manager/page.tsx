@@ -8,6 +8,7 @@ import prisma from "@/lib/db";
 import {ExpandMore} from "@mui/icons-material";
 import {Accordion, AccordionDetails, AccordionSummary, Paper, Stack, Typography} from "@mui/material";
 import {notFound} from "next/navigation";
+import React, {cache, Suspense} from "react";
 import OpsPlanForm from "@/components/EventManager/OpsPlanForm";
 import TmiForm from "@/components/EventManager/TmiForm";
 import OpsPlanFreeTextForm from "@/components/EventManager/OpsPlanFreeTextForm";
@@ -16,21 +17,48 @@ import OpsPlanFileForm from "@/components/EventManager/OpsPlanFileForm";
 import {isEventStaff, verifyPagePermission} from "@/lib/permissions";
 import {getManagerEventPositions} from "@/lib/eventPosition";
 import {getRosteredUserOptions} from "@/lib/user";
+import {Event} from "@/generated/prisma/client";
+import CardSkeleton from "@/components/Loading/CardSkeleton";
+import FormSkeleton from "@/components/Loading/FormSkeleton";
+import TableSkeleton from "@/components/Loading/TableSkeleton";
+
+type CurrentUser = { id: string, timezone: string, };
+
+// both forms that pick a controller share one query
+const getUsers = cache(getRosteredUserOptions);
+
+async function ManagerOpsPlanForm({event, currentUser}: { event: Event, currentUser: CurrentUser, }) {
+    const users = await getUsers();
+
+    return <Suspense fallback={<FormSkeleton fields={4}/>}>
+                        <ManagerOpsPlanForm event={event} currentUser={currentUser} />
+                    </Suspense>;
+}
+
+async function ManagerPositionRequestForm({event, currentUser}: { event: Event, currentUser: CurrentUser, }) {
+    const users = await getUsers();
+
+    return <Suspense fallback={<FormSkeleton fields={4}/>}>
+                        <ManagerPositionRequestForm event={event} currentUser={currentUser} />
+                    </Suspense>;
+}
+
+async function ManagerPositionsTable({event}: { event: Event, }) {
+    const positions = await getManagerEventPositions(event.id);
+
+    return <EventPositionsTable event={event} positions={positions} />;
+}
 
 export default async function Page({params}: { params: Promise<{ id: string }> }) {
     const session = await verifyPagePermission(isEventStaff);
 
     const {id} = await params;
 
-    const [event, positions, users] = await Promise.all([
-        prisma.event.findUnique({
-            where: {
-                id,
-            },
-        }),
-        getManagerEventPositions(id),
-        getRosteredUserOptions(),
-    ]);
+    const event = await prisma.event.findUnique({
+        where: {
+            id,
+        },
+    });
 
     if (!event) {
         notFound();
@@ -58,7 +86,9 @@ export default async function Page({params}: { params: Promise<{ id: string }> }
                     <Typography variant="h6" gutterBottom>OPS Plan</Typography>
                 </AccordionSummary>
                 <AccordionDetails>
-                    <OpsPlanForm event={event} admin currentUser={currentUser} allUsers={users} />
+                    <Suspense fallback={<FormSkeleton fields={4}/>}>
+                        <ManagerOpsPlanForm event={event} currentUser={currentUser} />
+                    </Suspense>
                 </AccordionDetails>
             </Accordion>
 
@@ -94,11 +124,19 @@ export default async function Page({params}: { params: Promise<{ id: string }> }
                     <Typography variant="h6" gutterBottom>Manually Assign Controller</Typography>
                 </AccordionSummary>
                 <AccordionDetails>
-                    <EventPositionRequestForm event={event} admin currentUser={currentUser} allUsers={users} />
+                    <Suspense fallback={<FormSkeleton fields={4}/>}>
+                        <ManagerPositionRequestForm event={event} currentUser={currentUser} />
+                    </Suspense>
                 </AccordionDetails>
             </Accordion>
 
-            <EventPositionsTable event={event} positions={positions} />
+            <Suspense fallback={(
+                <CardSkeleton title="Controller Positions" titleVariant="h6">
+                    <TableSkeleton rows={8} headers={['Controller', 'Rq Pos', 'Rq Sec Pos', 'Rq Time', 'Notes', 'Fin Pos', 'Fin Time', 'Fin Notes']}/>
+                </CardSkeleton>
+            )}>
+                <ManagerPositionsTable event={event} />
+            </Suspense>
 
             <Accordion>
                 <AccordionSummary expandIcon={<ExpandMore />}>
@@ -106,7 +144,9 @@ export default async function Page({params}: { params: Promise<{ id: string }> }
                 </AccordionSummary>
                 <AccordionDetails>
                     <Paper elevation={2} sx={{ p: 4 }}>
-                        <OpsPlanView eventId={event.id}/>
+                        <Suspense fallback={<FormSkeleton fields={6}/>}>
+                            <OpsPlanView eventId={event.id}/>
+                        </Suspense>
                     </Paper>
                 </AccordionDetails>
             </Accordion>
