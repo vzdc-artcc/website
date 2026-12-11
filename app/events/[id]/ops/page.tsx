@@ -1,6 +1,7 @@
-import prisma from "@/lib/db";
+import {getOpsPlanEvent} from "@/lib/opsPlan";
 import {notFound} from "next/navigation";
-import {Box, Divider, Paper, Typography} from "@mui/material";
+import {Box, Divider, Paper, Skeleton, Typography} from "@mui/material";
+import { Suspense } from "react";
 import OpsPlanView from "@/components/OpsPlan/OpsPlanView";
 import OpsPlanFiles from "@/components/OpsPlan/OpsPlanFiles";
 
@@ -9,22 +10,8 @@ type Params = { params: Promise<{ id: string }> };
 export default async function Page({ params }: Params) {
     const { id } = await params;
 
-    const event = await prisma.event.findUnique({
-        where: { id },
-        select: {
-            id: true,
-            name: true,
-            host: true,
-            start: true,
-            end: true,
-            opsPlanPublished: true,
-            opsFreeText: true,
-            featuredFields: true,
-            featuredFieldConfigs: true,
-            hidden: true,
-            archived: true,
-        },
-    });
+    // OpsPlanView reuses this query
+    const event = await getOpsPlanEvent(id, true);
 
     if (!event) return notFound();
     if (event.hidden || event.archived) return notFound();
@@ -33,10 +20,12 @@ export default async function Page({ params }: Params) {
         return (
             <Box sx={{ px: 2, py: 3 }}>
                 <Paper elevation={2} sx={{ p: 4 }}>
-                    <OpsPlanView eventId={event.id} />
+                    <OpsPlanView eventId={event.id} publishedOnly/>
                     <Divider sx={{ my: 2 }} />
                     <Box sx={{ mt: 3 }}>
-                        <OpsPlanFiles eventId={event.id} />
+                        <Suspense fallback={<Skeleton variant="rounded" height={120} />}>
+                            <OpsPlanFiles eventId={event.id} />
+                        </Suspense>
                     </Box>
                 </Paper>
             </Box>

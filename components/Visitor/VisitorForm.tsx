@@ -4,11 +4,11 @@ import {Checkbox, FormControlLabel, Grid, Stack, TextField, Typography} from "@m
 import {toast} from "react-toastify";
 import {addVisitingApplication} from "@/actions/visitor";
 import {useRouter} from "next/navigation";
-import {User} from "next-auth";
+import type {FormUser} from "@/lib/user";
 import {getRating} from "@/lib/vatsim";
 import VisitorFormSubmitButton from "@/components/Visitor/VisitorFormSubmitButton";
 
-export default function VisitorForm({user}: { user: User, }) {
+export default function VisitorForm({user}: { user: FormUser, }) {
 
     const router = useRouter();
 
@@ -26,7 +26,6 @@ export default function VisitorForm({user}: { user: User, }) {
 
     return (
         (<form action={handleSubmit}>
-            <input type="hidden" name="userId" value={user.id}/>
             <Grid container spacing={2} rowSpacing={4} columns={2}>
                 <Grid
                     size={{

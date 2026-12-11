@@ -1,8 +1,8 @@
 import React from 'react';
-import {CircularProgress} from "@mui/material";
+import FormPageSkeleton from "@/components/Loading/FormPageSkeleton";
 
 export default function Loading() {
     return (
-        <CircularProgress/>
+        <FormPageSkeleton fields={4}/>
     );
 }

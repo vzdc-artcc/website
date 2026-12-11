@@ -1,21 +1,11 @@
 'use client';
 import React, {useState} from 'react';
-import {Lesson, TrainingAppointment} from "@/generated/prisma/browser";
-import {User} from "next-auth";
 import {Visibility} from "@mui/icons-material";
 import {GridActionsCellItem} from "@mui/x-data-grid";
 import {Button, Dialog, DialogActions, DialogContent, DialogContentText, DialogTitle} from "@mui/material";
 import {formatTimezoneDate} from "@/lib/date";
 import TrainingAppointmentDeleteButton from "@/components/TrainingAppointment/TrainingAppointmentDeleteButton";
-
-type TrainingAppointmentWithAll = TrainingAppointment & {
-    student: User,
-    trainer: User,
-    lessons: Lesson[],
-    additionalTrainers: {
-        trainer: User,
-    }[],
-}
+import {getAppointmentEnd, getLessonsDuration, TrainingAppointmentInformation} from "@/lib/training";
 
 export default function TrainingAppointmentInformationDialog({
                                                                  trainingAppointment,
@@ -24,7 +14,7 @@ export default function TrainingAppointmentInformationDialog({
                                                                  isTrainingStaff,
                                                                  timeZone,
                                                              }: {
-    trainingAppointment: TrainingAppointmentWithAll,
+    trainingAppointment: TrainingAppointmentInformation,
     manualOpen?: boolean,
     onClose?: () => void,
     isTrainingStaff: boolean,
@@ -60,9 +50,9 @@ export default function TrainingAppointmentInformationDialog({
                         color={trainingAppointment.doubleBooking ? 'error' : 'textSecondary'}>Environment: {trainingAppointment.doubleBooking ? 'DOUBLE BOOKED' : trainingAppointment.environment || 'PENDING ASSIGNMENT'}</DialogContentText>
                     <br/>
                     <DialogContentText>Start: {formatTimezoneDate(trainingAppointment.start, timeZone)}</DialogContentText>
-                    <DialogContentText>Duration: {trainingAppointment.lessons.map((l) => l.duration).reduce((acc, c) => acc + c, 0)} minutes</DialogContentText>
+                    <DialogContentText>Duration: {getLessonsDuration(trainingAppointment.lessons)} minutes</DialogContentText>
                     <DialogContentText>Estimated
-                        End: {formatTimezoneDate(new Date(trainingAppointment.start.getTime() + trainingAppointment.lessons.map(l => l.duration).reduce((a, b) => a + b, 0) * 60000), timeZone)}</DialogContentText>
+                        End: {formatTimezoneDate(getAppointmentEnd(trainingAppointment.start, trainingAppointment.lessons), timeZone)}</DialogContentText>
                     <br/>
                     <DialogContentText>Preparation
                         Complete: {trainingAppointment.preparationCompleted ? 'YES' : 'NO'}</DialogContentText>

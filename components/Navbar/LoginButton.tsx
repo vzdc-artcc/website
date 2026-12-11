@@ -15,7 +15,7 @@ import {
     MenuItem,
     Typography
 } from "@mui/material";
-import {Session} from "next-auth";
+import {User} from "next-auth";
 import {
     AdminPanelSettings,
     CalendarMonth,
@@ -39,9 +39,13 @@ import {usePathname} from "next/navigation";
 import {refreshAccountData} from "@/actions/user";
 import {toast} from "react-toastify";
 import TeamspeakUidDialog from "@/components/TeamspeakUID/TeamspeakUidDialog";
+import {isEventStaff, isRostered, isStaff, isTrainingStaff, isWebSystemStaff} from "@/lib/roles";
 
-export default function LoginButton({session, sidebar, sidebarButtonClicked, sidebarAdminButtonClicked,}: {
-    session: Session | null,
+// the fields of the logged-in user the navbar shows
+export type NavUser = Pick<User, 'fullName' | 'rating' | 'roles' | 'staffPositions' | 'controllerStatus' | 'teamspeakUid'>;
+
+export default function LoginButton({user, sidebar, sidebarButtonClicked, sidebarAdminButtonClicked,}: {
+    user: NavUser | null,
     sidebar?: boolean,
     sidebarButtonClicked?: () => void,
     sidebarAdminButtonClicked?: () => void,
@@ -55,9 +59,9 @@ export default function LoginButton({session, sidebar, sidebarButtonClicked, sid
     const [accepted, setAccepted] = useState(false);
 
     const handleRefresh = async () => {
-        if (!session) return;
+        if (!user) return;
 
-        const error = await refreshAccountData(session?.user);
+        const error = await refreshAccountData();
         if (error) {
             toast('Error refreshing account information.', {type: 'error'});
             return;
@@ -67,7 +71,7 @@ export default function LoginButton({session, sidebar, sidebarButtonClicked, sid
     }
 
     const handleClick = (e: { currentTarget: HTMLElement | EventTarget | null, }) => {
-        if (!session) {
+        if (!user) {
             setOpenAlert(true);
         } else {
             setDropdownAnchor(e.currentTarget as HTMLElement);
@@ -116,41 +120,41 @@ export default function LoginButton({session, sidebar, sidebarButtonClicked, sid
 
     return (
         <>
-            {session && <TeamspeakUidDialog user={session.user} open={openTeamspeakUidDialog}
+            {user && <TeamspeakUidDialog teamspeakUid={user.teamspeakUid} open={openTeamspeakUidDialog}
                                             onClose={() => setOpenTeamspeakUidDialog(false)}/>}
             {sidebar && <NavSidebarButton icon={<Person/>}
-                                          text={session ? `${session.user.fullName} - ${getRating(session.user.rating)}` : 'Login'}
+                                          text={user ? `${user.fullName} - ${getRating(user.rating)}` : 'Login'}
                                           isSidebar onClick={handleClick}/>}
-            {session && <NavSidebar open={sidebarOpen} title="Account" onClose={() => setSidebarOpen(false)}>
+            {user && <NavSidebar open={sidebarOpen} title="Account" onClose={() => setSidebarOpen(false)}>
                 <Box onClick={() => {
                     setSidebarOpen(false);
                     sidebarButtonClicked && sidebarButtonClicked();
                 }}>
-                    {session.user.roles.length > 0 &&
+                    {isRostered(user) &&
                         <Link href="/profile/overview" style={{textDecoration: 'none', color: 'inherit',}}>
                             <NavSidebarButton icon={<Settings/>} text="Profile"/>
                         </Link>}
-                    {session?.user.roles.some((r) => ["STAFF"].includes(r)) &&
+                    {user && isStaff(user) &&
                         <Link href="/admin/overview" style={{textDecoration: 'none', color: 'inherit',}}
                               onClick={handleAdminLinkClick}>
                             <NavSidebarButton icon={<AdminPanelSettings/>} text="Facility Administration"/>
                         </Link>}
-                    {(session?.user.roles.some((r) => ["WEB_TEAM"].includes(r)) || session?.user.staffPositions.includes("WM")) &&
+                    {user && isWebSystemStaff(user) &&
                         <Link href="/web-system/overview" style={{textDecoration: 'none', color: 'inherit',}}
                               onClick={handleAdminLinkClick}>
                             <NavSidebarButton icon={<Web/>} text="Web System Administration"/>
                         </Link>}
-                    {session?.user.roles.some((r) => ["MENTOR", "INSTRUCTOR", "STAFF"].includes(r)) &&
+                    {user && isTrainingStaff(user) &&
                         <Link href="/training/overview" style={{textDecoration: 'none', color: 'inherit',}}
                               onClick={handleAdminLinkClick}>
                             <NavSidebarButton icon={<Class/>} text="Training Administration"/>
                         </Link>}
-                    {session?.user.roles.some((r) => ["EVENT_STAFF", "STAFF"].includes(r)) &&
+                    {user && isEventStaff(user) &&
                         <Link href="/events/admin/overview" style={{textDecoration: 'none', color: 'inherit',}}
                               onClick={handleAdminLinkClick}>
                         <NavSidebarButton icon={<CalendarMonth />} text="Events Administration"/>
                     </Link>}
-                    {session && <NavSidebarButton icon={<Radio/>} text="TeamSpeak UID" onClick={() => {
+                    {user && <NavSidebarButton icon={<Radio/>} text="TeamSpeak UID" onClick={() => {
                         setOpenTeamspeakUidDialog(true);
                     }}/>}
                     <NavSidebarButton icon={<Refresh/>} text="Refresh VATUSA Account Information"
@@ -159,10 +163,10 @@ export default function LoginButton({session, sidebar, sidebarButtonClicked, sid
                 </Box>
             </NavSidebar>}
             {!sidebar && <NavButton icon={null}
-                                    text={session ? `${session.user.fullName} - ${getRating(session.user.rating)}` : 'Login'}
+                                    text={user ? `${user.fullName} - ${getRating(user.rating)}` : 'Login'}
                                     isDropdown dropdownOpen={!!dropdownAnchor} onClick={handleClick}/>}
             {!sidebar && <NavDropdown open={!!dropdownAnchor} anchorElement={dropdownAnchor} onClose={closeDropdown}>
-                {session?.user.controllerStatus !== "NONE" &&
+                {user && isRostered(user) &&
                     <Link href="/profile/overview" style={{textDecoration: 'none', color: 'inherit',}}>
                     <MenuItem onClick={closeDropdown}>
                         <ListItemIcon>
@@ -171,7 +175,7 @@ export default function LoginButton({session, sidebar, sidebarButtonClicked, sid
                         <ListItemText>Profile</ListItemText>
                     </MenuItem>
                     </Link>}
-                {session?.user.roles.some((r) => ["STAFF"].includes(r)) &&
+                {user && isStaff(user) &&
                     <Link href="/admin/overview" style={{textDecoration: 'none', color: 'inherit',}}>
                         <MenuItem onClick={closeDropdown}>
                             <ListItemIcon>
@@ -180,7 +184,7 @@ export default function LoginButton({session, sidebar, sidebarButtonClicked, sid
                             <ListItemText>Facility Administration</ListItemText>
                         </MenuItem>
                     </Link>}
-                {(session?.user.roles.some((r) => ["WEB_TEAM"].includes(r)) || session?.user.staffPositions.includes("WM")) &&
+                {user && isWebSystemStaff(user) &&
                     <Link href="/web-system/overview" style={{textDecoration: 'none', color: 'inherit',}}>
                         <MenuItem onClick={closeDropdown}>
                             <ListItemIcon>
@@ -189,7 +193,7 @@ export default function LoginButton({session, sidebar, sidebarButtonClicked, sid
                             <ListItemText>Web System Administration</ListItemText>
                         </MenuItem>
                     </Link>}
-                {session?.user.roles.some((r) => ["MENTOR", "INSTRUCTOR", "STAFF"].includes(r)) &&
+                {user && isTrainingStaff(user) &&
                     <Link href="/training/overview" style={{textDecoration: 'none', color: 'inherit',}}>
                         <MenuItem onClick={closeDropdown}>
                             <ListItemIcon>
@@ -198,7 +202,7 @@ export default function LoginButton({session, sidebar, sidebarButtonClicked, sid
                             <ListItemText>Training Administration</ListItemText>
                         </MenuItem>
                     </Link>}
-                {session?.user.roles.some((r) => ["EVENT_STAFF", "STAFF"].includes(r)) &&
+                {user && isEventStaff(user) &&
                 <Link href="/events/admin/overview" style={{textDecoration: 'none', color: 'inherit',}}>
                     <MenuItem onClick={closeDropdown}>
                         <ListItemIcon>
@@ -207,7 +211,7 @@ export default function LoginButton({session, sidebar, sidebarButtonClicked, sid
                         <ListItemText>Events Administration</ListItemText>
                     </MenuItem>
                 </Link>}
-                {session && <MenuItem onClick={() => {
+                {user && <MenuItem onClick={() => {
                     setOpenTeamspeakUidDialog(true);
                     closeDropdown();
                 }}>

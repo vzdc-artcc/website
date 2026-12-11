@@ -7,7 +7,10 @@ import FormSaveButton from "@/components/Form/FormSaveButton";
 import {toast} from "react-toastify";
 import {saveRoles} from "@/actions/role";
 
-export default function RoleForm({user, isWebSystemMember = false}: { user: User, isWebSystemMember?: boolean, }) {
+export default function RoleForm({user, isWebSystemMember = false}: {
+    user: Pick<User, 'id' | 'roles' | 'controllerStatus'>,
+    isWebSystemMember?: boolean,
+}) {
 
     const handleSubmit = async (formData: FormData) => {
         const {errors} = await saveRoles(formData);

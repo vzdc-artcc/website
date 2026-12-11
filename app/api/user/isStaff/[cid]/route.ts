@@ -7,6 +7,9 @@ export async function GET(request: Request, props: { params: Promise<{ cid: stri
         where: {
             cid: params.cid,
         },
+        select: {
+            roles: true,
+        },
     });
 
     return Response.json(user?.roles.includes("STAFF") || false);

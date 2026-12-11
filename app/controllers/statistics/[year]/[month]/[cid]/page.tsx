@@ -1,19 +1,23 @@
 import React from 'react';
 import prisma from "@/lib/db";
-import {getMonth} from "@/lib/date";
+import {getMonth, getMonthRangeUTC, getYearRangeUTC, isValidStatisticsMonth, isValidStatisticsYear} from "@/lib/date";
 import {Card, CardContent, Grid, Typography} from "@mui/material";
 import {getRating} from "@/lib/vatsim";
 import StatisticsTable from "@/components/Statistics/StatisticsTable";
-import {getMonthLog, getTotalHours} from "@/lib/hours";
+import {getFacilityHours, getMonthLogs} from "@/lib/hours";
 import {notFound} from "next/navigation";
 import ControllingSessionsTable from "@/components/Statistics/ControllingSessionsTable";
+import FacilityHoursCards from "@/components/Statistics/FacilityHoursCards";
 
 export default async function Page(props: { params: Promise<{ year: string, month: string, cid: string, }> }) {
     const params = await props.params;
 
     const {year, month, cid} = params;
 
-    if (!Number(year) || Number(year) < 2000 || Number(year) > new Date().getFullYear() || Number(month) < 0 || Number(month) > 11) {
+    // '-' is the whole year
+    const allMonths = month === '-';
+
+    if (!isValidStatisticsYear(Number(year)) || (!allMonths && !isValidStatisticsMonth(Number(month)))) {
         return (
             <Card>
                 <CardContent>
@@ -32,54 +36,57 @@ export default async function Page(props: { params: Promise<{ year: string, mont
                 not: 'NONE',
             },
         },
+        select: {
+            id: true,
+            cid: true,
+            firstName: true,
+            lastName: true,
+            preferredName: true,
+            rating: true,
+        },
     });
 
     if (!user) {
         notFound();
     }
 
-    const logs = await prisma.controllerLogMonth.findMany({
-        where: {
-            year: parseInt(year),
-            month: !isNaN(parseInt(month)) ? parseInt(month) : undefined,
-            log: {
-                user: {
-                    cid,
+    const where = {
+        year: Number(year),
+        month: allMonths ? undefined : Number(month),
+        log: {
+            userId: user.id,
+        },
+    };
+
+    const range = allMonths ? getYearRangeUTC(Number(year)) : getMonthRangeUTC(Number(year), Number(month));
+
+    const [totalHours, monthLog, positionsWorked] = await Promise.all([
+        getFacilityHours(where),
+        allMonths ? getMonthLogs(where) : [],
+        prisma.controllerPosition.findMany({
+            where: {
+                log: {
+                    userId: user.id,
+                },
+                start: {
+                    gte: range.start,
+                    lt: range.end,
                 },
             },
-        },
-        include: {
-            log: {
-                include: {
-                    user: true
-                }
-            }
-        }
-    });
-
-    const positionsWorked = await prisma.controllerPosition.findMany({
-        where: {
-            log: {
-                user: {
-                    cid,
-                },
+            select: {
+                id: true,
+                position: true,
+                start: true,
+                end: true,
             },
-            start: {
-                gte: new Date(parseInt(year), isNaN(parseInt(month)) ? 0 : parseInt(month), 1),
-                lt: new Date(parseInt(year), isNaN(parseInt(month)) ? 11 : parseInt(month) + 1, 1),
+            orderBy: {
+                start: 'desc',
             },
-        },
-        orderBy: {
-            start: 'desc',
-        },
-    });
-
-    const totalHours = getTotalHours(logs);
-
-    const monthLog = getMonthLog(logs);
+        }),
+    ]);
 
     return (
-        (<Grid container columns={30} spacing={2}>
+        <Grid container columns={30} spacing={2}>
             <Grid size={30}>
                 <Card>
                     <CardContent>
@@ -88,89 +95,11 @@ export default async function Page(props: { params: Promise<{ year: string, mont
                         <Typography
                             variant="body2">{user.preferredName && `${user.firstName} ${user.lastName}`}</Typography>
                         <Typography>{getRating(user.rating)} • {user.cid}</Typography>
-                        <Typography>{parseInt(month) >= 0 && `${getMonth(parseInt(month))}, `}{year} Statistics</Typography>
+                        <Typography>{!allMonths && `${getMonth(Number(month))}, `}{year} Statistics</Typography>
                     </CardContent>
                 </Card>
             </Grid>
-            <Grid
-                size={{
-                    xs: 30,
-                    sm: 15,
-                    md: 5
-                }}>
-                <Card>
-                    <CardContent>
-                        <Typography>Delivery Hours</Typography>
-                        <Typography variant="h6">{totalHours.deliveryHours.toPrecision(3)} hours</Typography>
-                    </CardContent>
-                </Card>
-            </Grid>
-            <Grid
-                size={{
-                    xs: 30,
-                    sm: 15,
-                    md: 5
-                }}>
-                <Card>
-                    <CardContent>
-                        <Typography>Ground Hours</Typography>
-                        <Typography variant="h6">{totalHours.groundHours.toPrecision(3)} hours</Typography>
-                    </CardContent>
-                </Card>
-            </Grid>
-            <Grid
-                size={{
-                    xs: 30,
-                    sm: 15,
-                    md: 5
-                }}>
-                <Card>
-                    <CardContent>
-                        <Typography>Tower Hours</Typography>
-                        <Typography variant="h6">{totalHours.towerHours.toPrecision(3)} hours</Typography>
-                    </CardContent>
-                </Card>
-            </Grid>
-            <Grid
-                size={{
-                    xs: 30,
-                    sm: 15,
-                    md: 5
-                }}>
-                <Card>
-                    <CardContent>
-                        <Typography>TRACON Hours</Typography>
-                        <Typography variant="h6">{totalHours.approachHours.toPrecision(3)} hours</Typography>
-                    </CardContent>
-                </Card>
-            </Grid>
-            <Grid
-                size={{
-                    xs: 30,
-                    sm: 15,
-                    md: 5
-                }}>
-                <Card>
-                    <CardContent>
-                        <Typography>Center Hours</Typography>
-                        <Typography variant="h6">{totalHours.centerHours.toPrecision(3)} hours</Typography>
-                    </CardContent>
-                </Card>
-            </Grid>
-            <Grid
-                size={{
-                    xs: 30,
-                    sm: 15,
-                    md: 5
-                }}>
-                <Card>
-                    <CardContent>
-                        <Typography>Total Hours</Typography>
-                        <Typography
-                            variant="h6">{(totalHours.deliveryHours + totalHours.groundHours + totalHours.towerHours + totalHours.approachHours + totalHours.centerHours).toPrecision(3)} hours</Typography>
-                    </CardContent>
-                </Card>
-            </Grid>
+            <FacilityHoursCards hours={totalHours}/>
             <Grid size={30}>
                 <Card>
                     <CardContent>
@@ -179,14 +108,14 @@ export default async function Page(props: { params: Promise<{ year: string, mont
                     </CardContent>
                 </Card>
             </Grid>
-            {isNaN(parseInt(month)) && <Grid size={30}>
+            {allMonths && <Grid size={30}>
                 <Card>
                     <CardContent>
                         <Typography variant="h6">Monthly Totals</Typography>
-                        <StatisticsTable heading="Month" logs={monthLog.filter((log) => !!log)}/>
+                        <StatisticsTable heading="Month" logs={monthLog}/>
                     </CardContent>
                 </Card>
             </Grid>}
-        </Grid>)
+        </Grid>
     );
 }

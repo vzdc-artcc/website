@@ -1,16 +1,16 @@
 'use client';
 import React, {useState} from 'react';
-import {User} from "next-auth";
 import Form from "next/form";
 import {Autocomplete, Stack, TextField} from "@mui/material";
 import {useRouter} from "next/navigation";
 import FormSaveButton from "@/components/Form/FormSaveButton";
 import {manualCreateOtsRec} from "@/actions/ots";
 import {toast} from "react-toastify";
+import type {UserOption} from "@/lib/user";
 
-export default function OtsRecommendationForm({allStudents}: { allStudents: User[], }) {
+export default function OtsRecommendationForm({allStudents}: { allStudents: UserOption[], }) {
 
-    const [selectedStudent, setSelectedStudent] = useState<User | null>(null);
+    const [selectedStudent, setSelectedStudent] = useState<UserOption | null>(null);
     const [notes, setNotes] = useState<string>('');
     const router = useRouter();
 
@@ -20,7 +20,13 @@ export default function OtsRecommendationForm({allStudents}: { allStudents: User
             return;
         }
 
-        await manualCreateOtsRec(selectedStudent, notes);
+        const {errors} = await manualCreateOtsRec(selectedStudent.id, notes);
+
+        if (errors) {
+            toast.error(errors.map((e) => e.message).join('. '));
+            return;
+        }
+
         toast.success('OTS Recommendation created successfully.');
         router.push('/training/ots');
     }

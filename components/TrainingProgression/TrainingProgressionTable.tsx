@@ -24,7 +24,7 @@ export default function TrainingProgressionTable({ allowEdit = false }: { allowE
             type: 'number',
             flex: 1,
             headerName: 'Steps',
-            renderCell: (params) => params.row.steps.length,
+            renderCell: (params) => params.row._count.steps,
             filterOperators: [...equalsOnlyFilterOperator, ...containsOnlyFilterOperator],
         },
         {
@@ -32,7 +32,7 @@ export default function TrainingProgressionTable({ allowEdit = false }: { allowE
             type: 'number',
             flex: 1,
             headerName: 'Students',
-            renderCell: (params) => params.row.students.length,
+            renderCell: (params) => params.row._count.students,
             filterOperators: [...equalsOnlyFilterOperator, ...containsOnlyFilterOperator],
         },
         {
@@ -68,34 +68,30 @@ export default function TrainingProgressionTable({ allowEdit = false }: { allowE
             headerName: 'Actions',
             flex: 1,
             getActions: (params) => [
-                <Tooltip title="View Training Progression" key={`${params.row.id}-view`}>
+                <Tooltip title="View Training Progression" key="view">
                     <GridActionsCellItem
-                        key={params.row.id}
-                        icon={<Visibility />}
+                        icon={<Visibility/>}
                         label="View Training Progression"
                         onClick={() => router.push(`/training/progressions/${params.row.id}`)}
                     />
                 </Tooltip>,
-                allowEdit ? (
-                    <Tooltip title="Progression Steps" key={`${params.row.id}-steps`}>
+                ...(allowEdit ? [
+                    <Tooltip title="Progression Steps" key="steps">
                         <GridActionsCellItem
-                            icon={<Layers />}
+                            icon={<Layers/>}
                             label="Progression Steps"
                             onClick={() => router.push(`/training/progressions/${params.row.id}/edit/steps`)}
                         />
-                    </Tooltip>
-                ) : <></>,
-                allowEdit ? (
-                    <Tooltip title="Edit" key={`${params.row.id}-edit`}>
+                    </Tooltip>,
+                    <Tooltip title="Edit" key="edit">
                         <GridActionsCellItem
-                            icon={<Edit />}
+                            icon={<Edit/>}
                             label="Edit"
                             onClick={() => router.push(`/training/progressions/${params.row.id}/edit`)}
                         />
-                    </Tooltip>
-                ) : <></>,
-                allowEdit ? <TrainingProgressionDeleteButton trainingProgression={params.row}
-                                                             key={`${params.row.id}-delete`}/> : <></>,
+                    </Tooltip>,
+                    <TrainingProgressionDeleteButton trainingProgression={params.row} key="delete"/>,
+                ] : []),
             ],
         },
     ];

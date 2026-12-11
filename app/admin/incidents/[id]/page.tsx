@@ -17,9 +17,22 @@ export default async function Page(props: { params: Promise<{ id: string }> }) {
             id,
         },
         include: {
-            reportee: true,
-            reporter: true,
-        }
+            reportee: {
+                select: {
+                    cid: true,
+                    firstName: true,
+                    lastName: true,
+                },
+            },
+            reporter: {
+                select: {
+                    cid: true,
+                    firstName: true,
+                    lastName: true,
+                    email: true,
+                },
+            },
+        },
     });
 
     if (!incident) {
@@ -90,7 +103,7 @@ export default async function Page(props: { params: Promise<{ id: string }> }) {
                         <Typography>{incident.reason}</Typography>
                     </Grid>
                     {!incident.closed && <Grid size={2}>
-                        <IncidentCloseButton incident={incident}/>
+                        <IncidentCloseButton incidentId={incident.id}/>
                     </Grid>}
                 </Grid>
             </CardContent>

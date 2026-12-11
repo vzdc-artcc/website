@@ -1,29 +1,15 @@
 'use client';
-import React, {useState} from 'react';
-import {Delete} from "@mui/icons-material";
-import {IconButton} from "@mui/material";
+import React from 'react';
 import {deleteCertificationType} from "@/actions/certificationTypes";
-import {toast} from "react-toastify";
-import {CertificationType} from "@/generated/prisma/browser";
+import ConfirmDeleteButton from "@/components/Form/ConfirmDeleteButton";
 
-export default function CertificationTypeDeleteButton({certificationType}: { certificationType: CertificationType }) {
-
-    const [clicked, setClicked] = useState(false);
-
-    const handleClick = async () => {
-        if (clicked) {
-            await deleteCertificationType(certificationType.id);
-            toast(`Certification type '${certificationType.name}' deleted successfully!`, {type: 'success'});
-        } else {
-            toast(`Deleting '${certificationType.name}' will remove this certification from ALL controllers and remove all solo endorsements.  Click again to confirm.`, {type: 'warning'});
-            setClicked(true);
-        }
-
-    }
-
+export default function CertificationTypeDeleteButton({certificationType}: {
+    certificationType: { id: string, name: string, },
+}) {
     return (
-        <IconButton onClick={handleClick}>
-            {clicked ? <Delete color="warning"/> : <Delete/>}
-        </IconButton>
+        <ConfirmDeleteButton variant="icon" label="Delete Certification Type"
+                             warningMessage={`Deleting '${certificationType.name}' will remove this certification from ALL controllers and remove all solo endorsements.  Click again to confirm.`}
+                             successMessage={`Certification type '${certificationType.name}' deleted successfully!`}
+                             onDelete={() => deleteCertificationType(certificationType.id)}/>
     );
 }

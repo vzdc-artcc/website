@@ -1,93 +1,90 @@
 'use client';
-import React, {useCallback, useEffect} from 'react';
-import {Lesson, LessonRubricCell, LessonRubricCriteria, RubricCriteraScore} from "@/generated/prisma/browser";
+import React, {useRef, useState} from 'react';
+import {Lesson} from "@/generated/prisma/browser";
 import {Alert, Autocomplete, Button, CircularProgress, Grid, TextField} from "@mui/material";
-import LessonRubricGridInteractive from "@/components/Lesson/LessonRubricGridInteractive";
+import LessonRubricGridInteractive, {CriteriaWithCells} from "@/components/Lesson/LessonRubricGridInteractive";
 import {getCriteriaForLesson} from "@/actions/trainingSessionFormHelper";
 import {toast} from "react-toastify";
 import {Check} from "@mui/icons-material";
 
-export default function TrainingTicketForm({
-                                               allLessons,
-                                               lesson,
-                                               scores,
-                                               onSubmit
-                                           }: {
-    allLessons: Lesson[],
-    lesson?: Lesson,
-    scores?: RubricCriteraScore[],
-    onSubmit: (lesson: Lesson, scores: RubricCriteraScore[]) => boolean
+export type TicketLesson = Pick<Lesson, 'id' | 'identifier' | 'name'>;
+
+export type TicketScore = {
+    criteriaId: string,
+    cellId: string,
+    passed: boolean,
+};
+
+export default function TrainingTicketForm({allLessons, lesson, criteria: initialCriteria, scores, onSubmit}: {
+    allLessons: TicketLesson[],
+    lesson?: TicketLesson,
+    criteria?: CriteriaWithCells[],
+    scores?: TicketScore[],
+    onSubmit: (lesson: TicketLesson, criteria: CriteriaWithCells[], scores: TicketScore[]) => boolean
 }) {
 
-    const [selectedLesson, setSelectedLesson] = React.useState<Lesson | null>(lesson || null);
-    const [criteria, setCriteria] = React.useState<LessonRubricCriteria[]>();
-    const [cells, setCells] = React.useState<LessonRubricCell[]>();
-    const [rubricScores, setRubricScores] = React.useState<RubricCriteraScore[]>(scores || []);
+    const [selectedLesson, setSelectedLesson] = useState<TicketLesson | null>(lesson || null);
+    const [criteria, setCriteria] = useState<CriteriaWithCells[] | undefined>(initialCriteria);
+    const [rubricScores, setRubricScores] = useState<TicketScore[]>(scores || []);
+    const requestedLessonId = useRef<string>(undefined);
 
-    const getCriteria = useCallback(async (lessonId: string) => {
-        const {criteria, cells} = await getCriteriaForLesson(lessonId);
-        setCriteria(criteria);
-        setCells(cells);
-    }, []);
+    const selectLesson = async (newLesson: TicketLesson | null) => {
+        setSelectedLesson(newLesson);
+        setCriteria(undefined);
+        setRubricScores([]);
+        requestedLessonId.current = newLesson?.id;
 
-    const handleSubmit = async () => {
-        if (!selectedLesson || !criteria || !cells) {
-            toast('Please select a lesson', {type: 'error'});
-            return;
-        }
-        const success = onSubmit(selectedLesson, rubricScores.length !== criteria.length ?
-            criteria.map((criterion) => {
-                return {
-                    id: '',
-                    criteriaId: criterion.id,
-                    cellId: cells.find((cell) => cell.criteriaId === criterion.id && cell.points === 0)?.id || '',
-                    trainingTicketId: null,
-                    passed: false,
-                };
-            }) : rubricScores);
-        if (success && !scores) {
-            setRubricScores([]);
-            setSelectedLesson(null);
-            setCriteria(undefined);
-            setCells(undefined);
+        if (!newLesson) return;
+
+        const newCriteria = await getCriteriaForLesson(newLesson.id);
+
+        // ignore the criteria of a lesson that was changed again while it was loading
+        if (requestedLessonId.current === newLesson.id) {
+            setCriteria(newCriteria);
         }
     }
 
-    useEffect(() => {
-        if (selectedLesson) {
-            getCriteria(selectedLesson.id).then();
+    const handleSubmit = () => {
+        if (!selectedLesson || !criteria) {
+            toast('Please select a lesson', {type: 'error'});
+            return;
         }
-    }, [getCriteria, selectedLesson]);
+        const success = onSubmit(selectedLesson, criteria, rubricScores.length !== criteria.length ?
+            criteria.map((criterion) => ({
+                criteriaId: criterion.id,
+                cellId: criterion.cells.find((cell) => cell.points === 0)?.id || '',
+                passed: false,
+            })) : rubricScores);
+        if (success && !scores) {
+            selectLesson(null).then();
+        }
+    }
 
     return (
-        (<Grid container columns={2} spacing={2}>
-            <Grid
-                size={2}>
+        <Grid container columns={2} spacing={2}>
+            <Grid size={2}>
                 <Autocomplete
                     disabled={!!scores}
                     options={allLessons}
                     getOptionLabel={(option) => `${option.identifier} - ${option.name}`}
                     value={selectedLesson}
                     onChange={(event, newValue) => {
-                        setSelectedLesson(newValue);
+                        selectLesson(newValue).then();
                     }}
                     renderInput={(params) => <TextField {...params} label="Lesson (search name or identifier)"/>}
                 />
             </Grid>
             <Grid size={2}>
-                {selectedLesson && (!criteria || !cells) && <CircularProgress/>}
-                {criteria && cells && <LessonRubricGridInteractive criteria={criteria} cells={cells} scores={scores}
-                                                                   updateScores={(scores) => {
-                                                                       setRubricScores(Object.keys(scores).map((criteriaId) => {
-                                                                           return {
-                                                                               id: '',
-                                                                               criteriaId,
-                                                                               cellId: cells.find((cell) => cell.criteriaId === criteriaId && cell.points === scores[criteriaId])?.id || '',
-                                                                               trainingTicketId: null,
-                                                                               passed: scores[criteriaId] >= (criteria.find((c) => c.id === criteriaId)?.passing || 0),
-                                                                           }
-                                                                       }));
-                                                                   }}/>}
+                {selectedLesson && !criteria && <CircularProgress/>}
+                {selectedLesson && criteria &&
+                    <LessonRubricGridInteractive key={selectedLesson.id} criteria={criteria} scores={scores}
+                                                 updateScores={(scores) => {
+                                                     setRubricScores(criteria.map((criterion) => ({
+                                                         criteriaId: criterion.id,
+                                                         cellId: criterion.cells.find((cell) => cell.points === scores[criterion.id])?.id || '',
+                                                         passed: scores[criterion.id] >= criterion.passing,
+                                                     })));
+                                                 }}/>}
             </Grid>
             <Grid size={2}>
                 <Button variant="contained" onClick={handleSubmit} startIcon={<Check/>}>Save Ticket</Button>
@@ -98,7 +95,7 @@ export default function TrainingTicketForm({
                     saved, the ticket will be re-scored with the new criteria.
                 </Alert>
             </Grid>
-        </Grid>)
+        </Grid>
     );
 
 }

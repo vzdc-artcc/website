@@ -1,52 +1,54 @@
 import React from 'react';
 import prisma from "@/lib/db";
-import {Alert} from "@mui/material";
-import {getServerSession} from "next-auth";
-import {authOptions} from "@/auth/auth";
+import {Alert, Skeleton} from "@mui/material";
+import {getSession, isSeniorStaff} from "@/lib/permissions";
 import StaffTasksSidebarWrapper from "@/components/Admin/StaffTasksSidebarWrapper";
 
 export default async function StaffTasksAlert() {
 
-    const session = await getServerSession(authOptions);
+    const session = await getSession();
 
-    if (!session?.user || !session.user.staffPositions.some(pos => ['ATM', 'DATM', 'TA', 'WM'].includes(pos)
-    )) {
+    if (!session?.user || !isSeniorStaff(session.user)) {
         return <></>;
     }
 
-    const pendingVisitorApplications = await prisma.visitorApplication.count({
-        where: {
-            status: "PENDING",
-        },
-    });
-
-    const pendingFeedback = await prisma.feedback.count({
-        where: {
-            status: "PENDING",
-        },
-    });
-
-    const activeIncidentReports = await prisma.incidentReport.count({
-        where: {
-            closed: false,
-        },
-    });
-
-    const pendingLoas = await prisma.lOA.count({
-        where: {
-            status: "PENDING",
-        },
-    });
+    const [
+        pendingVisitorApplications,
+        pendingFeedback,
+        activeIncidentReports,
+        pendingLoas,
+        trainingReleaseRequests,
+        pendingOtsRecs,
+    ] = await Promise.all([
+        prisma.visitorApplication.count({
+            where: {
+                status: "PENDING",
+            },
+        }),
+        prisma.feedback.count({
+            where: {
+                status: "PENDING",
+            },
+        }),
+        prisma.incidentReport.count({
+            where: {
+                closed: false,
+            },
+        }),
+        prisma.lOA.count({
+            where: {
+                status: "PENDING",
+            },
+        }),
+        prisma.trainerReleaseRequest.count(),
+        prisma.otsRecommendation.count({
+            where: {
+                assignedInstructorId: null,
+            },
+        }),
+    ]);
 
     const pendingAdminTasks = pendingVisitorApplications + pendingFeedback + activeIncidentReports + pendingLoas;
-
-    const trainingReleaseRequests = await prisma.trainerReleaseRequest.count();
-
-    const pendingOtsRecs = await prisma.otsRecommendation.count({
-        where: {
-            assignedInstructorId: null,
-        },
-    });
 
     const pendingTrainingTasks = trainingReleaseRequests + pendingOtsRecs;
 
@@ -62,6 +64,15 @@ export default async function StaffTasksAlert() {
                     There {pendingTrainingTasks == 1 ? 'is' : 'are'} currently <b>{pendingTrainingTasks} pending TA
                     task{pendingTrainingTasks == 1 ? '' : 's'}</b> under Training Administration.
                 </Alert>}
+        </StaffTasksSidebarWrapper>
+    );
+}
+
+// the same height as one alert, so the page below does not move when the alert arrives
+export function StaffTasksAlertSkeleton() {
+    return (
+        <StaffTasksSidebarWrapper>
+            <Skeleton variant="rounded" height={48} sx={{my: 1,}}/>
         </StaffTasksSidebarWrapper>
     );
 }

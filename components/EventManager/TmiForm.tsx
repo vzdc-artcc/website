@@ -21,13 +21,12 @@ import SaveIcon from "@mui/icons-material/Save";
 import Form from "next/form";
 import {toast} from "react-toastify";
 import FormSaveButton from "@/components/Form/FormSaveButton";
-import {Event, EventPosition, TmiCategory, User} from "@/generated/prisma/browser";
+import {Event, EventPosition, TmiCategory} from "@/generated/prisma/browser";
 import {addTmi, deleteTmi, fetchTmis, updateTmi} from "@/actions/tmi";
 import TmiDeleteButton from "@/components/EventManager/TmiDeleteButton";
 
 type Props = {
     admin?: boolean;
-    currentUser: User;
     event: Event;
     eventPosition?: EventPosition | null;
 };

@@ -1,35 +1,16 @@
 'use client';
-import React, {useState} from 'react';
+import React from 'react';
 import {TrainingProgressionStep} from "@/generated/prisma/browser";
-import {toast} from "react-toastify";
-import {Tooltip} from "@mui/material";
-import {Delete} from "@mui/icons-material";
-import {GridActionsCellItem} from "@mui/x-data-grid";
 import {deleteTrainingProgressionStep} from "@/actions/trainingProgressionStep";
+import ConfirmDeleteButton from "@/components/Form/ConfirmDeleteButton";
 
 export default function TrainingProgressionStepDeleteButton({trainingProgressionStep}: {
-    trainingProgressionStep: TrainingProgressionStep,
+    trainingProgressionStep: Pick<TrainingProgressionStep, 'id'>,
 }) {
-    const [clicked, setClicked] = useState(false);
-
-    const handleClick = async () => {
-        if (clicked) {
-            await deleteTrainingProgressionStep(trainingProgressionStep.id);
-            toast(`Training progression step deleted successfully!`, {type: 'success'});
-        } else {
-            toast(`Deleting this remove it from all students and progressions.  Click again to confirm.`, {type: 'warning'});
-            setClicked(true);
-        }
-
-    }
-
     return (
-        <Tooltip title="Delete Training Progression Step">
-            <GridActionsCellItem
-                icon={<Delete color={clicked ? "warning" : "inherit"}/>}
-                label="Delete Training Progression Step"
-                onClick={handleClick}
-            />
-        </Tooltip>
+        <ConfirmDeleteButton label="Delete Training Progression Step"
+                             warningMessage="Deleting this removes the step from the progression for all students.  Click again to confirm."
+                             successMessage="Training progression step deleted successfully!"
+                             onDelete={() => deleteTrainingProgressionStep(trainingProgressionStep.id)}/>
     );
 }

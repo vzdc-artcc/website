@@ -4,10 +4,7 @@ import {sendTrainingAppointmentWarningEmail} from "@/actions/mail/trainingAppoin
 import {User} from "next-auth";
 import {verifyUpdaterKey} from "@/lib/update";
 import {NextRequest} from "next/server";
-
-const TRAINING_ENVIRONMENTS = process.env.TRAINING_ENVIRONMENTS?.split(",") || ["ERR-CONFIG"];
-const BUFFER_TIME = Number(process.env.BUFFER_TIME) || 15; // in minutes
-// const oneWeekInMS = 7 * 24 * 60 * 60 * 1000;
+import {BUFFER_TIME, getAppointmentEnd, TRAINING_ENVIRONMENTS} from "@/lib/training";
 
 export async function GET(req: NextRequest) {
 
@@ -15,116 +12,7 @@ export async function GET(req: NextRequest) {
         return new Response('Unauthorized', {status: 401});
     }
 
-    const yesterday = new Date();
-    yesterday.setTime(yesterday.getTime() - (24 * 60 * 60 * 1000)); // 24 hours ago
-
-    const appointments = await prisma.trainingAppointment.findMany({
-        where: {
-            start: {
-                gte: yesterday,
-            },
-        },
-        include: {
-            lessons: true,
-        },
-        orderBy: {
-            start: 'asc',
-        },
-    });
-
-    const appointmentDetails: {
-        id: string,
-        start: Date,
-        duration: number,
-        environment?: string,
-        liveTraining: boolean,
-        classroomTraining: boolean,
-    }[] = appointments.map((appointment) => {
-        const duration = appointment.lessons.map(l => l.duration).reduce((a, b) => a + b, 0);
-        return {
-            id: appointment.id,
-            start: appointment.start,
-            duration,
-            environment: appointment.environment || undefined,
-            liveTraining: appointment.lessons.every(lesson => lesson.location === 1),
-            classroomTraining: appointment.lessons.every(lesson => lesson.location === 0),
-        };
-    });
-
-    const previousAssignments: string[] = [];
-
-    const appointmentUpdateDetails: {
-        id: string,
-        environment: string,
-        doubleBooking: boolean,
-    }[] = []
-
-    for (const appointment of appointmentDetails) {
-
-        if (appointment.start < new Date()) {
-            continue;
-        }
-
-        if (appointment.liveTraining) {
-            appointmentUpdateDetails.push({
-                id: appointment.id,
-                environment: "LIVE",
-                doubleBooking: false,
-            });
-
-            continue;
-        } else if (appointment.classroomTraining) {
-            appointmentUpdateDetails.push({
-                id: appointment.id,
-                environment: "CLASSROOM",
-                doubleBooking: false,
-            });
-
-            continue;
-        }
-
-        let environmentIdx = 0;
-        let environmentAppointment = appointmentDetails.find((a) => a.id === previousAssignments[environmentIdx]);
-        let environmentAppointmentEndTime = environmentAppointment ? new Date(environmentAppointment.start.getTime() + ((environmentAppointment.duration + BUFFER_TIME) * 60 * 1000)) : undefined;
-
-        while (environmentAppointment && environmentAppointmentEndTime && appointment.start < environmentAppointmentEndTime) {
-            environmentIdx++;
-            environmentAppointment = appointmentDetails.find((a) => a.id === previousAssignments[environmentIdx]);
-            environmentAppointmentEndTime = environmentAppointment ? new Date(environmentAppointment.start.getTime() + ((environmentAppointment.duration + BUFFER_TIME) * 60 * 1000)) : undefined;
-        }
-
-        if (environmentIdx >= TRAINING_ENVIRONMENTS.length) {
-            appointmentUpdateDetails.push({
-                id: appointment.id,
-                environment: "DOUBLE_BOOKED",
-                doubleBooking: true,
-            });
-            continue;
-        }
-
-        appointmentUpdateDetails.push({
-            id: appointment.id,
-            environment: TRAINING_ENVIRONMENTS[environmentIdx],
-            doubleBooking: false,
-        });
-
-        previousAssignments[environmentIdx] = appointment.id;
-
-    }
-
-    for (const appointment of appointmentUpdateDetails) {
-        await prisma.trainingAppointment.update({
-            where: {
-                id: appointment.id,
-            },
-            data: {
-                environment: appointment.environment,
-                doubleBooking: appointment.doubleBooking,
-            },
-        });
-    }
-
-    // await deleteOldTrainingAppointments();
+    await assignEnvironments();
 
     await sendTrainingAppointmentWarningEmails();
 
@@ -133,14 +21,90 @@ export async function GET(req: NextRequest) {
     return Response.json({ok: true,});
 }
 
+const assignEnvironments = async () => {
+    const now = new Date();
+    const yesterday = new Date(now.getTime() - (24 * 60 * 60 * 1000));
+
+    const appointments = await prisma.trainingAppointment.findMany({
+        where: {
+            start: {
+                gte: yesterday,
+            },
+        },
+        select: {
+            id: true,
+            start: true,
+            environment: true,
+            doubleBooking: true,
+            lessons: {
+                select: {
+                    duration: true,
+                    location: true,
+                },
+            },
+        },
+        orderBy: {
+            start: 'asc',
+        },
+    });
+
+    // the time each sweatbox is busy until (including the buffer between sessions)
+    const environmentBusyUntil: (Date | undefined)[] = TRAINING_ENVIRONMENTS.map(() => undefined);
+    const getBusyUntil = (appointment: typeof appointments[number]) => new Date(getAppointmentEnd(appointment.start, appointment.lessons).getTime() + BUFFER_TIME * 60 * 1000);
+
+    const updates: { id: string, environment: string, doubleBooking: boolean, }[] = [];
+
+    for (const appointment of appointments) {
+        const environmentIdx = TRAINING_ENVIRONMENTS.indexOf(appointment.environment || '');
+
+        // appointments that already started keep their sweatbox until they are over
+        if (appointment.start < now) {
+            if (environmentIdx >= 0) {
+                environmentBusyUntil[environmentIdx] = getBusyUntil(appointment);
+            }
+            continue;
+        }
+
+        let environment: string;
+
+        if (appointment.lessons.length > 0 && appointment.lessons.every((lesson) => lesson.location === 1)) {
+            environment = "LIVE";
+        } else if (appointment.lessons.length > 0 && appointment.lessons.every((lesson) => lesson.location === 0)) {
+            environment = "CLASSROOM";
+        } else {
+            const freeIdx = environmentBusyUntil.findIndex((busyUntil) => !busyUntil || appointment.start >= busyUntil);
+
+            if (freeIdx >= 0) {
+                environmentBusyUntil[freeIdx] = getBusyUntil(appointment);
+            }
+
+            environment = freeIdx >= 0 ? TRAINING_ENVIRONMENTS[freeIdx] : "DOUBLE_BOOKED";
+        }
+
+        const doubleBooking = environment === "DOUBLE_BOOKED";
+
+        if (appointment.environment !== environment || appointment.doubleBooking !== doubleBooking) {
+            updates.push({id: appointment.id, environment, doubleBooking});
+        }
+    }
+
+    await prisma.$transaction(updates.map(({id, ...data}) => prisma.trainingAppointment.update({
+        where: {
+            id,
+        },
+        data,
+    })));
+}
+
 const sendTrainingAppointmentWarningEmails = async () => {
     const now = new Date();
-    now.setTime(now.getTime() + (1000 * 60 * 60 * 12)); // 12 hours from now
+    const in12Hours = new Date(now.getTime() + (1000 * 60 * 60 * 12));
+
     const trainingAppointments = await prisma.trainingAppointment.findMany({
         where: {
             start: {
-                gte: new Date(),
-                lte: now,
+                gte: now,
+                lte: in12Hours,
             },
             warningEmailSent: false,
         },
@@ -150,45 +114,21 @@ const sendTrainingAppointmentWarningEmails = async () => {
         },
     });
 
-    await Promise.all(trainingAppointments.map(async (trainingAppointment) => {
-        try {
-            sendTrainingAppointmentWarningEmail(trainingAppointment, trainingAppointment.student as User, trainingAppointment.trainer as User).then();
-            await prisma.trainingAppointment.update({
-                where: {
-                    id: trainingAppointment.id,
-                },
-                data: {
-                    warningEmailSent: true,
-                },
-            });
-        } catch (error) {
-            console.error(error);
-        }
+    const results = await Promise.allSettled(trainingAppointments.map((trainingAppointment) => {
+        return sendTrainingAppointmentWarningEmail(trainingAppointment, trainingAppointment.student as User, trainingAppointment.trainer as User);
     }));
-}
 
-// const deleteOldTrainingAppointments = async () => {
-//     const now = new Date();
-//
-//     const trainingAppointments = await prisma.trainingAppointment.findMany({
-//         include: {
-//             lessons: true,
-//         },
-//     });
-//
-//     for (const appointment of trainingAppointments) {
-//         const totalLessonDurationInMs = appointment.lessons
-//             .map((lesson) => lesson.duration * 60 * 1000) // Convert minutes to milliseconds
-//             .reduce((acc, curr) => acc + curr, 0);
-//
-//         const endTime = new Date(appointment.start.getTime() + totalLessonDurationInMs + oneWeekInMS);
-//
-//         if (endTime <= now) {
-//             await prisma.trainingAppointment.delete({
-//                 where: {
-//                     id: appointment.id,
-//                 },
-//             });
-//         }
-//     }
-// };
+    results.filter((result) => result.status === 'rejected').forEach((result) => console.error(result.reason));
+
+    // appointments whose email failed are tried again on the next run
+    await prisma.trainingAppointment.updateMany({
+        where: {
+            id: {
+                in: trainingAppointments.filter((_, idx) => results[idx].status === 'fulfilled').map((ta) => ta.id),
+            },
+        },
+        data: {
+            warningEmailSent: true,
+        },
+    });
+}

@@ -1,26 +1,35 @@
 import 'server-only';
 
-export const getOperatingInitials = async (firstName: string, lastName: string, otherInitials: string[]): Promise<string> => {
-    let initials = `${firstName.charAt(0)}${lastName.charAt(0)}`.toUpperCase();
+const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
 
-    while (otherInitials.includes(initials)) {
-        initials = generateRandomInitials(firstName, lastName);
+// the controller's own initials when they are free, otherwise a random pair that keeps one of them,
+// otherwise any free pair
+export const getOperatingInitials = async (firstName: string, lastName: string, otherInitials: string[]): Promise<string> => {
+    const taken = new Set(otherInitials);
+    const first = firstName.charAt(0).toUpperCase();
+    const last = lastName.charAt(0).toUpperCase();
+
+    const preferred = `${first}${last}`;
+    if (!taken.has(preferred)) {
+        return preferred;
     }
 
-    return initials;
+    const keepOne = shuffle([...LETTERS].flatMap((letter) => [`${first}${letter}`, `${letter}${last}`]))
+        .find((initials) => !taken.has(initials));
+    if (keepOne) {
+        return keepOne;
+    }
+
+    const anyPair = shuffle([...LETTERS].flatMap((a) => [...LETTERS].map((b) => `${a}${b}`)))
+        .find((initials) => !taken.has(initials));
+
+    return anyPair || preferred;
 }
 
-const generateRandomInitials = (firstName: string, lastName: string): string => {
-    const characters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
-    
-    // Randomly decide whether to keep first name initial or last name initial
-    const keepFirst = Math.random() < 0.5;
-    
-    if (keepFirst) {
-        // Keep first name initial, randomize last
-        return `${firstName.charAt(0).toUpperCase()}${characters.charAt(Math.floor(Math.random() * characters.length))}`;
-    } else {
-        // Keep last name initial, randomize first
-        return `${characters.charAt(Math.floor(Math.random() * characters.length))}${lastName.charAt(0).toUpperCase()}`;
+const shuffle = <T, >(items: T[]) => {
+    for (let i = items.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [items[i], items[j]] = [items[j], items[i]];
     }
+    return items;
 }

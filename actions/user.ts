@@ -1,22 +1,28 @@
 'use server';
 
-import {getServerSession, User} from "next-auth";
-import {authOptions} from "@/auth/auth";
 import prisma from "@/lib/db";
 import {revalidatePath} from "next/cache";
 import {z} from "zod";
 import {writeDossier} from "@/actions/dossier";
-import {log} from "@/actions/log";
+import {log} from "@/actions/lib/log";
 import {after} from "next/server";
 import {isStaff, verifyPermission} from "@/lib/permissions";
 import {refreshAccountData as refreshUserAccountData} from "@/lib/user";
 
-export const updateOperatingInitials = async (user: User, initials: string,) => {
+export const updateOperatingInitials = async (userId: string, initials: string,) => {
     await verifyPermission(isStaff);
+
+    const result = z.string().trim().toUpperCase().regex(/^[A-Z]{2}$/, "Operating initials must be two letters.").safeParse(initials);
+    if (!result.success) {
+        return result.error.issues[0].message;
+    }
 
     const existing = await prisma.user.findFirst({
         where: {
-            operatingInitials: initials,
+            operatingInitials: result.data,
+        },
+        select: {
+            id: true,
         },
     });
 
@@ -24,43 +30,38 @@ export const updateOperatingInitials = async (user: User, initials: string,) => 
         return "These operating initials are already in use.";
     }
 
-    await prisma.user.update({
+    const user = await prisma.user.update({
         data: {
-            operatingInitials: initials,
+            operatingInitials: result.data,
         },
         where: {
-            id: user.id,
+            id: userId,
         }
     });
 
-    after(async () => {
-        await log("UPDATE", "USER_SETTINGS", `User operating initials updated to ${initials} for ${user.firstName} ${user.lastName} (${user.cid})`,);
-    });
+    after(() => log("UPDATE", "USER_SETTINGS", `User operating initials updated to ${result.data} for ${user.firstName} ${user.lastName} (${user.cid})`,));
 
     revalidatePath('/admin/oi-matrix');
+    revalidatePath('/controllers/roster', 'layout');
 }
+
+const settingsZ = z.object({
+    id: z.string().min(1, "Invalid ID"),
+    noRequestLoas: z.boolean(),
+    noEventSignup: z.boolean(),
+    noEditProfile: z.boolean(),
+    noRequestTrainingAssignments: z.boolean(),
+    noRequestTrainerRelease: z.boolean(),
+    noForceProgressionFinish: z.boolean(),
+    excludedFromVatusaRosterUpdate: z.boolean(),
+    hiddenFromRoster: z.boolean(),
+    dossier: z.string().trim().min(1, "Dossier entry is required"),
+});
 
 export const updateSettings = async (formData: FormData) => {
     await verifyPermission(isStaff);
 
-    const session = await getServerSession(authOptions);
-
-    if (!session || !session.user) return;
-
-    const settingsZ = z.object({
-        id: z.string().min(1, "Invalid ID"),
-        noRequestLoas: z.boolean(),
-        noEventSignup: z.boolean(),
-        noEditProfile: z.boolean(),
-        noRequestTrainingAssignments: z.boolean(),
-        noRequestTrainerRelease: z.boolean(),
-        noForceProgressionFinish: z.boolean(),
-        excludedFromVatusaRosterUpdate: z.boolean(),
-        hiddenFromRoster: z.boolean(),
-        dossier: z.string().min(1, "Invalid dossier"),
-    });
-
-    const result = settingsZ.parse({
+    const result = settingsZ.safeParse({
         id: formData.get("id") as string,
         noRequestLoas: formData.get("allowedLoas") !== "on",
         noEventSignup: formData.get("allowedEventSignup") !== "on",
@@ -73,33 +74,31 @@ export const updateSettings = async (formData: FormData) => {
         dossier: formData.get("dossier") as string,
     });
 
+    if (!result.success) {
+        return result.error.issues.map((issue) => issue.message).join('. ');
+    }
+
+    const {id, dossier, ...settings} = result.data;
+
     const user = await prisma.user.update({
-        data: {
-            noRequestLoas: result.noRequestLoas,
-            noEventSignup: result.noEventSignup,
-            noEditProfile: result.noEditProfile,
-            noRequestTrainingAssignments: result.noRequestTrainingAssignments,
-            noRequestTrainerRelease: result.noRequestTrainerRelease,
-            excludedFromVatusaRosterUpdate: result.excludedFromVatusaRosterUpdate,
-            noForceProgressionFinish: result.noForceProgressionFinish,
-            hiddenFromRoster: result.hiddenFromRoster,
-        },
+        data: settings,
         where: {
-            id: result.id,
+            id,
         }
     });
 
-    await writeDossier(result.dossier, user.cid);
+    await writeDossier(dossier, user.cid);
+    after(() => log("UPDATE", "USER_SETTINGS", `User settings updated for ${user.firstName} ${user.lastName} (${user.cid})`,));
 
-    await log("UPDATE", "USER_SETTINGS", `User settings updated for ${user.firstName} ${user.lastName} (${user.cid})`,);
-
-    revalidatePath('/', "layout");
+    revalidatePath(`/admin/controller/${user.cid}`);
+    revalidatePath(`/training/controller/${user.cid}`);
+    revalidatePath('/controllers/roster', 'layout');
     return null;
 }
 
-export const refreshAccountData = async (user: User, silent?: boolean,) => {
-    // users can only refresh their own account, so the session user is used instead of the one sent by the client
-    const session = await verifyPermission((sessionUser) => sessionUser.id === user.id);
+// users can only refresh their own account
+export const refreshAccountData = async (silent?: boolean,) => {
+    const session = await verifyPermission();
 
     return refreshUserAccountData(session.user, silent);
 }

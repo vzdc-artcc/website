@@ -6,8 +6,7 @@ import vatsim from "@/public/img/vatsim.png";
 import Image from "next/image";
 import Link from "next/link";
 import config from '@/package.json' with {type: 'json'};
-import {getServerSession} from "next-auth";
-import {authOptions} from "@/auth/auth";
+import {getSession} from "@/lib/permissions";
 import DonationButton from "@/components/Donation/DonationButton";
 import FooterAdminSidebarAdjuster from "@/components/Footer/FooterAdminSidebarAdjuster";
 
@@ -15,7 +14,7 @@ const DEV_MODE = process.env['DEV_MODE'] === 'true';
 
 export default async function Footer() {
 
-    const session = await getServerSession(authOptions);
+    const session = await getSession();
 
     return (
         <FooterAdminSidebarAdjuster>

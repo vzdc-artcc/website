@@ -2,7 +2,7 @@
 import React, {useState} from 'react';
 import {WelcomeMessages} from "@/generated/prisma/browser";
 import Form from "next/form";
-import {Box, Stack, Typography, useTheme} from "@mui/material";
+import {Box, Stack, Typography} from "@mui/material";
 import MarkdownEditor from "@uiw/react-markdown-editor";
 import FormSaveButton from "@/components/Form/FormSaveButton";
 import {updateWelcomeMessages} from "@/actions/welcome-messages";
@@ -10,7 +10,6 @@ import {toast} from "react-toastify";
 
 export default function WelcomeMessagesForm({existing}: { existing?: WelcomeMessages }) {
 
-    const theme = useTheme();
     const [homeText, setHomeText] = useState(existing?.homeText || '');
     const [visitorText, setVisitorText] = useState(existing?.visitorText || '');
 
@@ -22,7 +21,7 @@ export default function WelcomeMessagesForm({existing}: { existing?: WelcomeMess
     return (
         <Form action={handleSubmit}>
             <Stack direction="column" spacing={2}>
-                <Box data-color-mode={theme.palette.mode}>
+                <Box>
                     <Typography variant="subtitle1" gutterBottom>New Home Controller Message:</Typography>
                     <MarkdownEditor
                         enableScroll={false}
@@ -31,7 +30,7 @@ export default function WelcomeMessagesForm({existing}: { existing?: WelcomeMess
                         onChange={(d) => setHomeText(d)}
                     />
                 </Box>
-                <Box data-color-mode={theme.palette.mode}>
+                <Box>
                     <Typography variant="subtitle1" gutterBottom>New Visiting Controller Message:</Typography>
                     <MarkdownEditor
                         enableScroll={false}

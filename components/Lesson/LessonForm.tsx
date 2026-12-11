@@ -1,7 +1,7 @@
 'use client';
 import React from 'react';
 import {Lesson} from "@/generated/prisma/browser";
-import {Box, FormControlLabel, FormGroup, Grid, MenuItem, Switch, TextField, Typography, useTheme} from "@mui/material";
+import {Box, FormControlLabel, FormGroup, Grid, MenuItem, Switch, TextField, Typography} from "@mui/material";
 import MarkdownEditor from "@uiw/react-markdown-editor";
 import {createOrUpdateLessonDetails} from "@/actions/lesson";
 import {toast} from "react-toastify";
@@ -10,7 +10,6 @@ import {useRouter} from 'next/navigation';
 
 export default function LessonForm({lesson}: { lesson?: Lesson, }) {
 
-    const theme = useTheme();
     const router = useRouter();
     const [description, setDescription] = React.useState<string>(lesson?.description || '')
     const [traineePreparation, setTraineePreparation] = React.useState<string>(lesson?.traineePreparation || '');
@@ -110,7 +109,7 @@ export default function LessonForm({lesson}: { lesson?: Lesson, }) {
                     </FormGroup>
                 </Grid>
                 <Grid size={2}>
-                    <Box sx={{maxWidth: '700px',}} data-color-mode={theme.palette.mode}>
+                    <Box sx={{maxWidth: '700px',}}>
                         <Typography variant="subtitle1" sx={{mb: 1,}}>Description</Typography>
                         <MarkdownEditor
                             enableScroll={false}
@@ -121,7 +120,7 @@ export default function LessonForm({lesson}: { lesson?: Lesson, }) {
                     </Box>
                 </Grid>
                 <Grid size={2}>
-                    <Box sx={{maxWidth: '700px',}} data-color-mode={theme.palette.mode}>
+                    <Box sx={{maxWidth: '700px',}}>
                         <Typography variant="subtitle1" sx={{mb: 1,}}>Trainee Preparation</Typography>
                         <MarkdownEditor
                             enableScroll={false}

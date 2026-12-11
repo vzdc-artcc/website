@@ -16,8 +16,21 @@ export default async function Page(props: { params: Promise<{ id: string }> }) {
             id,
         },
         include: {
-            controller: true,
-            pilot: true,
+            controller: {
+                select: {
+                    cid: true,
+                    firstName: true,
+                    lastName: true,
+                },
+            },
+            pilot: {
+                select: {
+                    cid: true,
+                    firstName: true,
+                    lastName: true,
+                    email: true,
+                },
+            },
         },
     });
 

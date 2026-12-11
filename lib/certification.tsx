@@ -1,10 +1,10 @@
 import {ReactNode} from "react";
-import {CertificationOption, SoloCertification} from "@/generated/prisma/browser";
+import {CertificationOption} from "@/generated/prisma/browser";
 import {Check, Circle, Clear, Timer} from "@mui/icons-material";
 import {Tooltip} from "@mui/material";
 import {getDaysLeft} from "@/lib/date";
 
-export const getIconForCertificationOption = (certificationOption: CertificationOption, soloCertification?: SoloCertification): ReactNode => {
+export const getIconForCertificationOption = (certificationOption: CertificationOption, soloCertification?: { position: string, expires: Date, }): ReactNode => {
     switch (certificationOption) {
         case "NONE":
             return <Tooltip title="Not Certified"><Clear fontSize="large" color="error"/></Tooltip>;

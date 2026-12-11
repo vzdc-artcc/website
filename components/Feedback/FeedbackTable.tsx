@@ -8,23 +8,12 @@ import {Grading, Info} from "@mui/icons-material";
 import {useRouter} from "next/navigation";
 import {formatZuluDate} from "@/lib/date";
 import {Chip, Rating, Tooltip} from "@mui/material";
+import {getStatusColor} from "@/lib/status";
 
 const ratingFilterOperators = getGridNumericOperators().filter(
     (operator) => !['isEmpty', 'isNotEmpty', 'isAnyOf'].includes(operator.value)
 );
 
-const getChipColor = (status: FeedbackStatus) => {
-    switch (status) {
-        case FeedbackStatus.PENDING:
-            return 'warning';
-        case FeedbackStatus.RELEASED:
-            return 'success';
-        case FeedbackStatus.STASHED:
-            return 'error';
-        default:
-            return 'default';
-    }
-}
 
 export default function FeedbackTable() {
     const router = useRouter();
@@ -73,7 +62,7 @@ export default function FeedbackTable() {
             headerName: 'Status',
             flex: 1,
             renderCell: params => (
-                <Chip size="small" color={getChipColor(params.row.status)} label={params.row.status}/>),
+                <Chip size="small" color={getStatusColor(params.row.status)} label={params.row.status}/>),
             filterOperators: getGridSingleSelectOperators().filter((operator) => operator.value === 'is'),
             valueOptions: Object.keys(FeedbackStatus),
         },

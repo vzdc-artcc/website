@@ -3,66 +3,44 @@
 import {z} from "zod";
 import prisma from "@/lib/db";
 import {after} from "next/server";
-import {log} from "@/actions/log";
+import {log} from "@/actions/lib/log";
 import {revalidatePath} from "next/cache";
 import {GridFilterItem, GridPaginationModel, GridSortModel} from "@mui/x-data-grid";
 import {Prisma} from "@/generated/prisma/client";
 import {isStaff, isTrainingStaff, verifyPermission} from "@/lib/permissions";
-
-export const getLessonPerformanceIndicator = async (lessonId: string) => {
-    await verifyPermission(isTrainingStaff);
-
-    return prisma.lessonPerformanceIndicator.findUnique({
-        where: {lessonId},
-    });
-}
-
-export const fetchAllPerformanceIndicators = async () => {
-    await verifyPermission(isTrainingStaff);
-
-    return prisma.performanceIndicatorTemplate.findMany({
-        orderBy: {name: "asc"},
-    });
-}
+import {stringFilter} from "@/lib/dataGrid";
 
 export const fetchPerformanceIndicators = async (pagination: GridPaginationModel, sort: GridSortModel, filter?: GridFilterItem) => {
     await verifyPermission(isTrainingStaff);
 
-    const orderBy: Prisma.PerformanceIndicatorTemplateOrderByWithRelationInput = sort[0]?.field ? {[sort[0].field]: sort[0].sort} : {name: "asc"};
+    const orderBy: Prisma.PerformanceIndicatorTemplateOrderByWithRelationInput = {
+        name: sort[0]?.field === 'name' && sort[0].sort === 'desc' ? 'desc' : 'asc',
+    };
+
+    const where: Prisma.PerformanceIndicatorTemplateWhereInput = filter?.field === 'name' ? {
+        name: stringFilter(filter),
+    } : {};
 
     return prisma.$transaction([
         prisma.performanceIndicatorTemplate.count({
-            where: getWhere(filter),
+            where,
         }),
         prisma.performanceIndicatorTemplate.findMany({
             orderBy,
-            where: getWhere(filter),
+            where,
             take: pagination.pageSize,
             skip: pagination.page * pagination.pageSize,
         }),
     ]);
 }
 
-const getWhere = (filter?: GridFilterItem) => {
-    if (!filter) {
-        return {};
-    }
-
-    switch (filter.field) {
-        case "name":
-            return {name: {contains: filter.value}};
-        default:
-            return {};
-    }
-}
+const piZ = z.object({
+    id: z.string().optional(),
+    name: z.string().min(1, "Name is required"),
+});
 
 export const createOrUpdatePerformanceIndicator = async (formData: FormData) => {
     await verifyPermission(isStaff);
-
-    const piZ = z.object({
-        id: z.string().optional(),
-        name: z.string().min(1, "Name is required"),
-    });
 
     const result = piZ.safeParse({
         id: formData.get("id") as string,
@@ -74,7 +52,7 @@ export const createOrUpdatePerformanceIndicator = async (formData: FormData) => 
     }
 
     const pi = await prisma.performanceIndicatorTemplate.upsert({
-        where: {id: result.data.id},
+        where: {id: result.data.id || ''},
         update: {name: result.data.name},
         create: {name: result.data.name},
     });

@@ -6,6 +6,7 @@ import {Alert, Box, Button, Stack, Typography} from "@mui/material";
 import Link from "next/link";
 import {ArrowBack, Check, OpenInNew} from "@mui/icons-material";
 import OnboardingLoading from "@/components/Onboarding/OnboardingLoading";
+import {getFileUrl} from "@/lib/files";
 
 export default function OnboardingTrainingOrder({moveNext, moveBack,}: OnboardingStepProps) {
 
@@ -27,7 +28,7 @@ export default function OnboardingTrainingOrder({moveNext, moveBack,}: Onboardin
                     {!adminDocs?.trainingOrder &&
                         <Typography>No Training Order found; contact the web team.</Typography>}
                     {adminDocs?.trainingOrder &&
-                        <Link target="_blank" href={`https://utfs.io/f/${adminDocs.trainingOrder}`}
+                        <Link target="_blank" href={getFileUrl(adminDocs.trainingOrder)}
                               style={{color: 'inherit',}}><Typography>Click here to view the
                             Training Order. <OpenInNew fontSize="inherit"/></Typography></Link>}
                 </OnboardingLoading>

@@ -1,12 +1,12 @@
 import React from 'react';
 import {Card, CardContent, Typography} from "@mui/material";
-import {isTrainingStaff, verifyPagePermission} from "@/lib/permissions";
+import {isStaff, isTrainingStaff, verifyPagePermission} from "@/lib/permissions";
 
 export default async function Layout({children}: { children: React.ReactNode }) {
 
     const session = await verifyPagePermission(isTrainingStaff);
 
-    if (!session || !session.user.roles.includes("STAFF")) {
+    if (!isStaff(session.user)) {
         return (
             <Card>
                 <CardContent>

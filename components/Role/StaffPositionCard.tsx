@@ -8,7 +8,7 @@ export default function StaffPositionCard({user}: { user: User }) {
         <Card>
             <CardContent>
                 <Typography variant="h6" sx={{mb: 2,}}>Staff Positions</Typography>
-                <StaffPositionForm user={user}/>
+                <StaffPositionForm user={{id: user.id, staffPositions: user.staffPositions, controllerStatus: user.controllerStatus,}}/>
             </CardContent>
         </Card>
     );

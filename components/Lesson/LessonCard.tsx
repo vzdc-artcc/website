@@ -13,16 +13,13 @@ export default async function LessonCard({lessonId}: { lessonId: string }) {
         where: {
             id: lessonId,
         },
-        include: {
-            rubric: {
-                include: {
-                    items: {
-                        include: {
-                            cells: true,
-                        },
-                    },
-                },
-            },
+        select: {
+            identifier: true,
+            name: true,
+            facility: true,
+            position: true,
+            duration: true,
+            description: true,
         },
     });
 

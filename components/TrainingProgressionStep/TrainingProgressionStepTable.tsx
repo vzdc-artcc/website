@@ -1,17 +1,17 @@
 'use client';
 import React from 'react';
-import {Lesson, TrainingProgression} from "@/generated/prisma/browser";
 import {GridColDef} from "@mui/x-data-grid";
-import {Chip} from "@mui/material";
+import {Card, CardContent, Chip, Typography} from "@mui/material";
 import DataTable, {containsOnlyFilterOperator, equalsOnlyFilterOperator} from "@/components/DataTable/DataTable";
 import {fetchTrainingProgressionSteps} from "@/actions/trainingProgressionStep";
 import TrainingProgressionStepDeleteButton
     from "@/components/TrainingProgressionStep/TrainingProgressionStepDeleteButton";
 import TrainingProgressionStepEditButton from "@/components/TrainingProgressionStep/TrainingProgressionStepEditButton";
+import TrainingProgressionStepForm, {StepLesson} from "@/components/TrainingProgressionStep/TrainingProgressionStepForm";
 
-export default function TrainingProgressionStepTable({trainingProgression, allLessons}: {
-    trainingProgression: TrainingProgression,
-    allLessons: Lesson[],
+export default function TrainingProgressionStepTable({progressionId, allLessons}: {
+    progressionId: string,
+    allLessons: StepLesson[],
 }) {
 
     const columns: GridColDef[] = [
@@ -50,11 +50,11 @@ export default function TrainingProgressionStepTable({trainingProgression, allLe
             flex: 1,
             headerName: 'Actions',
             getActions: (params) => [
-                <TrainingProgressionStepEditButton trainingProgression={trainingProgression}
+                <TrainingProgressionStepEditButton progressionId={progressionId}
                                                    trainingProgressionStep={params.row} allLessons={allLessons}
-                                                   key={`${params.row.id}-edit`}/>,
+                                                   key="edit"/>,
                 <TrainingProgressionStepDeleteButton trainingProgressionStep={params.row}
-                                                     key={`${params.row.id}-delete`}/>,
+                                                     key="delete"/>,
             ],
         }
     ];
@@ -64,10 +64,17 @@ export default function TrainingProgressionStepTable({trainingProgression, allLe
             columns={columns}
             initialSort={[{field: 'order', sort: 'asc',}]}
             fetchData={async (pagination, sortModel, filter,) => {
-                const fetchedSteps = await fetchTrainingProgressionSteps(trainingProgression, pagination, sortModel, filter);
+                const fetchedSteps = await fetchTrainingProgressionSteps(progressionId, pagination, sortModel, filter);
                 return {data: fetchedSteps[1], rowCount: fetchedSteps[0]};
             }}
-        />
+        >
+            <Card sx={{mt: 4}} variant="outlined">
+                <CardContent>
+                    <Typography variant="h6" gutterBottom>New Progression Step</Typography>
+                    <TrainingProgressionStepForm allLessons={allLessons} progressionId={progressionId}/>
+                </CardContent>
+            </Card>
+        </DataTable>
     );
 
 }

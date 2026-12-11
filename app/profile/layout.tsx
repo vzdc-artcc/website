@@ -1,9 +1,7 @@
 import React from 'react';
-import {getServerSession} from "next-auth";
-import {authOptions} from "@/auth/auth";
+import {getSession} from "@/lib/permissions";
 import {Box, Typography} from "@mui/material";
 import {Metadata} from "next";
-import BroadcastViewer from "@/components/BroadcastViewer/BroadcastViewer";
 
 export const metadata: Metadata = {
     title: 'Profile | vZDC',
@@ -12,7 +10,7 @@ export const metadata: Metadata = {
 
 export default async function Layout({children}: { children: React.ReactNode }) {
 
-    const session = await getServerSession(authOptions);
+    const session = await getSession();
 
     if (!session) {
         return (
@@ -33,10 +31,5 @@ export default async function Layout({children}: { children: React.ReactNode }) 
         );
     }
 
-    return (
-        <>
-            <BroadcastViewer user={session.user} includeSeen/>
-            {children}
-        </>
-    );
+    return children;
 }

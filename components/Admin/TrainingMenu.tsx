@@ -1,5 +1,5 @@
-import React from 'react';
-import {Badge, ListItemIcon, ListItemText} from "@mui/material";
+import React, {cache} from 'react';
+import {ListItemIcon, ListItemText} from "@mui/material";
 import {
     Assignment,
     BorderColor,
@@ -23,39 +23,28 @@ import {
 import prisma from "@/lib/db";
 import MenuWrapper from './MenuWrapper';
 import AdminListItemButton from "@/components/Admin/AdminListItemButton";
+import MenuBadge from "@/components/Admin/MenuBadge";
+import StaffPositionName from "@/components/Admin/StaffPositionName";
 
-export default async function TrainingMenu() {
+// the admin layout renders the menu twice (drawer and permanent sidebar), so each count is loaded once per request.
+// the links do not wait for them: each badge and the TA name stream in on their own.
+const getSolos = cache(() => prisma.soloCertification.count());
 
-    const soloCertifications = await prisma.soloCertification.count();
+const getRequests = cache((controllerStatus: "HOME" | "VISITOR") => prisma.trainingAssignmentRequest.count({
+    where: {student: {controllerStatus}},
+}));
 
-    const homeTrainingRequests = await prisma.trainingAssignmentRequest.count({
-        where: {student: {controllerStatus: "HOME"}},
-    });
+const getReleases = cache(() => prisma.trainerReleaseRequest.count());
 
-    const visitorTrainingRequests = await prisma.trainingAssignmentRequest.count({
-        where: {student: {controllerStatus: "VISITOR"}},
-    });
+const getUnassignedOts = cache(() => prisma.otsRecommendation.count({
+    where: {
+        assignedInstructorId: null,
+    },
+}));
 
-    const trainingReleaseRequests = await prisma.trainerReleaseRequest.count();
-
-    const ta = await prisma.user.findFirst({
-        where: {
-            staffPositions: {
-                has: "TA",
-            },
-        },
-    });
-
-    const pendingOtsRecs = await prisma.otsRecommendation.count({
-        where: {
-            assignedInstructorId: null,
-        },
-    });
-
-    const taName = ta ? `${ta.firstName} ${ta.lastName || 'N/A'}` : 'N/A';
-
+export default function TrainingMenu() {
     return (
-        <MenuWrapper title="Training Administration" subheadings={[`TA: ${taName}`]}>
+        <MenuWrapper title="Training Administration" subheadings={[<StaffPositionName key="ta" position="TA"/>]}>
             <AdminListItemButton href="/training/overview">
                 <ListItemIcon>
                     <Home/>
@@ -94,9 +83,9 @@ export default async function TrainingMenu() {
             </AdminListItemButton>
             <AdminListItemButton href="/training/ots">
                 <ListItemIcon>
-                    <Badge color="primary" badgeContent={pendingOtsRecs}>
+                    <MenuBadge count={getUnassignedOts()}>
                         <BorderColor/>
-                    </Badge>
+                    </MenuBadge>
                 </ListItemIcon>
                 <ListItemText primary="OTS Recommendations"/>
             </AdminListItemButton>
@@ -114,25 +103,25 @@ export default async function TrainingMenu() {
             </AdminListItemButton>
             <AdminListItemButton href="/training/requests/home">
                 <ListItemIcon>
-                    <Badge color="primary" badgeContent={homeTrainingRequests}>
+                    <MenuBadge count={getRequests("HOME")}>
                         <PersonAdd/>
-                    </Badge>
+                    </MenuBadge>
                 </ListItemIcon>
                 <ListItemText primary="Home Requests"/>
             </AdminListItemButton>
             <AdminListItemButton href="/training/requests/visit">
                 <ListItemIcon>
-                    <Badge color="primary" badgeContent={visitorTrainingRequests}>
+                    <MenuBadge count={getRequests("VISITOR")}>
                         <PersonAdd/>
-                    </Badge>
+                    </MenuBadge>
                 </ListItemIcon>
                 <ListItemText primary="Visitor Requests"/>
             </AdminListItemButton>
             <AdminListItemButton href="/training/releases">
                 <ListItemIcon>
-                    <Badge color="primary" badgeContent={trainingReleaseRequests}>
+                    <MenuBadge count={getReleases()}>
                         <Clear/>
-                    </Badge>
+                    </MenuBadge>
                 </ListItemIcon>
                 <ListItemText primary="Trainer Release Requests"/>
             </AdminListItemButton>
@@ -144,9 +133,9 @@ export default async function TrainingMenu() {
             </AdminListItemButton>
             <AdminListItemButton href="/training/solos">
                 <ListItemIcon>
-                    <Badge color="primary" badgeContent={soloCertifications}>
+                    <MenuBadge count={getSolos()}>
                         <WorkspacePremium/>
-                    </Badge>
+                    </MenuBadge>
                 </ListItemIcon>
                 <ListItemText primary="Solo Endorsements"/>
             </AdminListItemButton>

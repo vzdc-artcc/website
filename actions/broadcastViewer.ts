@@ -1,64 +1,65 @@
 'use server';
 
 import prisma from "@/lib/db";
-import {User} from "next-auth";
-import {revalidatePath} from "next/cache";
-import {isStaff, verifyPermission} from "@/lib/permissions";
+import {refresh, revalidatePath} from "next/cache";
+import {verifyPermission} from "@/lib/permissions";
 
-export const handleSeenBroadcast = async (user: User, broadcastId: string) => {
-    await verifyPermission((sessionUser) => sessionUser.id === user.id);
+// marks the broadcasts as seen (saved for later) or agreed to for the current user. only the broadcasts sent to the user are changed.
+export const updateBroadcastsStatus = async (broadcastIds: string[], agreed: boolean) => {
+    const session = await verifyPermission();
+    const user = {id: session.user.id};
 
-    await prisma.changeBroadcast.update({
+    const broadcasts = await prisma.changeBroadcast.findMany({
         where: {
-            id: broadcastId,
-        },
-        data: {
-            unseenBy: {
-                disconnect: {
-                    id: user.id,
-                },
+            id: {
+                in: broadcastIds,
             },
-            seenBy: {
-                connect: {
-                    id: user.id,
+            OR: [
+                {
+                    unseenBy: {
+                        some: user,
+                    },
                 },
-            }
+                {
+                    seenBy: {
+                        some: user,
+                    },
+                },
+            ],
+        },
+        select: {
+            id: true,
         },
     });
 
-    revalidatePath('/', "layout");
-}
-
-export const handleAgreeBroadcast = async (user: User, broadcastId: string) => {
-    // staff agree to the broadcast for themselves when they create it
-    await verifyPermission((sessionUser) => sessionUser.id === user.id || isStaff(sessionUser));
-
-    await prisma.changeBroadcast.update({
+    await prisma.$transaction(broadcasts.map(({id}) => prisma.changeBroadcast.update({
         where: {
-            id: broadcastId,
+            id,
         },
-        data: {
+        data: agreed ? {
             unseenBy: {
-                disconnect: {
-                    id: user.id,
-                },
+                disconnect: user,
             },
             seenBy: {
-                disconnect: {
-                    id: user.id,
-                },
+                disconnect: user,
             },
             agreedBy: {
-                connect: {
-                    id: user.id,
-                },
-            }
+                connect: user,
+            },
+        } : {
+            unseenBy: {
+                disconnect: user,
+            },
+            seenBy: {
+                connect: user,
+            },
         },
-        include: {
-            unseenBy: true,
-            seenBy: true,
+        select: {
+            id: true,
         },
-    });
+    })));
 
-    revalidatePath('/', "layout");
+    // the viewer is in the root layout, so the current page is rendered again without the saved broadcasts
+    revalidatePath('/profile/broadcasts');
+    refresh();
 }

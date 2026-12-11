@@ -1,10 +1,10 @@
 'use server';
 
-import {Prisma, VisitorApplication, VisitorApplicationStatus} from "@/generated/prisma/client";
+import {Prisma, VisitorApplicationStatus} from "@/generated/prisma/client";
 import prisma from "@/lib/db";
 import {z} from "zod";
 import {revalidatePath} from "next/cache";
-import {log} from "@/actions/log";
+import {log} from "@/actions/lib/log";
 import {User} from "next-auth";
 import {addVatusaVisitor} from "@/actions/vatusa/roster";
 import {sendVisitorApplicationAcceptedEmail, sendVisitorApplicationRejectedEmail} from "@/actions/mail/visitor";
@@ -12,6 +12,8 @@ import {GridFilterItem, GridPaginationModel, GridSortModel} from "@mui/x-data-gr
 import {sendProgressionAssignedEmail} from "@/actions/mail/progression";
 import {formatZuluDate} from "@/lib/date";
 import {isStaff, verifyPermission} from "@/lib/permissions";
+import {after} from "next/server";
+import {sortOrderBy, stringFilter} from "@/lib/dataGrid";
 
 const DEV_MODE = process.env.NODE_ENV === "development";
 
@@ -42,186 +44,213 @@ export const addVisitingApplication = async (formData: FormData) => {
         return {errors: result.error.issues};
     }
 
-    const existing = await prisma.visitorApplication.findFirst({
-        where: {
-            userId: result.data.userId,
-            status: "PENDING",
-        },
-    });
+    const [existing, lastRejected] = await Promise.all([
+        prisma.visitorApplication.findFirst({
+            where: {
+                userId: result.data.userId,
+                status: "PENDING",
+            },
+            select: {
+                id: true,
+            },
+        }),
+        prisma.visitorApplication.findFirst({
+            where: {
+                userId: result.data.userId,
+                status: "DENIED",
+            },
+            select: {
+                decidedAt: true,
+                reasonForDenial: true,
+            },
+        }),
+    ]);
+
     if (existing) {
         return {errors: [{message: "You already have a pending visitor application"},]};
     }
 
-    const lastRejected = await prisma.visitorApplication.findFirst({
-        where: {
-            userId: result.data.userId,
-            status: "DENIED",
-        },
-    });
-
-    await prisma.visitorApplication.deleteMany({
-        where: {
-            userId: result.data.userId,
-        },
-    });
-
-    const application = await prisma.visitorApplication.create({
-        data: {
-            homeFacility: result.data.homeFacility,
-            whyVisit: result.data.whyVisit + (lastRejected ? `\n\nAUTOMATIC NOTE: This user previously had a visitor application rejected on ${formatZuluDate(lastRejected.decidedAt || new Date())}.\nREASON: ${lastRejected.reasonForDenial})\nThe previous application has been deleted to accommodate this one.` : ''),
-            user: {
-                connect: {
-                    id: result.data.userId,
-                }
+    const [, application] = await prisma.$transaction([
+        prisma.visitorApplication.deleteMany({
+            where: {
+                userId: result.data.userId,
             },
-            status: "PENDING",
-            submittedAt: new Date(),
-        },
-        include: {
-            user: true,
-        },
-    });
+        }),
+        prisma.visitorApplication.create({
+            data: {
+                homeFacility: result.data.homeFacility,
+                whyVisit: result.data.whyVisit + (lastRejected ? `\n\nAUTOMATIC NOTE: This user previously had a visitor application rejected on ${formatZuluDate(lastRejected.decidedAt || new Date())}.\nREASON: ${lastRejected.reasonForDenial})\nThe previous application has been deleted to accommodate this one.` : ''),
+                user: {
+                    connect: {
+                        id: result.data.userId,
+                    }
+                },
+                status: "PENDING",
+                submittedAt: new Date(),
+            },
+        }),
+    ]);
 
     revalidatePath('/admin/visitor-applications');
     revalidatePath('/visitor/new');
     return {application};
 }
 
-export const addVisitor = async (application: VisitorApplication, user: User) => {
-    await verifyPermission(isStaff);
+const revalidateVisitorPaths = (applicationId: string) => {
+    revalidatePath('/admin/visitor-applications');
+    revalidatePath(`/admin/visitor-applications/${applicationId}`);
+    revalidatePath('/visitor/new');
+}
 
-    if (application.status !== "PENDING") return;
-
-    const visitorProgression = await prisma.trainingProgression.findFirst({
+// the application is decided once, and the applicant is the user of the application in the database
+const getPendingApplication = async (applicationId: string) => {
+    const application = await prisma.visitorApplication.findUniqueOrThrow({
         where: {
-            autoAssignNewVisitor: true,
-        },
-    });
-
-    await prisma.user.update({
-        where: {
-            id: user.id,
-        },
-        data: {
-            controllerStatus: "VISITOR",
-            showWelcomeMessage: true,
-            trainingProgressionId: visitorProgression?.id,
-        },
-    });
-    await prisma.visitorApplication.update({
-        where: {
-            id: application.id,
-        },
-        data: {
-            status: "APPROVED",
-            decidedAt: new Date(),
+            id: applicationId,
         },
         include: {
             user: true,
         },
     });
 
-    await log("UPDATE", "VISITOR_APPLICATION", `Approved visitor application for ${user.fullName} (${user.cid})`);
-
-    await addVatusaVisitor(user.cid);
-
-    await sendVisitorApplicationAcceptedEmail(user);
-    if (visitorProgression) {
-        await sendProgressionAssignedEmail(user, visitorProgression);
+    if (application.status !== "PENDING") {
+        throw new Error('This visitor application was already decided.');
     }
 
-    revalidatePath('/controllers/roster');
-    revalidatePath('/admin/visitor-applications');
-    revalidatePath(`/admin/visitor-applications/${application.id}`);
-    revalidatePath('/visitor/new');
+    return application;
 }
 
-export const rejectVisitor = async (application: VisitorApplication, user: User) => {
+export const addVisitor = async (applicationId: string) => {
     await verifyPermission(isStaff);
 
-    if (application.status !== "PENDING") return;
-    await prisma.visitorApplication.update({
+    const [{user, ...application}, visitorProgression] = await Promise.all([
+        getPendingApplication(applicationId),
+        prisma.trainingProgression.findFirst({
+            where: {
+                autoAssignNewVisitor: true,
+            },
+        }),
+    ]);
+
+    await prisma.$transaction([
+        prisma.user.update({
+            where: {
+                id: user.id,
+            },
+            data: {
+                controllerStatus: "VISITOR",
+                showWelcomeMessage: true,
+                trainingProgressionId: visitorProgression?.id,
+            },
+        }),
+        prisma.visitorApplication.update({
+            where: {
+                id: application.id,
+            },
+            data: {
+                status: "APPROVED",
+                decidedAt: new Date(),
+            },
+        }),
+    ]);
+
+    after(async () => {
+        const results = await Promise.allSettled([
+            log("UPDATE", "VISITOR_APPLICATION", `Approved visitor application for ${user.fullName} (${user.cid})`),
+            addVatusaVisitor(user.cid).then((ok) => {
+                if (!ok) throw new Error(`Could not add ${user.cid} to the VATUSA visiting roster.`);
+            }),
+            sendVisitorApplicationAcceptedEmail(user as User),
+            visitorProgression && sendProgressionAssignedEmail(user as User, visitorProgression),
+        ]);
+        results.filter((result) => result.status === 'rejected').forEach((result) => console.error(result.reason));
+    });
+
+    revalidatePath('/controllers/roster', 'layout');
+    revalidateVisitorPaths(application.id);
+}
+
+export const rejectVisitor = async (applicationId: string, reasonForDenial: string) => {
+    await verifyPermission(isStaff);
+
+    const {user} = await getPendingApplication(applicationId);
+
+    const application = await prisma.visitorApplication.update({
         where: {
-            id: application.id,
+            id: applicationId,
         },
         data: {
             status: "DENIED",
             decidedAt: new Date(),
-            reasonForDenial: application.reasonForDenial,
-        },
-        include: {
-            user: true,
+            reasonForDenial,
         },
     });
 
-    await sendVisitorApplicationRejectedEmail(user, application);
+    after(async () => {
+        await Promise.all([
+            sendVisitorApplicationRejectedEmail(user as User, application),
+            log("UPDATE", "VISITOR_APPLICATION", `Rejected visitor application for ${user.fullName} (${user.cid})`),
+        ]).catch(console.error);
+    });
 
-    await log("UPDATE", "VISITOR_APPLICATION", `Rejected visitor application for ${user.fullName} (${user.cid})`);
-    revalidatePath('/admin/visitor-applications');
-    revalidatePath(`/admin/visitor-applications/${application.id}`);
-    revalidatePath('/visitor/new');
+    revalidateVisitorPaths(applicationId);
 }
 
 export const fetchVisitorApplications = async (pagination: GridPaginationModel, sort: GridSortModel, filter?: GridFilterItem) => {
     await verifyPermission(isStaff);
 
-    const orderBy: Prisma.VisitorApplicationOrderByWithRelationInput = {};
-    if (sort.length > 0) {
-        const sortField = sort[0].field as keyof Prisma.VisitorApplicationOrderByWithRelationInput;
-        orderBy[sortField] = sort[0].sort === 'asc' ? 'asc' : 'desc';
-    }
+    const where = getWhere(filter);
 
     return prisma.$transaction([
         prisma.visitorApplication.count({
-            where: getWhere(filter),
+            where,
         }),
         prisma.visitorApplication.findMany({
-            orderBy,
-            where: getWhere(filter),
+            orderBy: sortOrderBy(sort, ['submittedAt', 'homeFacility', 'status']),
+            where,
             take: pagination.pageSize,
             skip: pagination.page * pagination.pageSize,
             include: {
-                user: true,
+                user: {
+                    select: {
+                        id: true,
+                        cid: true,
+                        firstName: true,
+                        lastName: true,
+                        email: true,
+                    },
+                },
             },
         })
     ]);
 }
 
 const getWhere = (filter?: GridFilterItem): Prisma.VisitorApplicationWhereInput => {
-    if (!filter) {
+    if (!filter?.value) {
         return {};
     }
-    switch (filter?.field) {
-        case 'name':
+    switch (filter.field) {
+        case 'user':
             return {
                 user: {
-                    fullName: {
-                        [filter.operator]: filter.value as string,
-                        mode: 'insensitive',
-                    },
+                    fullName: stringFilter(filter),
                 },
             };
         case 'email':
             return {
                 user: {
-                    email: {
-                        [filter.operator]: filter.value as string,
-                        mode: 'insensitive',
-                    },
+                    email: stringFilter(filter),
                 },
             };
         case 'cid':
             return {
                 user: {
-                    cid: filter.value as string,
+                    cid: stringFilter(filter),
                 },
             };
         case 'homeFacility':
             return {
-                homeFacility: {
-                    [filter.operator]: filter.value as string,
-                    mode: 'insensitive',
-                },
+                homeFacility: stringFilter(filter),
             };
         case 'status':
             return {

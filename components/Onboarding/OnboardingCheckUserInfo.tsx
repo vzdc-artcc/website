@@ -39,7 +39,7 @@ export default function OnboardingCheckUserInfo({user, moveNext, moveBack}: Onbo
                         <Button variant="outlined" color="inherit" loading={noResponseLoading} onClick={() => {
                             setNoResponseLoading(true);
                             setTimeout(() => {
-                                refreshAccountData(user).then((error) => {
+                                refreshAccountData().then((error) => {
                                     if (error) {
                                         toast.error(error);
                                     } else {

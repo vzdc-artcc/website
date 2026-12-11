@@ -1,6 +1,5 @@
 'use client';
 import React, {useState} from 'react';
-import {ControllerPosition} from "@/generated/prisma/browser";
 import {
     Box,
     Table,
@@ -14,9 +13,16 @@ import {
 } from "@mui/material";
 import {formatZuluDate} from "@/lib/date";
 
-export default function EventStatisticsOnlinePositionTable({allPositions,}: { allPositions: ControllerPosition[], }) {
+type OnlinePosition = {
+    position: string,
+    facility: number | null,
+    start: Date,
+    end: Date | null,
+};
 
-    const [filteredPositions, setFilteredPositions] = useState<ControllerPosition[]>(allPositions);
+export default function EventStatisticsOnlinePositionTable({allPositions,}: { allPositions: OnlinePosition[], }) {
+
+    const [filteredPositions, setFilteredPositions] = useState<OnlinePosition[]>(allPositions);
     const [filterInput, setFilterInput] = useState<string>('');
 
     const getFacility = (facility: number) => {
@@ -40,7 +46,7 @@ export default function EventStatisticsOnlinePositionTable({allPositions,}: { al
         }
     }
 
-    const getDurationHours = (position: ControllerPosition) => {
+    const getDurationHours = (position: OnlinePosition) => {
         const start = new Date(position.start);
         const end = position.end ? new Date(position.end) : new Date();
         const durationMs = end.getTime() - start.getTime();
@@ -77,7 +83,7 @@ export default function EventStatisticsOnlinePositionTable({allPositions,}: { al
                         <TableBody>
                             {filteredPositions.map((position, index) => (
                                 <TableRow key={index}>
-                                    <TableCell>{getFacility(position.facility || -1)}</TableCell>
+                                    <TableCell>{getFacility(position.facility ?? -1)}</TableCell>
                                     <TableCell>{position.position}</TableCell>
                                     <TableCell>{formatZuluDate(position.start)}</TableCell>
                                     <TableCell>{getDurationHours(position).toFixed(3)}</TableCell>

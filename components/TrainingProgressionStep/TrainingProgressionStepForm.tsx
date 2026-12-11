@@ -1,30 +1,31 @@
 'use client';
 import React, {useState} from 'react';
-import {Lesson, TrainingProgression, TrainingProgressionStep} from "@/generated/prisma/browser";
+import {Lesson, TrainingProgressionStep} from "@/generated/prisma/browser";
 import Form from "next/form";
 import {Autocomplete, Box, FormControlLabel, Stack, Switch, TextField} from "@mui/material";
 import FormSaveButton from "@/components/Form/FormSaveButton";
 import {createOrUpdateTrainingProgressionStep} from "@/actions/trainingProgressionStep";
 import {toast} from "react-toastify";
+import {useDataTableRefresh} from "@/components/DataTable/DataTable";
 
-export type TrainingProgressionStepWithLesson = TrainingProgressionStep & {
-    lesson: Lesson,
-};
+export type StepLesson = Pick<Lesson, 'id' | 'identifier' | 'name'>;
 
 export default function TrainingProgressionStepForm({
                                                         allLessons,
-                                                        trainingProgression,
+                                                        progressionId,
                                                         trainingProgressionStep,
                                                         onSubmit
                                                     }: {
-    allLessons: Lesson[],
-    trainingProgression: TrainingProgression,
-    trainingProgressionStep?: TrainingProgressionStepWithLesson,
+    allLessons: StepLesson[],
+    progressionId: string,
+    trainingProgressionStep?: Pick<TrainingProgressionStep, 'id' | 'lessonId' | 'optional'>,
     onSubmit?: () => void
 }) {
 
-    const [selectedLesson, setSelectedLesson] = useState<Lesson | null>(trainingProgressionStep?.lesson || null);
+    const [selectedLesson, setSelectedLesson] = useState(() => allLessons.find((l) => l.id === trainingProgressionStep?.lessonId) || null);
     const [optional, setOptional] = useState<boolean>(trainingProgressionStep?.optional || false);
+
+    const refreshTable = useDataTableRefresh();
 
     const handleSubmit = async (data: FormData) => {
         if (!selectedLesson) {
@@ -45,12 +46,13 @@ export default function TrainingProgressionStepForm({
         setSelectedLesson(null);
         setOptional(false);
         onSubmit?.();
+        await refreshTable?.();
     }
 
     return (
         <Form action={handleSubmit}>
             <input type="hidden" name="stepId" value={trainingProgressionStep?.id || ''}/>
-            <input type="hidden" name="progressionId" value={trainingProgression.id}/>
+            <input type="hidden" name="progressionId" value={progressionId}/>
             <Stack direction="column" spacing={2}>
                 <Autocomplete
                     options={allLessons}

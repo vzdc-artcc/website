@@ -1,12 +1,13 @@
 'use server';
 import prisma from "@/lib/db";
-import {log} from "@/actions/log";
+import {log} from "@/actions/lib/log";
 import {revalidatePath} from "next/cache";
 import {z} from "zod";
 import {GridFilterItem, GridPaginationModel, GridSortModel} from "@mui/x-data-grid";
 import {Prisma} from "@/generated/prisma/client";
 import {after} from "next/server";
 import {isStaff, isTrainingStaff, verifyPermission} from "@/lib/permissions";
+import {stringFilter} from "@/lib/dataGrid";
 
 export const deleteLesson = async (id: string) => {
     await verifyPermission(isStaff);
@@ -19,25 +20,25 @@ export const deleteLesson = async (id: string) => {
     revalidatePath("/training/lessons");
 }
 
+const lessonZ = z.object({
+    identifier: z.string(),
+    name: z.string(),
+    duration: z.number().min(10, "Duration must be at least 10 minutes"),
+    location: z.number().min(0).max(2),
+    facility: z.string(),
+    position: z.string(),
+    description: z.string(),
+    traineePreparation: z.string(),
+    instructorOnly: z.boolean(),
+    notifyInstructorOnPass: z.boolean(),
+    releaseRequestOnPass: z.boolean(),
+    lessonId: z.string().optional(),
+});
+
 export const createOrUpdateLessonDetails = async (formData: FormData) => {
     await verifyPermission(isStaff);
 
-    const ldz = z.object({
-        identifier: z.string(),
-        name: z.string(),
-        duration: z.number().min(10, "Duration must be at least 10 minutes"),
-        location: z.number().min(0).max(2),
-        facility: z.string(),
-        position: z.string(),
-        description: z.string(),
-        traineePreparation: z.string(),
-        instructorOnly: z.boolean(),
-        notifyInstructorOnPass: z.boolean(),
-        releaseRequestOnPass: z.boolean(),
-        lessonId: z.string().optional(),
-    });
-
-    const result = ldz.safeParse({
+    const result = lessonZ.safeParse({
         identifier: formData.get("identifier") as string,
         name: formData.get("name") as string,
         duration: parseInt(formData.get("duration") as string),
@@ -56,69 +57,52 @@ export const createOrUpdateLessonDetails = async (formData: FormData) => {
         return {id: null, errors: result.error.issues};
     }
 
-    if (result.data.lessonId) {
-        await prisma.lesson.update({
-            where: {id: result.data.lessonId},
-            data: {
-                identifier: result.data.identifier,
-                name: result.data.name,
-                duration: result.data.duration,
-                facility: result.data.facility,
-                location: result.data.location,
-                position: result.data.position,
-                description: result.data.description,
-                traineePreparation: result.data.traineePreparation,
-                instructorOnly: result.data.instructorOnly,
-                notifyInstructorOnPass: result.data.notifyInstructorOnPass,
-                releaseRequestOnPass: result.data.releaseRequestOnPass,
-                updatedAt: new Date(),
-            },
-        });
+    const {lessonId, ...data} = result.data;
+    const lessonData = {
+        ...data,
+        updatedAt: new Date(),
+    };
 
-        await log("UPDATE", "LESSON", `Updated lesson ${result.data.identifier} - ${result.data.name}`);
-    } else {
-        const lesson = await prisma.lesson.create({
-            data: {
-                identifier: result.data.identifier,
-                name: result.data.name,
-                duration: result.data.duration,
-                location: result.data.location,
-                facility: result.data.facility,
-                position: result.data.position,
-                description: result.data.description,
-                traineePreparation: result.data.traineePreparation,
-                instructorOnly: result.data.instructorOnly,
-                notifyInstructorOnPass: result.data.notifyInstructorOnPass,
-                releaseRequestOnPass: result.data.releaseRequestOnPass,
-                updatedAt: new Date(),
-            },
-        });
+    const lesson = lessonId ? await prisma.lesson.update({
+        where: {id: lessonId},
+        data: lessonData,
+    }) : await prisma.lesson.create({
+        data: lessonData,
+    });
 
-        await log("CREATE", "LESSON", `Created lesson ${result.data.identifier} - ${result.data.name}`);
-        return {id: lesson.id, errors: null};
-    }
+    await log(lessonId ? "UPDATE" : "CREATE", "LESSON", `${lessonId ? 'Updated' : 'Created'} lesson ${lesson.identifier} - ${lesson.name}`);
 
     revalidatePath(`/training/lessons/`, "layout");
 
-    return {id: result.data.lessonId, errors: null};
+    return {id: lesson.id, errors: null};
 }
 
 export const fetchLessons = async (pagination: GridPaginationModel, sort: GridSortModel, filter?: GridFilterItem) => {
     await verifyPermission(isTrainingStaff);
 
     const orderBy: Prisma.LessonOrderByWithRelationInput = {};
-    if (sort.length > 0) {
-        const sortField = sort[0].field as keyof Prisma.LessonOrderByWithRelationInput;
-        orderBy[sortField] = sort[0].sort === 'asc' ? 'asc' : 'desc';
+    if (sort.length > 0 && ['name', 'identifier', 'facility', 'position', 'instructorOnly', 'notifyInstructorOnPass'].includes(sort[0].field)) {
+        orderBy[sort[0].field as keyof Prisma.LessonOrderByWithRelationInput] = sort[0].sort === 'asc' ? 'asc' : 'desc';
     }
+
+    const where = getWhere(filter);
 
     return prisma.$transaction([
         prisma.lesson.count({
-            where: getWhere(filter),
+            where,
         }),
         prisma.lesson.findMany({
             orderBy,
-            where: getWhere(filter),
+            where,
+            select: {
+                id: true,
+                identifier: true,
+                name: true,
+                facility: true,
+                position: true,
+                instructorOnly: true,
+                notifyInstructorOnPass: true,
+            },
             take: pagination.pageSize,
             skip: pagination.page * pagination.pageSize,
         })
@@ -126,45 +110,18 @@ export const fetchLessons = async (pagination: GridPaginationModel, sort: GridSo
 };
 
 const getWhere = (filter?: GridFilterItem): Prisma.LessonWhereInput => {
-    if (!filter) {
-        return {};
-    }
     switch (filter?.field) {
         case 'name':
-            return {
-                name: {
-                    [filter.operator]: filter.value as string,
-                    mode: 'insensitive',
-                },
-            };
         case 'identifier':
-            return {
-                identifier: {
-                    [filter.operator]: filter.value as string,
-                    mode: 'insensitive',
-                },
-            };
         case 'facility':
-            return {
-                facility: {
-                    [filter.operator]: filter.value as string,
-                    mode: 'insensitive',
-                },
-            };
         case 'position':
             return {
-                position: {
-                    [filter.operator]: filter.value as string,
-                    mode: 'insensitive',
-                },
+                [filter.field]: stringFilter(filter),
             };
         case 'instructorOnly':
-            return {
-                instructorOnly: filter.value === 'true',
-            };
         case 'notifyInstructorOnPass':
             return {
-                notifyInstructorOnPass: filter.value === 'true',
+                [filter.field]: filter.value === 'true',
             };
         default:
             return {};
@@ -180,6 +137,9 @@ export const updateLessonIndicator = async (lessonId: string, performanceIndicat
             where: {
                 id: lessonId,
             },
+            select: {
+                name: true,
+            },
         });
 
         await prisma.lessonPerformanceIndicator.deleteMany({
@@ -188,6 +148,7 @@ export const updateLessonIndicator = async (lessonId: string, performanceIndicat
             },
         });
 
+        revalidatePath(`/training/lessons/${lessonId}/edit`);
 
         after(async () => {
             await log("DELETE", "LESSON_PERFORMANCE_INDICATOR", `Removed for lesson ${lesson?.name}`);
@@ -208,9 +169,15 @@ export const updateLessonIndicator = async (lessonId: string, performanceIndicat
             templateId: performanceIndicatorId,
         },
         include: {
-            lesson: true,
+            lesson: {
+                select: {
+                    identifier: true,
+                },
+            },
         },
     });
+
+    revalidatePath(`/training/lessons/${lessonId}/edit`);
 
     after(async () => {
         await log("UPDATE", "LESSON_PERFORMANCE_INDICATOR", `Updated for lesson ${lpi.lesson.identifier}`);

@@ -1,6 +1,5 @@
 'use client';
 import React from 'react';
-import {StaffingRequest} from "@/generated/prisma/browser";
 import StaffingRequestDecisionButton from "@/components/StaffingRequest/StaffingRequestDecisionButton";
 import {Typography} from "@mui/material";
 import Link from "next/link";
@@ -8,12 +7,12 @@ import {closeStaffingRequest} from "@/actions/staffingRequest";
 import {useRouter} from "next/navigation";
 import {toast} from "react-toastify";
 
-function StaffingRequestDecisionForm({staffingRequest}: { staffingRequest: StaffingRequest, }) {
+function StaffingRequestDecisionForm({staffingRequestId}: { staffingRequestId: string, }) {
 
     const router = useRouter();
 
     const handleSubmit = async () => {
-        await closeStaffingRequest(staffingRequest);
+        await closeStaffingRequest(staffingRequestId);
         router.replace("/events/admin/staffing-requests");
         toast("Staffing request closed successfully!", {type: "success",});
     }

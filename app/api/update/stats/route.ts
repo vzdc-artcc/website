@@ -1,12 +1,11 @@
 import prisma from "@/lib/db";
-import {revalidatePath} from "next/cache";
-import {User} from "next-auth";
-import {ControllerLogMonth} from "@/generated/prisma/client";
-import {updateSyncTime} from "@/actions/lib/sync";
+import {claimSyncRun} from "@/actions/lib/sync";
 import {verifyUpdaterKey} from "@/lib/update";
 import {NextRequest} from "next/server";
 
 export const dynamic = 'force-dynamic';
+
+type ActivePosition = { id: string, logId: string, position: string, start: Date, facility: number | null, };
 
 export async function GET(req: NextRequest) {
 
@@ -14,115 +13,166 @@ export async function GET(req: NextRequest) {
         return new Response('Unauthorized', {status: 401});
     }
 
-    const now = new Date();
-    const syncTime = await prisma.syncTimes.findFirst();
-
-    if (syncTime?.stats && syncTime.stats?.getTime() > now.getTime() - 1000 * 10) {
-        return Response.json({ ok: false, });
+    if (!(await claimSyncRun('stats', 1000 * 10))) {
+        return Response.json({ok: false,});
     }
 
-    const allControllers = await prisma.user.findMany({
+    const now = new Date();
+
+    const [vatsimData, prefixes, activePositions] = await Promise.all([
+        fetchVatsimControllerData(),
+        prisma.statisticsPrefixes.findFirst(),
+        prisma.controllerPosition.findMany({
+            where: {
+                active: true,
+            },
+            select: {
+                id: true,
+                logId: true,
+                position: true,
+                start: true,
+                facility: true,
+                log: {
+                    select: {
+                        userId: true,
+                    },
+                },
+            },
+        }),
+    ]);
+
+    // only controllers on this facility's positions count
+    const onlineByCid = new Map(vatsimData
+        .filter((controller) => prefixes?.prefixes.some((prefix) => controller.callsign.startsWith(prefix + "_")))
+        .map((controller) => [controller.cid + '', controller]));
+
+    const onlineUsers = await prisma.user.findMany({
+        where: {
+            cid: {
+                in: [...onlineByCid.keys()],
+            },
+        },
         select: {
             id: true,
             cid: true,
-            log: {
-                include: {
-                    months: true,
-                },
-            },
         },
     });
 
-    const vatsimData = await fetchVatsimControllerData();
+    const onlineUserIds = new Set(onlineUsers.map((user) => user.id));
 
-    const prefixes = await prisma.statisticsPrefixes.findFirst();
-
-    for (const controller of allControllers) {
-        const vatsimUser = vatsimData.find((user) => user.cid + '' === controller.cid);
-
-        const activePosition = await prisma.controllerPosition.findFirst({
-            where: {
-                logId: controller.log?.id,
-                active: true,
-            },
-        });
-
-        if (!vatsimUser || !prefixes?.prefixes.some((prefix) => vatsimUser.callsign.startsWith(prefix + "_"))) {
-            // The controller is offline
-            if (activePosition) {
-                // The controller was active on a position, mark it as inactive
-                await prisma.controllerPosition.updateMany({
-                    where: {
-                        log: {
-                            userId: controller.id,
-                        },
-                        active: true,
-                    },
-                    data: {
-                        active: false,
-                        end: now,
-                    },
-                });
-
-                await addHours(controller as unknown as User, getFacilityType(activePosition.facility || 0), getHoursControlledSinceLastUpdate(now, activePosition.start), now, controller.log?.months.find((month) => month.month === now.getMonth() && month.year === now.getFullYear()));
-            }
-            continue;
+    // a user with more than one active position counts the first one
+    const activeByUser = new Map<string, ActivePosition>();
+    activePositions.forEach((position) => {
+        if (!activeByUser.has(position.log.userId)) {
+            activeByUser.set(position.log.userId, position);
         }
+    });
+
+    const closing: string[] = [];
+    const hours: ActivePosition[] = [];
+    const opening: { userId: string, position: string, start: Date, facility: number, }[] = [];
+
+    // controllers that went offline: every active position closes, and the first one adds its hours
+    activePositions.forEach((position) => {
+        if (!onlineUserIds.has(position.log.userId)) {
+            closing.push(position.id);
+            if (activeByUser.get(position.log.userId) === position) {
+                hours.push(position);
+            }
+        }
+    });
+
+    for (const user of onlineUsers) {
+        const vatsimUser = onlineByCid.get(user.cid)!;
+        const activePosition = activeByUser.get(user.id);
 
         if (activePosition && vatsimUser.callsign !== activePosition.position) {
-            // The controller is no longer active on this position
-            await prisma.controllerPosition.update({
-                where: {
-                    id: activePosition.id,
-                },
-                data: {
-                    active: false,
-                    end: now,
-                },
-            });
-            await addHours(controller as unknown as User, getFacilityType(activePosition.facility || 0), getHoursControlledSinceLastUpdate(now, activePosition.start), now, controller.log?.months.find((month) => month.month === now.getMonth() && month.year === now.getFullYear()));
-            await prisma.controllerPosition.create({
-                data: {
-                    log: {
-                        connectOrCreate: {
-                            create: {
-                                userId: controller.id,
-                            },
-                            where: {
-                                userId: controller.id,
-                            },
-                        },
-                    },
-                    position: vatsimUser.callsign,
-                    start: now,
-                    facility: vatsimUser.facility,
-                    active: true,
-                },
-            });
+            // moved to another position
+            closing.push(activePosition.id);
+            hours.push(activePosition);
+            opening.push({userId: user.id, position: vatsimUser.callsign, start: now, facility: vatsimUser.facility});
         } else if (!activePosition) {
-            await prisma.controllerPosition.create({
-                data: {
-                    log: {
-                        connectOrCreate: {
-                            create: {
-                                userId: controller.id,
-                            },
-                            where: {
-                                userId: controller.id,
-                            },
-                        },
+            opening.push({userId: user.id, position: vatsimUser.callsign, start: new Date(vatsimUser.logon_time), facility: vatsimUser.facility});
+        }
+    }
+
+    // new controllers need a log before their first position
+    if (opening.length > 0) {
+        await prisma.controllerLog.createMany({
+            data: opening.map((open) => ({userId: open.userId})),
+            skipDuplicates: true,
+        });
+    }
+
+    const logs = opening.length > 0 ? await prisma.controllerLog.findMany({
+        where: {
+            userId: {
+                in: opening.map((open) => open.userId),
+            },
+        },
+        select: {
+            id: true,
+            userId: true,
+        },
+    }) : [];
+
+    const logIds = new Map(logs.map((log) => [log.userId, log.id]));
+
+    const month = now.getUTCMonth();
+    const year = now.getUTCFullYear();
+
+    await prisma.$transaction([
+        prisma.controllerPosition.updateMany({
+            where: {
+                id: {
+                    in: closing,
+                },
+            },
+            data: {
+                active: false,
+                end: now,
+            },
+        }),
+        ...hours.map((position) => {
+            const added = getFacilityHours(getFacilityType(position.facility || 0), getHoursControlledSinceLastUpdate(now, position.start));
+            return prisma.controllerLogMonth.upsert({
+                where: {
+                    logId_month_year: {
+                        logId: position.logId,
+                        month,
+                        year,
                     },
-                    position: vatsimUser.callsign,
-                    start: vatsimUser.logon_time,
-                    facility: vatsimUser.facility,
-                    active: true,
+                },
+                create: {
+                    logId: position.logId,
+                    month,
+                    year,
+                    ...added,
+                },
+                update: {
+                    deliveryHours: {increment: added.deliveryHours},
+                    groundHours: {increment: added.groundHours},
+                    towerHours: {increment: added.towerHours},
+                    approachHours: {increment: added.approachHours},
+                    centerHours: {increment: added.centerHours},
                 },
             });
-        }
-
-        await prisma.lOA.deleteMany({
+        }),
+        prisma.controllerPosition.createMany({
+            data: opening.map((open) => ({
+                logId: logIds.get(open.userId)!,
+                position: open.position,
+                start: open.start,
+                facility: open.facility,
+                active: true,
+            })),
+        }),
+        // controlling during an approved LOA ends it
+        prisma.lOA.deleteMany({
             where: {
-                userId: controller.id,
+                userId: {
+                    in: [...onlineUserIds],
+                },
                 start: {
                     lte: now,
                 },
@@ -131,12 +181,8 @@ export async function GET(req: NextRequest) {
                 },
                 status: 'APPROVED',
             },
-        });
-    }
-
-    await updateSyncTime({stats: new Date(),});
-
-    revalidatePath('/', 'layout');
+        }),
+    ]);
 
     return Response.json({ok: true,});
 }
@@ -145,6 +191,11 @@ const fetchVatsimControllerData = async () => {
     const res = await fetch('https://data.vatsim.net/v3/vatsim-data.json', {
         cache: "no-store",
     });
+
+    if (!res.ok) {
+        throw new Error(`VATSIM data feed returned ${res.status}`);
+    }
+
     const data: {
         cid: number,
         callsign: string,
@@ -160,47 +211,13 @@ const getHoursControlledSinceLastUpdate = (now: Date, then: Date) => {
     return (now.getTime() - then.getTime()) / 1000 / 60 / 60;
 }
 
-const addHours = async (controller: User, facility: string, hours: number, now: Date, prevLogMonth?: ControllerLogMonth,) => {
-
-    const month = now.getMonth();
-    const year = now.getFullYear();
-
-    await prisma.controllerLogMonth.upsert({
-        create: {
-            month,
-            year,
-            deliveryHours: facility === 'DEL' ? hours : 0,
-            groundHours: facility === 'GND' ? hours : 0,
-            towerHours: facility === 'TWR' ? hours : 0,
-            approachHours: facility === 'APP' ? hours : 0,
-            centerHours: facility === 'CTR' ? hours : 0,
-            log: {
-                connectOrCreate: {
-                    create: {
-                        userId: controller.id,
-                    },
-                    where: {
-                        userId: controller.id,
-                    },
-                },
-            },
-        },
-        update: {
-            deliveryHours: {increment: facility === 'DEL' ? hours : 0},
-            groundHours: {increment: facility === 'GND' ? hours : 0},
-            towerHours: {increment: facility === 'TWR' ? hours : 0},
-            approachHours: {increment: facility === 'APP' ? hours : 0},
-            centerHours: {increment: facility === 'CTR' ? hours : 0},
-        },
-        where: {
-            logId_month_year: {
-                logId: prevLogMonth?.logId || '',
-                month,
-                year,
-            },
-        },
-    });
-}
+const getFacilityHours = (facility: string, hours: number) => ({
+    deliveryHours: facility === 'DEL' ? hours : 0,
+    groundHours: facility === 'GND' ? hours : 0,
+    towerHours: facility === 'TWR' ? hours : 0,
+    approachHours: facility === 'APP' ? hours : 0,
+    centerHours: facility === 'CTR' ? hours : 0,
+});
 
 const getFacilityType = (facility: number) => {
     switch (facility) {

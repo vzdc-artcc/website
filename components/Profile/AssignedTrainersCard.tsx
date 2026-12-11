@@ -10,43 +10,68 @@ import AssignedTrainerReleaseCancelButton from "@/components/Profile/AssignedTra
 
 export default async function AssignedTrainersCard({user}: { user: User, }) {
 
-    const trainingAssignment = await prisma.trainingAssignment.findUnique({
-        where: {
-            studentId: user.id,
+    const trainerSelect = {
+        select: {
+            id: true,
+            firstName: true,
+            lastName: true,
+            rating: true,
         },
-        include: {
-            primaryTrainer: true,
-            otherTrainers: true,
-        },
-    });
+    };
 
-    const release = await prisma.trainerReleaseRequest.findUnique({
-        where: {
-            studentId: user.id,
+    const [trainingAssignment, release, trainingAssignmentRequest] = await Promise.all([
+        prisma.trainingAssignment.findUnique({
+            where: {
+                studentId: user.id,
+            },
+            select: {
+                primaryTrainer: trainerSelect,
+                otherTrainers: trainerSelect,
+            },
+        }),
+        prisma.trainerReleaseRequest.findUnique({
+            where: {
+                studentId: user.id,
+            },
+        }),
+        prisma.trainingAssignmentRequest.findUnique({
+            where: {
+                studentId: user.id,
+            },
+        }),
+    ]);
+
+    // the queue is the requests of controllers with the same status (home or visitor), oldest first
+    const queueWhere = {
+        student: {
+            controllerStatus: user.controllerStatus,
         },
-    });
-    const requests = await prisma.trainingAssignmentRequest.findMany({
-        orderBy: { submittedAt: 'asc' },
-        include: {
-            student: {
-                select: {
-                    id: true,
-                    controllerStatus: true,
+    };
+
+    const [requestsBefore, thirdRequest] = trainingAssignmentRequest ? await Promise.all([
+        prisma.trainingAssignmentRequest.count({
+            where: {
+                ...queueWhere,
+                submittedAt: {
+                    lt: trainingAssignmentRequest.submittedAt,
                 },
             },
-        },
-    });
+        }),
+        prisma.trainingAssignmentRequest.findFirst({
+            where: queueWhere,
+            orderBy: {
+                submittedAt: 'asc',
+            },
+            select: {
+                submittedAt: true,
+            },
+            skip: 2,
+        }),
+    ]) : [0, null];
 
-    const trainingAssignmentRequest = requests.find(request => request.studentId === user.id);
+    const positionInQueue = requestsBefore + 1;
 
-    const filterStatus = user.controllerStatus; // ensure the user's controllerStatus is available
-    const filteredRequests = filterStatus
-        ? requests.filter(r => r.student?.controllerStatus === filterStatus)
-        : requests;
-
-    const positionInQueue = filteredRequests.findIndex(request => request.studentId === user.id) + 1;
-
-    let estimatedWaitTime = positionInQueue > 3 && trainingAssignmentRequest ? `${Math.max(1, Math.ceil(differenceDays(trainingAssignmentRequest.submittedAt, filteredRequests[2].submittedAt) / 30))} months` : `Less than 1 month`;
+    let estimatedWaitTime = positionInQueue > 3 && trainingAssignmentRequest && thirdRequest ? `${Math.max(1, Math.ceil(differenceDays(trainingAssignmentRequest.submittedAt, thirdRequest.submittedAt) / 30))} months` : `Less than 1 month`;
 
     if (user.controllerStatus === 'VISITOR') {
         estimatedWaitTime = 'N/A for Visiting Controllers';

@@ -1,23 +1,37 @@
 'use server';
 
 import {GridFilterItem, GridPaginationModel, GridSortModel} from "@mui/x-data-grid";
-import {Prisma, TrainingProgression} from "@/generated/prisma/client";
+import {Prisma} from "@/generated/prisma/client";
 import prisma from "@/lib/db";
-import {log} from "@/actions/log";
+import {log} from "@/actions/lib/log";
 import {revalidatePath} from "next/cache";
 import {z} from "zod";
 import {OrderItem} from "@/components/Order/OrderList";
 import {isStaff, isTrainingStaff, verifyPermission} from "@/lib/permissions";
+import {stringFilter} from "@/lib/dataGrid";
+
+const stepZ = z.object({
+    stepId: z.string().optional(),
+    progressionId: z.string(),
+    lessonId: z.string(),
+    optional: z.boolean(),
+});
+
+const stepNamesInclude = {
+    progression: {
+        select: {
+            name: true,
+        },
+    },
+    lesson: {
+        select: {
+            identifier: true,
+        },
+    },
+} satisfies Prisma.TrainingProgressionStepInclude;
 
 export const createOrUpdateTrainingProgressionStep = async (formData: FormData) => {
     await verifyPermission(isStaff);
-
-    const stepZ = z.object({
-        stepId: z.string().optional(),
-        progressionId: z.string(),
-        lessonId: z.string(),
-        optional: z.boolean(),
-    });
 
     const result = stepZ.safeParse({
         stepId: formData.get('stepId') as string,
@@ -30,37 +44,39 @@ export const createOrUpdateTrainingProgressionStep = async (formData: FormData) 
         return {errors: result.error.issues};
     }
 
+    const {stepId, progressionId, lessonId, optional} = result.data;
+
     const matchingStep = await prisma.trainingProgressionStep.findFirst({
         where: {
-            progressionId: result.data.progressionId,
-            lessonId: result.data.lessonId,
+            progressionId,
+            lessonId,
+        },
+        select: {
+            id: true,
         },
     });
 
-    if (matchingStep && matchingStep.id !== result.data.stepId) {
+    if (matchingStep && matchingStep.id !== stepId) {
         return {errors: [{message: `This lesson is already a step in this progression`}]};
     }
 
     const step = await prisma.trainingProgressionStep.upsert({
         where: {
-            id: result.data.stepId,
+            id: stepId || '',
         },
         update: {
-            lessonId: result.data.lessonId,
-            optional: result.data.optional,
+            lessonId,
+            optional,
         },
         create: {
-            progressionId: result.data.progressionId,
-            lessonId: result.data.lessonId,
-            optional: result.data.optional,
+            progressionId,
+            lessonId,
+            optional,
         },
-        include: {
-            progression: true,
-            lesson: true,
-        }
+        include: stepNamesInclude,
     });
 
-    if (result.data.stepId) {
+    if (stepId) {
         await log("UPDATE", "TRAINING_PROGRESSION_STEP", `Updated training progression step ${step.lesson.identifier} for ${step.progression.name}`);
     } else {
         await log("CREATE", "TRAINING_PROGRESSION_STEP", `Created training progression step ${step.lesson.identifier} for ${step.progression.name}`);
@@ -71,7 +87,7 @@ export const createOrUpdateTrainingProgressionStep = async (formData: FormData) 
     return {step};
 }
 
-export const fetchTrainingProgressionSteps = async (progression: TrainingProgression, pagination: GridPaginationModel, sort: GridSortModel, filter?: GridFilterItem) => {
+export const fetchTrainingProgressionSteps = async (progressionId: string, pagination: GridPaginationModel, sort: GridSortModel, filter?: GridFilterItem) => {
     await verifyPermission(isTrainingStaff);
 
     const orderBy: Prisma.TrainingProgressionStepOrderByWithRelationInput = {};
@@ -93,21 +109,29 @@ export const fetchTrainingProgressionSteps = async (progression: TrainingProgres
         }
     }
 
+    const where: Prisma.TrainingProgressionStepWhereInput = {
+        progressionId,
+        ...getWhere(filter),
+    };
+
     return prisma.$transaction([
         prisma.trainingProgressionStep.count({
-            where: {
-                progressionId: progression.id,
-                ...getWhere(filter),
-            },
+            where,
         }),
         prisma.trainingProgressionStep.findMany({
             orderBy,
-            where: {
-                progressionId: progression.id,
-                ...getWhere(filter),
-            },
-            include: {
-                lesson: true,
+            where,
+            select: {
+                id: true,
+                lessonId: true,
+                optional: true,
+                order: true,
+                lesson: {
+                    select: {
+                        id: true,
+                        identifier: true,
+                    },
+                },
             },
             take: pagination.pageSize,
             skip: pagination.page * pagination.pageSize,
@@ -116,27 +140,16 @@ export const fetchTrainingProgressionSteps = async (progression: TrainingProgres
 }
 
 const getWhere = (filter?: GridFilterItem): Prisma.TrainingProgressionStepWhereInput => {
-    if (!filter) return {};
-
-    switch (filter.field) {
+    switch (filter?.field) {
         case 'lesson':
             return {
                 lesson: {
-                    identifier: {
-                        [filter.operator]: filter.value as string,
-                        mode: 'insensitive',
-                    },
+                    identifier: stringFilter(filter),
                 },
             };
         case 'optional':
             return {
                 optional: filter.value === 'true',
-            };
-        case 'order':
-            return {
-                order: {
-                    [filter.operator]: filter.value as number,
-                },
             };
         default:
             return {};
@@ -150,10 +163,7 @@ export const deleteTrainingProgressionStep = async (id: string) => {
         where: {
             id,
         },
-        include: {
-            progression: true,
-            lesson: true,
-        },
+        include: stepNamesInclude,
     });
 
     await log("DELETE", "TRAINING_PROGRESSION_STEP", `Deleted training progression step ${tps.lesson.identifier} in ${tps.progression.name}`);
@@ -161,29 +171,30 @@ export const deleteTrainingProgressionStep = async (id: string) => {
     revalidatePath(`/training/progressions`, 'layout');
 }
 
-export const updateTrainingProgressionStepOrder = async (items: OrderItem[]) => {
+export const updateTrainingProgressionStepOrder = async (progressionId: string, items: OrderItem[]) => {
     await verifyPermission(isStaff);
 
-    let progression: TrainingProgression | null = null;
-    for (const item of items) {
-        const tps: any = await prisma.trainingProgressionStep.update({
+    const [progression] = await prisma.$transaction([
+        prisma.trainingProgression.findUniqueOrThrow({
+            where: {
+                id: progressionId,
+            },
+            select: {
+                name: true,
+            },
+        }),
+        ...items.map((item) => prisma.trainingProgressionStep.update({
             data: {
                 order: item.order,
             },
             where: {
                 id: item.id,
+                progressionId,
             },
-            include: {
-                progression: !progression,
-            },
-        });
+        })),
+    ]);
 
-        if (!progression) {
-            progression = tps.progression;
-        }
-    }
-
-    await log('UPDATE', 'TRAINING_PROGRESSION_STEP', `Updated training step order for ${progression?.name}`);
+    await log('UPDATE', 'TRAINING_PROGRESSION_STEP', `Updated training step order for ${progression.name}`);
 
     revalidatePath(`/training/progressions`, 'layout');
 }

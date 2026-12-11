@@ -1,4 +1,4 @@
-import {deleteExpiredSolos} from "@/actions/solo";
+import {deleteExpiredSolos} from "@/lib/solo";
 import {revalidatePath} from "next/cache";
 import {updateSyncTime} from "@/actions/lib/sync";
 import {verifyUpdaterKey} from "@/lib/update";

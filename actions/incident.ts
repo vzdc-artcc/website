@@ -4,35 +4,38 @@ import {z} from "zod";
 import prisma from "@/lib/db";
 import {User} from "next-auth";
 import {revalidatePath} from "next/cache";
-import {IncidentReport, Prisma} from "@/generated/prisma/client";
+import {Prisma} from "@/generated/prisma/client";
 import {sendIncidentReportClosedEmail} from "@/actions/mail/incident";
 import {GridFilterItem, GridPaginationModel, GridSortModel} from "@mui/x-data-grid";
 import {isStaff, verifyPermission} from "@/lib/permissions";
+import {after} from "next/server";
+import {log} from "@/actions/lib/log";
+import {sortOrderBy, userSearchWhere} from "@/lib/dataGrid";
+
+const reportZ = z.object({
+    reporteeCallsign: z.string(),
+    reporterCallsign: z.string().optional(),
+    reason: z.string(),
+    reporteeId: z.string(),
+    timestamp: z.date().refine((d) => d < new Date(), {
+        error: 'Date must be in the past.'
+    }),
+});
 
 export const createIncident = async (formData: FormData) => {
-    const reportZ = z.object({
-        reporteeCallsign: z.string(),
-        reporterCallsign: z.string().optional(),
-        reason: z.string(),
-        reporteeId: z.string(),
-        timestamp: z.date().refine((d) => d < new Date(), {
-            error: 'Date must be in the past.'
-        }),
-    });
+    const session = await verifyPermission();
 
     const result = reportZ.safeParse({
         reporteeCallsign: formData.get('reporteeCallsign'),
         reporterCallsign: formData.get('reporterCallsign'),
         reason: formData.get('reason'),
         reporteeId: formData.get('reporteeId'),
-        timestamp: new Date(formData.get('timestamp') as unknown as string),
+        timestamp: new Date(formData.get('timestamp') as string),
     });
 
     if (!result.success) {
         return {errors: result.error.issues};
     }
-
-    const session = await verifyPermission();
 
     const report = await prisma.incidentReport.create({
         data: {
@@ -52,22 +55,44 @@ export const createIncident = async (formData: FormData) => {
             reason: result.data.reason,
             timestamp: result.data.timestamp,
         },
+        include: {
+            reportee: {
+                select: {
+                    cid: true,
+                    firstName: true,
+                    lastName: true,
+                },
+            },
+        },
     });
+
+    after(() => log("CREATE", "INCIDENT_REPORT", `Submitted incident report for ${report.reportee.firstName} ${report.reportee.lastName} (${report.reportee.cid})`));
 
     revalidatePath('/admin/incidents');
 
-    return {report};
+    return {report: {id: report.id}};
 }
 
-export const closeIncident = async (report: IncidentReport) => {
+export const closeIncident = async (id: string) => {
     await verifyPermission(isStaff);
 
-    const incident = await prisma.incidentReport.update({
+    const {count} = await prisma.incidentReport.updateMany({
         where: {
-            id: report.id,
+            id,
+            closed: false,
         },
         data: {
             closed: true,
+        },
+    });
+
+    if (count === 0) {
+        return {errors: [{message: 'This incident report is already closed.'}]};
+    }
+
+    const incident = await prisma.incidentReport.findUniqueOrThrow({
+        where: {
+            id,
         },
         include: {
             reporter: true,
@@ -75,81 +100,60 @@ export const closeIncident = async (report: IncidentReport) => {
         },
     });
 
-    await sendIncidentReportClosedEmail(incident.reporter as User, incident.reportee as User);
+    after(async () => {
+        await sendIncidentReportClosedEmail(incident.reporter as User, incident.reportee as User).catch(console.error);
+        await log("UPDATE", "INCIDENT_REPORT", `Closed incident report for ${incident.reportee.firstName} ${incident.reportee.lastName} (${incident.reportee.cid})`);
+    });
 
     revalidatePath('/admin/incidents');
-    revalidatePath(`/admin/incidents/${report.id}`);
-
+    revalidatePath(`/admin/incidents/${id}`);
+    return {};
 }
+
+const incidentUserSelect = {
+    select: {
+        id: true,
+        cid: true,
+        firstName: true,
+        lastName: true,
+    },
+};
 
 export const fetchIncidents = async (pagination: GridPaginationModel, sort: GridSortModel, filter?: GridFilterItem) => {
     await verifyPermission(isStaff);
-
-    const orderBy: Prisma.IncidentReportOrderByWithRelationInput = {};
-    if (sort.length > 0) {
-        const sortField = sort[0].field as keyof Prisma.IncidentReportOrderByWithRelationInput;
-        orderBy[sortField] = sort[0].sort === 'asc' ? 'asc' : 'desc';
-    }
 
     return prisma.$transaction([
         prisma.incidentReport.count({
             where: getWhere(filter),
         }),
         prisma.incidentReport.findMany({
-            orderBy,
+            orderBy: sortOrderBy(sort, ['timestamp', 'closed']),
             where: getWhere(filter),
             take: pagination.pageSize,
             skip: pagination.page * pagination.pageSize,
-            include: {
-                reporter: true,
-                reportee: true,
+            select: {
+                id: true,
+                timestamp: true,
+                closed: true,
+                reporter: incidentUserSelect,
+                reportee: incidentUserSelect,
             },
         })
     ]);
 }
 
 const getWhere = (filter?: GridFilterItem): Prisma.IncidentReportWhereInput => {
-    if (!filter) {
+    if (!filter || filter.value === undefined || filter.value === '') {
         return {};
     }
-    switch (filter?.field) {
+    switch (filter.field) {
         case 'reporter':
             return {
-                reporter: {
-                    OR: [
-                        {
-                            cid: {
-                                [filter.operator]: filter.value as string,
-                                mode: 'insensitive',
-                            }
-                        },
-                        {
-                            fullName: {
-                                [filter.operator]: filter.value as string,
-                                mode: 'insensitive',
-                            }
-                        },
-                    ],
-                },
+                reporter: userSearchWhere(filter),
             };
         case 'reportee':
             return {
-                reportee: {
-                    OR: [
-                        {
-                            cid: {
-                                [filter.operator]: filter.value as string,
-                                mode: 'insensitive',
-                            }
-                        },
-                        {
-                            fullName: {
-                                [filter.operator]: filter.value as string,
-                                mode: 'insensitive',
-                            }
-                        },
-                    ],
-                },
+                reportee: userSearchWhere(filter),
             };
         case 'closed':
             return {

@@ -3,32 +3,23 @@
 import {z} from "zod";
 import prisma from "@/lib/db";
 import {after} from "next/server";
-import {log} from "@/actions/log";
+import {log} from "@/actions/lib/log";
 import {sendBroadcastPostedEmail} from "@/actions/mail/broadcast";
 import {User} from "next-auth";
 import {revalidatePath} from "next/cache";
 import {GridFilterItem, GridPaginationModel, GridSortModel} from "@mui/x-data-grid";
 import {Prisma} from "@/generated/prisma/client";
-import {handleAgreeBroadcast} from "@/actions/broadcastViewer";
 import {isStaff, verifyPermission} from "@/lib/permissions";
+import {sortOrderBy, stringFilter} from "@/lib/dataGrid";
 
 export const fetchBroadcasts = async (pagination: GridPaginationModel, sort: GridSortModel, filter?: GridFilterItem) => {
     await verifyPermission(isStaff);
 
-    let orderBy: Prisma.ChangeBroadcastOrderByWithRelationInput = {};
-    if (sort.length > 0) {
-        if (sort[0].field === 'file') {
-            orderBy = {
-                file: {
-                    name: sort[0].sort === 'asc' ? 'asc' : 'desc',
-                },
-            };
-        } else {
-            orderBy = {
-                [sort[0].field]: sort[0].sort === 'asc' ? 'asc' : 'desc',
-            };
-        }
-    }
+    const orderBy: Prisma.ChangeBroadcastOrderByWithRelationInput = sort[0]?.field === 'file' ? {
+        file: {
+            name: sort[0].sort === 'asc' ? 'asc' : 'desc',
+        },
+    } : sortOrderBy(sort, ['title', 'timestamp', 'exemptStaff']);
 
     return prisma.$transaction([
         prisma.changeBroadcast.count({
@@ -39,34 +30,79 @@ export const fetchBroadcasts = async (pagination: GridPaginationModel, sort: Gri
             where: getWhere(filter),
             take: pagination.pageSize,
             skip: pagination.page * pagination.pageSize,
-            include: {
-                file: true,
-                unseenBy: true,
-                seenBy: true,
-                agreedBy: true,
+            select: {
+                id: true,
+                title: true,
+                timestamp: true,
+                exemptStaff: true,
+                file: {
+                    select: {
+                        id: true,
+                        name: true,
+                    },
+                },
+                _count: {
+                    select: {
+                        unseenBy: true,
+                        seenBy: true,
+                        agreedBy: true,
+                    },
+                },
             },
         })
     ]);
 }
 
-const getWhere = (filter?: GridFilterItem) => {
-    if (!filter) {
+// the controllers who have or have not reviewed a broadcast, loaded when staff open the list
+export const fetchBroadcastReviewers = async (id: string, agreed: boolean) => {
+    await verifyPermission(isStaff);
+
+    const select = {
+        select: {
+            id: true,
+            cid: true,
+            firstName: true,
+            lastName: true,
+            rating: true,
+        },
+        orderBy: {
+            lastName: 'asc' as const,
+        },
+    };
+
+    const broadcast = await prisma.changeBroadcast.findUnique({
+        where: {
+            id,
+        },
+        select: {
+            agreedBy: agreed ? select : false,
+            unseenBy: agreed ? false : select,
+            seenBy: agreed ? false : select,
+        },
+    });
+
+    if (!broadcast) {
+        return [];
+    }
+
+    return agreed ? broadcast.agreedBy : [...broadcast.unseenBy, ...broadcast.seenBy]
+        .sort((a, b) => (a.lastName || '').localeCompare(b.lastName || ''));
+}
+
+const getWhere = (filter?: GridFilterItem): Prisma.ChangeBroadcastWhereInput => {
+    if (!filter || filter.value === undefined || filter.value === '') {
         return {};
     }
 
     switch (filter.field) {
         case 'title':
             return {
-                title: {
-                    [filter.operator]: filter.value as string,
-                },
+                title: stringFilter(filter),
             };
         case 'file':
             return {
                 file: {
-                    name: {
-                        [filter.operator]: filter.value as string,
-                    },
+                    name: stringFilter(filter),
                 },
             };
         case 'exemptStaff':
@@ -88,13 +124,15 @@ export const createOrUpdateBroadcast = async (formData: FormData) => {
         users: z.array(z.string()),
         file: z.string().optional(),
         exemptStaff: z.boolean(),
+    }).refine((data) => !!data.id || data.users.length > 0, {
+        message: 'Select at least one group to broadcast to.',
     });
 
     const result = broadcastZ.safeParse({
         id: formData.get('id') as string,
         title: formData.get('title') as string,
         description: formData.get('description') as string,
-        users: (formData.get('users') as string).split(','),
+        users: ((formData.get('users') as string) || '').split(',').filter((id) => !!id),
         file: formData.get('file') as string,
         exemptStaff: formData.get('exemptStaff') === 'on',
     });
@@ -117,13 +155,26 @@ export const createOrUpdateBroadcast = async (formData: FormData) => {
                     connect: {
                         id: result.data.file,
                     },
-                } : undefined,
+                } : {
+                    disconnect: true,
+                },
                 timestamp: new Date(),
-                exemptStaff: result.data.exemptStaff,
             },
         });
 
     } else {
+        // exempt staff agree to the broadcast when it is created instead of being asked to review it
+        const staffIds = result.data.exemptStaff ? (await prisma.user.findMany({
+            where: {
+                roles: {
+                    has: 'STAFF',
+                },
+            },
+            select: {
+                id: true,
+            },
+        })).map((user) => user.id) : [];
+
         broadcast = await prisma.changeBroadcast.create({
             data: {
                 title: result.data.title,
@@ -136,42 +187,36 @@ export const createOrUpdateBroadcast = async (formData: FormData) => {
                 timestamp: new Date(),
                 exemptStaff: result.data.exemptStaff,
                 unseenBy: {
-                    connect: result.data.users.map((id) => ({id})),
+                    connect: result.data.users.filter((id) => !staffIds.includes(id)).map((id) => ({id})),
                 },
-            },
-            include: {
-                unseenBy: true,
+                agreedBy: {
+                    connect: staffIds.map((id) => ({id})),
+                },
             },
         });
 
-        if (result.data.exemptStaff) {
-            const staff = await prisma.user.findMany({
-                where: {
-                    roles: {
-                        has: 'STAFF',
-                    },
+        const recipients = await prisma.user.findMany({
+            where: {
+                id: {
+                    in: result.data.users,
                 },
-            });
+            },
+            select: {
+                email: true,
+            },
+        });
 
-            for (const user of staff) {
-                await handleAgreeBroadcast(user as User, broadcast.id);
-            }
-        }
-
-        sendBroadcastPostedEmail(broadcast, broadcast.unseenBy as User[]).then();
+        const postedBroadcast = broadcast;
+        after(() => sendBroadcastPostedEmail(postedBroadcast, recipients.map((user) => user.email).filter((email): email is string => !!email)).catch(console.error));
     }
 
-    revalidatePath('/admin/broadcasts');
+    revalidatePath('/admin/broadcasts', 'layout');
+    revalidatePath('/profile/broadcasts');
 
-    after(async () => {
-        if (broadcast && result.data?.id) {
-            await log('UPDATE', 'BROADCAST', `Updated broadcast ${broadcast.title}`);
-        } else if (broadcast) {
-            await log('CREATE', 'BROADCAST', `Created broadcast ${broadcast.title}`);
-        }
-    });
+    const {title} = broadcast;
+    after(() => log(result.data.id ? 'UPDATE' : 'CREATE', 'BROADCAST', `${result.data.id ? 'Updated' : 'Created'} broadcast ${title}`));
 
-    return {broadcast};
+    return {broadcast: {id: broadcast.id}};
 }
 
 export const deleteBroadcast = async (id: string) => {
@@ -184,20 +229,7 @@ export const deleteBroadcast = async (id: string) => {
     });
 
     revalidatePath('/admin/broadcasts');
+    revalidatePath('/profile/broadcasts');
 
-    after(async () => {
-        await log('DELETE', 'BROADCAST', `Deleted broadcast ${broadcast.title}`);
-    });
-}
-
-export const deleteStaleBroadcasts = async () => {
-    await verifyPermission(isStaff);
-
-    await prisma.changeBroadcast.deleteMany({
-        where: {
-            timestamp: {
-                lt: new Date(new Date().getTime() - 1000 * 60 * 60 * 24 * 30 * 6), // 6 months
-            },
-        },
-    });
+    after(() => log('DELETE', 'BROADCAST', `Deleted broadcast ${broadcast.title}`));
 }

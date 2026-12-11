@@ -1,11 +1,10 @@
 import {Box, Button, Card, CardContent, Link, Stack, Typography} from "@mui/material";
-import {getServerSession} from "next-auth";
-import {authOptions} from "@/auth/auth";
+import {getSession} from "@/lib/permissions";
 import {Error} from "@mui/icons-material";
 
 export default async function Home() {
 
-    const session = await getServerSession(authOptions);
+    const session = await getSession();
 
     return (
         <Stack direction="column" spacing={2}>

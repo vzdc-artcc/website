@@ -3,8 +3,11 @@ import {Box, Card, CardContent, IconButton, Stack, Tooltip, Typography} from "@m
 import {ArrowBack} from "@mui/icons-material";
 import CertificationTypeForm from "@/components/CertificationTypes/CertificationTypeForm";
 import Link from "next/link";
+import {isStaff, verifyPagePermission} from "@/lib/permissions";
 
-export default function Page() {
+export default async function Page() {
+    await verifyPagePermission(isStaff);
+
     return (
         <Card>
             <CardContent>

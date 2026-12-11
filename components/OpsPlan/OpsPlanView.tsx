@@ -1,5 +1,5 @@
 import React from 'react';
-import {fetchFullEvent} from "@/actions/opsPlan";
+import {getOpsPlanEvent} from "@/lib/opsPlan";
 import {
     Box,
     Card,
@@ -29,6 +29,7 @@ import OpsPlanTmiTable from "@/components/OpsPlan/OpsPlanTmiTable";
 
 type Props = {
     eventId: string;
+    publishedOnly?: boolean;
 };
 
 const RATING_ID_TO_SHORT: Record<number, string> = {
@@ -239,8 +240,8 @@ function FinalPositionsTable({ title, positions }: { title: string; positions: a
     );
 }
 
-export default async function OpsPlanView({ eventId }: Props) {
-    const event: any = await fetchFullEvent(eventId);
+export default async function OpsPlanView({ eventId, publishedOnly }: Props) {
+    const event: any = await getOpsPlanEvent(eventId, publishedOnly);
     if (!event) return notFound();
 
     const configs = parseFeaturedConfigs(event.featuredFieldConfigs);

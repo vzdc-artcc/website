@@ -1,13 +1,52 @@
-import React from 'react';
+import React, {Suspense} from 'react';
 import prisma from "@/lib/db";
 import {notFound} from "next/navigation";
 import {Card, CardContent, Grid, Typography} from "@mui/material";
 import ProfileCard from "@/components/Profile/ProfileCard";
 import {User} from "next-auth";
 import StatisticsTable from "@/components/Statistics/StatisticsTable";
-import {getMonthLog} from "@/lib/hours";
+import {getMonthLogs} from "@/lib/hours";
 import ControllingSessionsTable from "@/components/Statistics/ControllingSessionsTable";
-import {getMonth} from "@/lib/date";
+import {getMonth, getMonthRangeUTC} from "@/lib/date";
+import TableSkeleton from "@/components/Loading/TableSkeleton";
+
+async function ProfileMonthStatistics({userId, year}: { userId: string, year: number, }) {
+    const monthLog = await getMonthLogs({
+        year,
+        log: {
+            userId,
+        },
+    });
+
+    return <StatisticsTable heading="Month" logs={monthLog}/>;
+}
+
+async function ProfileControllingSessions({userId, year, month}: { userId: string, year: number, month: number, }) {
+    const {start, end} = getMonthRangeUTC(year, month);
+
+    const positionsWorked = await prisma.controllerPosition.findMany({
+        where: {
+            log: {
+                userId,
+            },
+            start: {
+                gte: start,
+                lt: end,
+            },
+        },
+        select: {
+            id: true,
+            position: true,
+            start: true,
+            end: true,
+        },
+        orderBy: {
+            start: 'desc',
+        },
+    });
+
+    return <ControllingSessionsTable positions={positionsWorked}/>;
+}
 
 export default async function Page(props: { params: Promise<{ cid: string }> }) {
 
@@ -28,40 +67,7 @@ export default async function Page(props: { params: Promise<{ cid: string }> }) 
         notFound();
     }
 
-    const logs = await prisma.controllerLogMonth.findMany({
-        where: {
-            year: new Date().getFullYear(),
-            log: {
-                user: {
-                    cid,
-                },
-            },
-        },
-        include: {
-            log: {
-                include: {
-                    user: true
-                }
-            }
-        }
-    });
-
-    const positionsWorked = await prisma.controllerPosition.findMany({
-        where: {
-            log: {
-                user: {
-                    cid,
-                },
-            },
-            start: {
-                gte: new Date(new Date().getFullYear(), new Date().getMonth(), 1),
-                lt: new Date(new Date().getFullYear(), new Date().getMonth() + 1, 1)
-            },
-        },
-        orderBy: {
-            start: 'desc',
-        },
-    });
+    const now = new Date();
 
     return (
         (<Grid container columns={2} spacing={2}>
@@ -75,8 +81,10 @@ export default async function Page(props: { params: Promise<{ cid: string }> }) 
                 }}>
                 <Card>
                     <CardContent>
-                        <Typography variant="h6">{new Date().getFullYear()} Statistics</Typography>
-                        <StatisticsTable heading="Month" logs={getMonthLog(logs)}/>
+                        <Typography variant="h6">{now.getUTCFullYear()} Statistics</Typography>
+                        <Suspense fallback={<TableSkeleton rows={6} headers={['Month', 'Delivery', 'Ground', 'Tower', 'Approach', 'Center', 'Total']}/>}>
+                            <ProfileMonthStatistics userId={user.id} year={now.getUTCFullYear()}/>
+                        </Suspense>
                     </CardContent>
                 </Card>
             </Grid>
@@ -87,8 +95,10 @@ export default async function Page(props: { params: Promise<{ cid: string }> }) 
                 }}>
                 <Card>
                     <CardContent>
-                        <Typography variant="h6">{getMonth(new Date().getMonth())} Controlling Sessions</Typography>
-                        <ControllingSessionsTable positions={positionsWorked}/>
+                        <Typography variant="h6">{getMonth(now.getUTCMonth())} Controlling Sessions</Typography>
+                        <Suspense fallback={<TableSkeleton rows={6} headers={['Position', 'Start', 'End', 'Duration']}/>}>
+                            <ProfileControllingSessions userId={user.id} year={now.getUTCFullYear()} month={now.getUTCMonth()}/>
+                        </Suspense>
                     </CardContent>
                 </Card>
             </Grid>

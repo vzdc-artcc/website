@@ -1,30 +1,13 @@
 'use client';
-import React, {useState} from 'react';
-import {DiscordCategory} from "@/generated/prisma/browser";
-import {Delete} from "@mui/icons-material";
-import {IconButton, Tooltip} from "@mui/material";
-import {toast} from "react-toastify";
+import React from 'react';
 import {deleteCategory} from "@/actions/discordConfig";
+import ConfirmDeleteButton from "@/components/Form/ConfirmDeleteButton";
 
-export default function CategoryDeleteButton({category}: { category: DiscordCategory, }) {
-
-    const [clicked, setClicked] = useState(false);
-
-    const handleClick = async () => {
-        if (clicked) {
-            await deleteCategory(category.id);
-            toast(`Category: '${category.name}' deleted successfully!`, {type: 'success'});
-        } else {
-            toast(`Are you sure you want to delete '${category.name}'?  Click again to confirm.`, {type: 'warning'});
-            setClicked(true);
-        }
-    }
-
+export default function CategoryDeleteButton({category}: { category: { id: string, name: string, }, }) {
     return (
-        <Tooltip title="Delete">
-            <IconButton onClick={handleClick}>
-                {clicked ? <Delete color="warning"/> : <Delete/>}
-            </IconButton>
-        </Tooltip>
+        <ConfirmDeleteButton variant="icon" label="Delete"
+                             warningMessage={`Are you sure you want to delete '${category.name}'?  Click again to confirm.`}
+                             successMessage={`Category: '${category.name}' deleted successfully!`}
+                             onDelete={() => deleteCategory(category.id)}/>
     );
 }

@@ -4,6 +4,7 @@ import {IconButton, Stack, Table, TableBody, TableCell, TableContainer, TableHea
 import Link from "next/link";
 import {Edit, OpenInNew} from "@mui/icons-material";
 import FileDeleteButton from "@/components/Files/FileDeleteButton";
+import {getFileUrl} from "@/lib/files";
 
 export default async function FileTable({files, admin, ids = true,}: {
     files: File[],
@@ -27,7 +28,7 @@ export default async function FileTable({files, admin, ids = true,}: {
                     {files.map((file) => (
                         <TableRow key={file.id}>
                             <TableCell>
-                                <Link href={ids ? `https://utfs.io/f/${file.key}` : `/publications/${file.id}`}
+                                <Link href={ids ? getFileUrl(file.key) : `/publications/${file.id}`}
                                       target={ids ? '_self' : '_blank'}
                                       style={{color: file.highlightColor || 'inherit', textDecoration: 'none'}}>
                                     <Stack direction="row" sx={{
@@ -48,7 +49,7 @@ export default async function FileTable({files, admin, ids = true,}: {
                                         <Edit/>
                                     </IconButton>
                                 </Link>
-                                <FileDeleteButton file={file}/>
+                                <FileDeleteButton file={{id: file.id, name: file.name,}}/>
                             </TableCell>}
                         </TableRow>
                     ))}

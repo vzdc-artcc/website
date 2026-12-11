@@ -1,9 +1,9 @@
 'use client';
-import React, {useEffect, useState} from 'react';
-import {User} from "next-auth";
+import React, {useState} from 'react';
 import {
     Button,
     Chip,
+    CircularProgress,
     Dialog,
     DialogActions,
     DialogContent,
@@ -19,26 +19,26 @@ import {GridActionsCellItem} from "@mui/x-data-grid";
 import {ArrowDownward, Done, QueryStats} from "@mui/icons-material";
 import {getProgressionStatus} from "@/actions/progressionAssignment";
 import type {TrainingProgressionStepStatus} from "@/lib/progression";
-import {TrainingProgression, TrainingProgressionStep} from "@/generated/prisma/browser";
 import {formatZuluDate} from "@/lib/date";
 import Link from "next/link";
+import {getLastRequiredStep} from "@/lib/training";
 
 export default function ProgressionAssignmentStatusButton({user, progression,}: {
-    user: User,
-    progression: TrainingProgression,
+    user: { id: string, cid: string, firstName: string, lastName: string, },
+    progression: { name: string, },
 }) {
 
     const [open, setOpen] = useState(false);
     const [status, setStatus] = useState<TrainingProgressionStepStatus[]>();
 
-    useEffect(() => {
+    const handleOpen = () => {
+        setOpen(true);
         if (!status) {
             getProgressionStatus(user.id).then(setStatus);
         }
-    }, [status, user.id]);
+    }
 
-    const lastRequiredStep = getLastRequiredStep(status?.map((step) => step.step).flat() || []);
-
+    const lastRequiredStep = getLastRequiredStep(status?.map((step) => step.step) || []);
 
     return (
         <>
@@ -46,7 +46,7 @@ export default function ProgressionAssignmentStatusButton({user, progression,}: 
                 <GridActionsCellItem
                     icon={<QueryStats/>}
                     label="View Status"
-                    onClick={() => setOpen(true)}
+                    onClick={handleOpen}
                 />
             </Tooltip>
             <Dialog open={open} onClose={() => setOpen(false)}>
@@ -55,6 +55,7 @@ export default function ProgressionAssignmentStatusButton({user, progression,}: 
                     <DialogContentText gutterBottom>
                         Progression: {progression.name}
                     </DialogContentText>
+                    {!status && <CircularProgress/>}
                     <List>
                         {status?.map((step) => (
                             <ListItem key={step.step.id}>
@@ -82,13 +83,4 @@ export default function ProgressionAssignmentStatusButton({user, progression,}: 
             </Dialog>
         </>
     );
-}
-
-const getLastRequiredStep = (steps: TrainingProgressionStep[]) => {
-    return steps.reduce((lastRequiredStep: TrainingProgressionStep | null, step) => {
-        if (!step.optional) {
-            return step;
-        }
-        return lastRequiredStep;
-    }, null);
 }

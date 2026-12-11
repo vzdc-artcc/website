@@ -1,6 +1,5 @@
 'use client';
 import React, {useState} from 'react';
-import {User} from "next-auth";
 import {TrainingProgression} from "@/generated/prisma/browser";
 import Form from "next/form";
 import {Autocomplete, Box, Stack, TextField} from "@mui/material";
@@ -8,16 +7,17 @@ import FormSaveButton from '@/components/Form/FormSaveButton';
 import {setProgressionAssignment} from "@/actions/progressionAssignment";
 import {toast} from "react-toastify";
 import {useRouter} from "next/navigation";
+import type {UserOption} from "@/lib/user";
 
 export default function ProgressionAssignmentForm({allUsers, allProgressions, currentAssignment,}: {
-    allUsers: User[],
-    allProgressions: TrainingProgression[],
-    currentAssignment?: { progression: TrainingProgression, user: User },
+    allUsers: UserOption[],
+    allProgressions: Pick<TrainingProgression, 'id' | 'name'>[],
+    currentAssignment?: { userId: string, progressionId: string | null, },
 }) {
 
     const router = useRouter();
-    const [student, setStudent] = useState<string>(currentAssignment?.user.id || '');
-    const [progression, setProgression] = useState<TrainingProgression | null>(currentAssignment?.progression || null);
+    const [student, setStudent] = useState<string>(currentAssignment?.userId || '');
+    const [progression, setProgression] = useState(() => allProgressions.find((p) => p.id === currentAssignment?.progressionId) || null);
 
     return (
         <Form action={async () => {
@@ -29,7 +29,7 @@ export default function ProgressionAssignmentForm({allUsers, allProgressions, cu
                 toast.error('Please select a progression.');
                 return;
             }
-            await setProgressionAssignment(currentAssignment ? currentAssignment.user.id : student, progression.id);
+            await setProgressionAssignment(currentAssignment ? currentAssignment.userId : student, progression.id);
             toast.success('Progression assignment saved successfully!');
 
             if (!currentAssignment) {

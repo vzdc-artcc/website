@@ -2,9 +2,9 @@ import React from 'react';
 import prisma from "@/lib/db";
 import {notFound} from "next/navigation";
 import {Card, CardContent, Chip, Grid, Stack, Typography} from "@mui/material";
-import {LOAStatus} from "@/generated/prisma/client";
 import LoaDecisionForm from "@/components/LOA/LOADecisionForm";
 import {isStaff, verifyPagePermission} from "@/lib/permissions";
+import {getStatusColor} from "@/lib/status";
 
 export default async function Page(props: { params: Promise<{ id: string }> }) {
     await verifyPagePermission(isStaff);
@@ -18,7 +18,13 @@ export default async function Page(props: { params: Promise<{ id: string }> }) {
             id,
         },
         include: {
-            user: true,
+            user: {
+                select: {
+                    cid: true,
+                    firstName: true,
+                    lastName: true,
+                },
+            },
         },
     });
 
@@ -26,18 +32,6 @@ export default async function Page(props: { params: Promise<{ id: string }> }) {
         notFound();
     }
 
-    const getLoaColor = (status: LOAStatus) => {
-        switch (status) {
-            case "APPROVED":
-                return "success";
-            case "DENIED":
-                return "error";
-            case "PENDING":
-                return "warning";
-            default:
-                return "info";
-        }
-    }
 
     return (
         <Card>
@@ -46,7 +40,7 @@ export default async function Page(props: { params: Promise<{ id: string }> }) {
                     alignItems: "center"
                 }}>
                     <Typography variant="h5">Leave of Absence</Typography>
-                    <Chip label={loa.status} color={getLoaColor(loa.status)}/>
+                    <Chip label={loa.status} color={getStatusColor(loa.status)}/>
                 </Stack>
                 <Typography
                     variant="subtitle2">{loa.user.firstName} {loa.user.lastName} ({loa.user.cid})</Typography>
@@ -72,7 +66,7 @@ export default async function Page(props: { params: Promise<{ id: string }> }) {
                         <Typography variant="body2">{loa.reason}</Typography>
                     </Grid>
                     {loa.status === "PENDING" && <Grid size={2}>
-                        <LoaDecisionForm loa={loa}/>
+                        <LoaDecisionForm loaId={loa.id}/>
                     </Grid>}
                 </Grid>
             </CardContent>

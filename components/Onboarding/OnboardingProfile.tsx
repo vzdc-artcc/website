@@ -13,7 +13,7 @@ export default function OnboardingProfile({user, moveNext, moveBack}: Onboarding
                 <Typography variant="h5">Customize Your Profile</Typography>
                 <Alert severity="warning">Make sure that your timezone is set correctly. All times not ending with a 'z'
                     are in the timezone that is selected below, which include events and training appointments.</Alert>
-                <ProfileEditCard user={user} sessionUser={user}/>
+                <ProfileEditCard user={user}/>
                 <Alert severity="info">Ensure you pressed <b>'Save'</b> above if you made any changes before continuing.</Alert>
             </Stack>
             <Box>

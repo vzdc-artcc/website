@@ -1,28 +1,13 @@
 'use client';
-import React, {useState} from 'react';
-import {IconButton} from "@mui/material";
-import {Delete} from "@mui/icons-material";
-import {toast} from "react-toastify";
-import {InnovationLabProject} from "@/generated/prisma/browser";
+import React from 'react';
 import {deleteInnovationLabProject} from "@/actions/innovation";
+import ConfirmDeleteButton from "@/components/Form/ConfirmDeleteButton";
 
-export default function InnovationLabDeleteButton({project}: { project: InnovationLabProject }) {
-    const [clicked, setClicked] = useState(false);
-
-    const handleClick = async () => {
-        if (clicked) {
-            await deleteInnovationLabProject(project.id);
-            toast(`'${project.name}' deleted successfully!`, {type: 'success'});
-        } else {
-            toast(`This will permanently delete the project.  Click again to confirm.`, {type: 'warning'});
-            setClicked(true);
-        }
-
-    }
-
+export default function InnovationLabDeleteButton({project}: { project: { id: string, name: string, } }) {
     return (
-        <IconButton onClick={handleClick}>
-            {clicked ? <Delete color="warning"/> : <Delete/>}
-        </IconButton>
+        <ConfirmDeleteButton variant="icon" label="Delete Project"
+                             warningMessage="This will permanently delete the project.  Click again to confirm."
+                             successMessage={`'${project.name}' deleted successfully!`}
+                             onDelete={() => deleteInnovationLabProject(project.id)}/>
     );
 }

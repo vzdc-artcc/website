@@ -1,6 +1,5 @@
-import React, {Suspense} from 'react';
+import React from 'react';
 import EventStatisticsInformation from "@/components/EventStatistics/EventStatisticsInformation";
-import {CircularProgress} from "@mui/material";
 import {isEventStaff, verifyPagePermission} from "@/lib/permissions";
 
 export default async function Page(props: { params: Promise<{ cid: string, }>, }) {
@@ -11,8 +10,6 @@ export default async function Page(props: { params: Promise<{ cid: string, }>, }
     const {cid} = params;
 
     return (
-        <Suspense fallback={<CircularProgress/>}>
-            <EventStatisticsInformation cid={cid}/>
-        </Suspense>
+        <EventStatisticsInformation cid={cid}/>
     );
 }

@@ -1,13 +1,11 @@
 import React from 'react';
 import prisma from "@/lib/db";
-import {notFound, permanentRedirect} from "next/navigation";
-import {UTApi} from "uploadthing/server";
+import {notFound, redirect} from "next/navigation";
 import {Card, CardContent, IconButton, Typography} from "@mui/material";
 import {OpenInNew} from "@mui/icons-material";
 import Link from "next/link";
 import {Metadata} from "next";
-
-const ut = new UTApi();
+import {getFileUrl} from "@/lib/files";
 
 export async function generateMetadata(props: { params: Promise<{ id: string, }> }): Promise<Metadata> {
 
@@ -46,10 +44,10 @@ export default async function Page(props: {
         notFound();
     }
 
-    const url = `https://utfs.io/f/${file.key}`;
+    const url = getFileUrl(file.key);
 
     if (fileOnly === 'true') {
-        permanentRedirect(url);
+        redirect(url);
     }
 
     return (

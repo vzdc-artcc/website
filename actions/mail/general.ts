@@ -1,12 +1,15 @@
 'use server';
 
-import {FROM_EMAIL, mailTransport} from "@/lib/email";
+import {sendBccEmail} from "@/lib/email";
 import {z} from "zod";
-import {log} from "@/actions/log";
+import {log} from "@/actions/lib/log";
 import {customEmail} from "@/templates/CustomEmail";
 import {isStaff, verifyPermission} from "@/lib/permissions";
+import prisma from "@/lib/db";
+import {after} from "next/server";
 
-export const sendMail = async (to: string[], subject: string, replyTo: string, body: string) => {
+// the recipients are user ids, and their emails are looked up here
+export const sendMail = async (userIds: string[], subject: string, replyTo: string, body: string) => {
     await verifyPermission(isStaff);
 
     const emailZ = z.object({
@@ -17,7 +20,7 @@ export const sendMail = async (to: string[], subject: string, replyTo: string, b
     });
 
     const result = emailZ.safeParse({
-        to,
+        to: userIds,
         subject,
         replyTo,
         body,
@@ -27,24 +30,33 @@ export const sendMail = async (to: string[], subject: string, replyTo: string, b
         return {errors: result.error.issues};
     }
 
-    try {
+    const recipients = await prisma.user.findMany({
+        where: {
+            id: {
+                in: result.data.to,
+            },
+            receiveEmail: true,
+        },
+        select: {
+            email: true,
+        },
+    });
+    const to = recipients.map((user) => user.email).filter((email): email is string => !!email);
 
+    if (to.length === 0) {
+        return {errors: [{message: "None of the recipients have an email address"}]};
+    }
+
+    try {
         const {html} = await customEmail(subject, body);
 
-        await mailTransport.sendMail({
-            from: FROM_EMAIL,
-            to: FROM_EMAIL,
-            bcc: to.join(','),
-            subject,
-            html,
-            replyTo,
-        })
+        await sendBccEmail(to, subject, html, {replyTo});
     } catch (e) {
         console.error(e);
         return {errors: [{message: "An error occurred while sending the email"}]};
     }
 
-    await log("CREATE", "EMAIL", `Sent email to ${to.length} recipients with subject ${subject} and reply to ${replyTo}`)
+    after(() => log("CREATE", "EMAIL", `Sent email to ${to.length} recipients with subject ${subject} and reply to ${replyTo}`));
 
     return {ok: true};
 }

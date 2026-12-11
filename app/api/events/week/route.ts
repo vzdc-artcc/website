@@ -1,6 +1,7 @@
 import prisma from "@/lib/db";
 import {verifyUpdaterKey} from "@/lib/update";
 import {NextRequest} from "next/server";
+import {getFileUrl} from "@/lib/files";
 
 const BOT_API_BASE_URL = process.env.BOT_API_BASE_URL || 'http://localhost:5500';
 const BOT_API_SECRET_KEY = process.env.BOT_API_SECRET_KEY || '1234';
@@ -47,7 +48,7 @@ export async function GET(req: NextRequest) {
                 event_end_time: e.end,
                 event_type: e.type,
                 event_host: e.host,
-                event_banner_url: e.bannerKey ? `https://utfs.io/f/${e.bannerKey}` : null,
+                event_banner_url: e.bannerKey ? getFileUrl(e.bannerKey) : null,
                 event_feature_fields: e.featuredFields,
             })),
         }),

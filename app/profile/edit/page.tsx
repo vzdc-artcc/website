@@ -5,12 +5,11 @@ import {ArrowBack} from "@mui/icons-material";
 import Link from "next/link";
 import {verifyPagePermission} from "@/lib/permissions";
 
-
 export default async function Page() {
 
     const session = await verifyPagePermission();
 
-    if (session?.user.noEditProfile) {
+    if (session.user.noEditProfile) {
         return (
             <Card>
                 <CardContent>
@@ -23,9 +22,9 @@ export default async function Page() {
         );
     }
 
-    const user = session?.user;
+    const {user} = session;
 
-    return user && (
+    return (
         <Stack direction="column" spacing={2}>
             <Stack direction="row" spacing={2} sx={{
                 alignItems: "center"
@@ -39,7 +38,17 @@ export default async function Page() {
                 </Link>
                 <Typography variant="h4">Edit Profile</Typography>
             </Stack>
-            <ProfileEditCard user={user} sessionUser={user}/>
+            <ProfileEditCard user={{
+                id: user.id,
+                cid: user.cid,
+                fullName: user.fullName,
+                rating: user.rating,
+                timezone: user.timezone,
+                preferredName: user.preferredName,
+                bio: user.bio,
+                operatingInitials: user.operatingInitials,
+                newEventNotifications: user.newEventNotifications,
+            }}/>
         </Stack>
     );
 }

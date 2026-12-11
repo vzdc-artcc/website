@@ -1,23 +1,19 @@
 import React from 'react';
-import {fetchAtcBooking} from "@/actions/atcBooking";
+import {fetchAtcBooking} from "@/lib/atcBookingApi";
 import {notFound} from "next/navigation";
 import {Card, CardContent, Typography} from "@mui/material";
 import AtcBookingForm from "@/components/AtcBooking/AtcBookingForm";
-import {getServerSession} from "next-auth";
-import {authOptions} from "@/auth/auth";
 import {verifyPagePermission} from "@/lib/permissions";
 
-export default async function Page({ params }: { params: Promise<{ id: string }> }) {
-    await verifyPagePermission();
+export default async function Page({params}: { params: Promise<{ id: string }> }) {
+    const session = await verifyPagePermission();
 
-    const { id } = await params;
-    const session = await getServerSession(authOptions);
-
-    if (!session?.user) return;
+    const {id} = await params;
 
     const booking = await fetchAtcBooking(Number(id));
 
-    if (typeof booking === 'string' || !booking) {
+    // only your own bookings can be edited here
+    if (typeof booking === 'string' || !booking || Number(booking.cid) !== Number(session.user.cid)) {
         notFound();
     }
 
@@ -25,7 +21,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
         <Card>
             <CardContent>
                 <Typography variant="h5" gutterBottom>Edit ATC Booking</Typography>
-                <AtcBookingForm user={session.user} booking={booking} />
+                <AtcBookingForm user={{cid: session.user.cid, timezone: session.user.timezone,}} booking={booking}/>
             </CardContent>
         </Card>
     );

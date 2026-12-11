@@ -11,7 +11,7 @@ const colorPriority = {
     'default': 6
 };
 
-export const getChips = (user: User) => {
+export const getChips = (user: Pick<User, 'staffPositions'>) => {
     const chips: ReactNode[] = [];
     const sortedPositions = [...user.staffPositions].sort((a, b) => {
         const colorA = getColor(a);

@@ -1,10 +1,8 @@
 import React from 'react';
-import {CircularProgress} from "@mui/material";
+import CardSkeleton from "@/components/Loading/CardSkeleton";
 
-function Loading() {
+export default function Loading() {
     return (
-        <CircularProgress/>
+        <CardSkeleton title="Innovation Center" height={500}/>
     );
 }
-
-export default Loading;

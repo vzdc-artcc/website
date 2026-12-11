@@ -1,30 +1,14 @@
 'use client';
-import React, {useState} from 'react';
+import React from 'react';
 import {OtsRecommendation} from "@/generated/prisma/browser";
-import {toast} from "react-toastify";
-import {IconButton, Tooltip} from "@mui/material";
-import {Delete} from "@mui/icons-material";
 import {deleteOtsRec} from "@/actions/ots";
+import ConfirmDeleteButton from "@/components/Form/ConfirmDeleteButton";
 
-export default function OtsRecommendationDeleteButton({rec}: { rec: OtsRecommendation }) {
-    const [clicked, setClicked] = useState(false);
-
-    const handleClick = async () => {
-        if (clicked) {
-            await deleteOtsRec(rec.id);
-            toast('Recommendation deleted successfully!', {type: 'success'});
-        } else {
-            toast.warn(`The student and instructor will receive an email regarding this deletion.  Click again to confirm.`);
-            setClicked(true);
-        }
-
-    }
-
+export default function OtsRecommendationDeleteButton({rec}: { rec: Pick<OtsRecommendation, 'id'>, }) {
     return (
-        <Tooltip title="Delete Recommendation">
-            <IconButton onClick={handleClick}>
-                <Delete color={clicked ? "warning" : "inherit"}/>
-            </IconButton>
-        </Tooltip>
+        <ConfirmDeleteButton variant="icon" label="Delete Recommendation"
+                             warningMessage="The student and instructor will receive an email regarding this deletion.  Click again to confirm."
+                             successMessage="Recommendation deleted successfully!"
+                             onDelete={() => deleteOtsRec(rec.id)}/>
     );
 }

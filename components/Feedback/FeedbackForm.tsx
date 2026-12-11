@@ -1,7 +1,7 @@
 // components/Feedback/FeedbackForm.tsx
 "use client";
 import React, {useState} from 'react';
-import {User} from "next-auth";
+import type {ControllerOption, FormUser} from "@/lib/user";
 import {Autocomplete, Box, Grid, Rating, TextField, Typography} from "@mui/material";
 import {toast} from "react-toastify";
 import {submitFeedback} from "@/actions/feedback";
@@ -68,7 +68,7 @@ const groupedPositions = [
     },
 ];
 
-export default function FeedbackForm({controllers, user}: { controllers: User[], user: User }) {
+export default function FeedbackForm({controllers, user}: { controllers: ControllerOption[], user: FormUser }) {
 
     const router = useRouter();
     const {executeRecaptcha,} = useGoogleReCaptcha();
@@ -91,7 +91,6 @@ export default function FeedbackForm({controllers, user}: { controllers: User[],
     return (
         (<Box sx={{mt: 2,}}>
             <Form action={handleSubmit}>
-                <input type="hidden" name="pilotId" value={user.id}/>
                 <input type="hidden" name="controllerId" value={controller}/>
                 <input type="hidden" name="controllerPosition" value={controllerPosition}/>
                 <Grid container columns={2} spacing={2}>

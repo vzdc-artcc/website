@@ -1,6 +1,6 @@
 import React from 'react';
-import {getServerSession, User} from "next-auth";
-import {authOptions} from "@/auth/auth";
+import {User} from "next-auth";
+import {getSession} from "@/lib/permissions";
 import {AppBar, Box, Drawer, Toolbar, Typography} from "@mui/material";
 import {ADMIN_SIDEBAR_WIDTH, permanentSidebarResponsive} from "@/lib/adminSidebar";
 import Logo from "@/components/Logo/Logo";
@@ -12,7 +12,7 @@ export default async function AdminLayout({name, sidebar, allowed, children}: {
     allowed: (user: User) => boolean,
     children: React.ReactNode
 }) {
-    const session = await getServerSession(authOptions);
+    const session = await getSession();
 
     if (!session || !allowed(session.user)) {
         return (

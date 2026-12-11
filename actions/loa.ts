@@ -3,35 +3,36 @@
 import {z} from "zod";
 import prisma from "@/lib/db";
 import {User} from "next-auth";
-import {log} from "@/actions/log";
+import {log} from "@/actions/lib/log";
 import {revalidatePath} from "next/cache";
-import {sendLoaApprovedEmail, sendLoaDeletedEmail, sendLoaDeniedEmail, sendLoaExpiredEmail,} from "@/actions/mail/loa";
+import {after} from "next/server";
+import {sendLoaApprovedEmail, sendLoaDeletedEmail, sendLoaDeniedEmail,} from "@/actions/mail/loa";
 import {GridFilterItem, GridPaginationModel, GridSortModel} from "@mui/x-data-grid";
 import {LOAStatus, Prisma} from "@/generated/prisma/client";
 import {isStaff, verifyPermission} from "@/lib/permissions";
+import {sortOrderBy, userSearchWhere} from "@/lib/dataGrid";
+
+const MIN_LOA_DAYS = 7;
+
+const loaZ = z.object({
+    loaId: z.string().optional(),
+    start: z.date({
+        error: (issue) => issue.input === undefined ? "You must select a start date." : undefined
+    }),
+    end: z.date({
+        error: (issue) => issue.input === undefined ? "You must select an end date." : undefined
+    }),
+    reason: z.string().min(1, "Reason is required"),
+}).refine(({start, end}) => end.getTime() - start.getTime() >= MIN_LOA_DAYS * 24 * 60 * 60 * 1000, {
+    error: "End date must be at least 7 days after start date.",
+    path: ['end'],
+});
 
 export const createOrUpdateLoa = async (formData: FormData) => {
-    const loaZ = z.object({
-        loaId: z.string().optional(),
-        start: z.date({
-            error: (issue) => issue.input === undefined ? "You must select a start date." : undefined
-        }),
-        end: z.date({
-            error: (issue) => issue.input === undefined ? "You must select an end date." : undefined
-        }).refine(end => {
-            const dateStart = new Date(formData.get("start") as string);
-            const dateEnd = new Date(end);
-            const diffTime = Math.abs(dateEnd.getTime() - dateStart.getTime());
-            const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
-            return diffDays >= 7;
-        }, {
-            error: "End date must be at least 7 days after start date."
-        }),
-        reason: z.string().min(1, "Reason is required"),
-    });
+    const session = await verifyPermission((user) => !user.noRequestLoas);
 
     const result = loaZ.safeParse({
-        loaId: formData.get("id") as string,
+        loaId: formData.get("id") as string || undefined,
         start: new Date(formData.get("start") as string),
         end: new Date(formData.get("end") as string),
         reason: formData.get("reason") as string,
@@ -41,203 +42,181 @@ export const createOrUpdateLoa = async (formData: FormData) => {
         return {errors: result.error.issues};
     }
 
-    const session = await verifyPermission((user) => !user.noRequestLoas);
+    const {loaId, start, end, reason} = result.data;
 
-    if (result.data.loaId && session) {
+    if (loaId) {
         const loa = await prisma.lOA.update({
             where: {
-                id: result.data.loaId,
+                id: loaId,
                 userId: session.user.id,
             },
             data: {
-                start: result.data.start,
-                end: result.data.end,
-                reason: result.data.reason,
+                start,
+                end,
+                reason,
                 status: "PENDING",
             },
         });
 
-        await log("UPDATE", "LOA", `User ${session.user.firstName} ${session.user.lastName} updated LOA request`);
-        revalidatePath("/profile", "layout");
-        return {loa};
-    } else if (session) {
-        const loa = await prisma.lOA.create({
-            data: {
-                start: result.data.start,
-                end: result.data.end,
-                reason: result.data.reason,
-                userId: session.user.id,
-                status: "PENDING",
-            },
-        });
-
-        await log("CREATE", "LOA", `User ${session.user.firstName} ${session.user.lastName} requested LOA`);
+        after(() => log("UPDATE", "LOA", `User ${session.user.firstName} ${session.user.lastName} updated LOA request`));
         revalidatePath("/profile", "layout");
         return {loa};
     }
 
-    return {loa: null};
+    const activeLoa = await prisma.lOA.findFirst({
+        where: {
+            userId: session.user.id,
+            status: {
+                not: "INACTIVE",
+            },
+        },
+        select: {
+            id: true,
+        },
+    });
+
+    if (activeLoa) {
+        return {errors: [{message: "You already have an active LOA."}]};
+    }
+
+    const loa = await prisma.lOA.create({
+        data: {
+            start,
+            end,
+            reason,
+            userId: session.user.id,
+            status: "PENDING",
+        },
+    });
+
+    after(() => log("CREATE", "LOA", `User ${session.user.firstName} ${session.user.lastName} requested LOA`));
+    revalidatePath("/profile", "layout");
+    return {loa};
 }
 
 export const deleteLoa = async (loaId: string) => {
     const session = await verifyPermission();
 
-    const oldLoa = await prisma.lOA.findUnique({
+    const oldLoa = await prisma.lOA.findUniqueOrThrow({
         where: {
             id: loaId,
+        },
+        select: {
+            userId: true,
+            status: true,
         },
     });
 
     // users can only delete their own LOA, staff can delete any LOA
-    if (oldLoa?.userId !== session.user.id && !isStaff(session.user)) {
+    if (oldLoa.userId !== session.user.id && !isStaff(session.user)) {
         throw new Error('You do not have permission to perform this action.');
     }
 
-    const loa = await prisma.lOA.update({
+    if (oldLoa.status === "INACTIVE") {
+        return;
+    }
+
+    const {user} = await prisma.lOA.update({
         data: {
             status: "INACTIVE",
         },
         where: {
             id: loaId,
         },
-        include: {
+        select: {
             user: true,
         },
     });
 
-    await sendLoaDeletedEmail(loa.user as User);
-
-    await log("DELETE", "LOA", `LOA request for ${loa.user.firstName} ${loa.user.lastName} (${loa.user.cid}) deleted (inactive).`);
-    revalidatePath("/profile", "layout");
-    return {loa};
-}
-
-export const approveLoa = async (loaId: string) => {
-    await verifyPermission(isStaff);
-
-    const loa = await prisma.lOA.update({
-        where: {
-            id: loaId,
-        },
-        data: {
-            status: "APPROVED",
-        },
-        include: {
-            user: true,
-        }
+    after(async () => {
+        await Promise.all([
+            sendLoaDeletedEmail(user as User),
+            log("DELETE", "LOA", `LOA request for ${user.firstName} ${user.lastName} (${user.cid}) deleted (inactive).`),
+        ]).catch(console.error);
     });
 
-    await sendLoaApprovedEmail(loa.user as User, loa);
-    await log("UPDATE", "LOA", `LOA request for ${loa.user.firstName} ${loa.user.lastName} (${loa.user.cid}) approved`);
     revalidatePath("/admin/loas", "layout");
     revalidatePath("/profile", "layout");
-    return {loa};
 }
 
-export const denyLoa = async (loaId: string) => {
+// staff decide on pending LOAs only
+const decideLoa = async (loaId: string, status: "APPROVED" | "DENIED") => {
     await verifyPermission(isStaff);
 
-    const loa = await prisma.lOA.update({
+    const {count} = await prisma.lOA.updateMany({
         where: {
             id: loaId,
+            status: "PENDING",
         },
         data: {
-            status: "DENIED",
-        },
-        include: {
-            user: true,
-        }
-    });
-
-    await sendLoaDeniedEmail(loa.user as User, loa);
-    await log("UPDATE", "LOA", `LOA request for ${loa.user.firstName} ${loa.user.lastName} (${loa.user.cid}) denied`);
-    revalidatePath("/admin/loas", "layout");
-    revalidatePath("/profile", "layout");
-    return {loa};
-}
-
-export const deleteExpiredLoas = async () => {
-
-    const expiredLoas = await prisma.lOA.findMany({
-        where: {
-            end: {
-                lt: new Date(),
-            },
-            status: 'APPROVED',
-        },
-        include: {
-            user: true,
+            status,
         },
     });
 
-    // For each expired LOA
-    for (const loa of expiredLoas) {
-        // Delete the LOA
-        await prisma.lOA.update({
-            where: {
-                id: loa.id,
-            },
-            data: {
-                status: "INACTIVE",
-            },
-        });
-
-        // Send the LOA deleted email to the user
-        await sendLoaExpiredEmail(loa.user as User);
+    if (count === 0) {
+        return {errors: [{message: "This LOA is not pending anymore."}]};
     }
 
+    const {user, ...loa} = await prisma.lOA.findUniqueOrThrow({
+        where: {
+            id: loaId,
+        },
+        include: {
+            user: true,
+        },
+    });
+
+    after(async () => {
+        await Promise.all([
+            status === "APPROVED" ? sendLoaApprovedEmail(user as User, loa) : sendLoaDeniedEmail(user as User, loa),
+            log("UPDATE", "LOA", `LOA request for ${user.firstName} ${user.lastName} (${user.cid}) ${status === "APPROVED" ? 'approved' : 'denied'}`),
+        ]).catch(console.error);
+    });
+
+    revalidatePath("/admin/loas", "layout");
     revalidatePath("/profile", "layout");
-    return {expiredLoas};
+    return {loa};
 }
+
+export const approveLoa = async (loaId: string) => decideLoa(loaId, "APPROVED");
+
+export const denyLoa = async (loaId: string) => decideLoa(loaId, "DENIED");
 
 export const fetchLoas = async (pagination: GridPaginationModel, sort: GridSortModel, filter?: GridFilterItem) => {
     await verifyPermission(isStaff);
 
-    const orderBy: Prisma.LOAOrderByWithRelationInput = {};
-    if (sort.length > 0) {
-        const sortField = sort[0].field as keyof Prisma.LOAOrderByWithRelationInput;
-        orderBy[sortField] = sort[0].sort === 'asc' ? 'asc' : 'desc';
-    }
+    const where = getWhere(filter);
 
     return prisma.$transaction([
         prisma.lOA.count({
-            where: getWhere(filter),
+            where,
         }),
         prisma.lOA.findMany({
-            orderBy,
-            where: getWhere(filter),
+            orderBy: sortOrderBy(sort, ['start', 'end', 'status']),
+            where,
             take: pagination.pageSize,
             skip: pagination.page * pagination.pageSize,
             include: {
-                user: true,
+                user: {
+                    select: {
+                        cid: true,
+                        firstName: true,
+                        lastName: true,
+                    },
+                },
             },
         })
     ]);
 }
 
 const getWhere = (filter?: GridFilterItem): Prisma.LOAWhereInput => {
-    if (!filter) {
+    if (!filter?.value) {
         return {};
     }
-    switch (filter?.field) {
+    switch (filter.field) {
         case 'user':
             return {
-                user: {
-                    OR: [
-                        {
-                            cid: {
-                                [filter.operator]: filter.value as string,
-                                mode: 'insensitive',
-                            }
-                        },
-                        {
-                            fullName: {
-                                [filter.operator]: filter.value as string,
-                                mode: 'insensitive',
-                            }
-                        },
-                    ],
-                },
+                user: userSearchWhere(filter),
             };
         case 'status':
             return {

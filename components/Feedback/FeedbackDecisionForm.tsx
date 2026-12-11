@@ -1,25 +1,31 @@
 'use client';
 import React from 'react';
-import {Feedback} from "@/generated/prisma/browser";
 import {Box, Button, Divider, Stack, TextField} from "@mui/material";
 import {Delete, Send} from "@mui/icons-material";
 import {toast} from "react-toastify";
 import {releaseFeedback, stashFeedback} from "@/actions/feedback";
 
-export default function FeedbackDecisionForm({feedback}: { feedback: Feedback, }) {
-    const [staffComments, setStaffComments] = React.useState(feedback.staffComments || '');
+export default function FeedbackDecisionForm({feedbackId, initialStaffComments}: {
+    feedbackId: string,
+    initialStaffComments: string | null,
+}) {
+    const [staffComments, setStaffComments] = React.useState(initialStaffComments || '');
 
-    const handleRelease = async (formData: FormData) => {
-        await releaseFeedback({...feedback, staffComments: formData.get("reason") as string});
+    const handleRelease = async () => {
+        const {errors} = await releaseFeedback(feedbackId, staffComments);
+        if (errors) {
+            toast(errors.map((e) => e.message).join('. '), {type: "error"});
+            return;
+        }
         toast("Feedback released successfully!", {type: "success"});
     }
 
     const handleStash = async () => {
-        if (!staffComments.trim()) {
-            toast("Staff comments are required when stashing feedback", {type: "error"});
+        const {errors} = await stashFeedback(feedbackId, staffComments);
+        if (errors) {
+            toast(errors.map((e) => e.message).join('. '), {type: "error"});
             return;
         }
-        await stashFeedback({...feedback, staffComments});
         toast("Feedback stashed successfully!", {type: "success"});
     }
 

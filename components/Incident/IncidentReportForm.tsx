@@ -1,6 +1,6 @@
 'use client';
 import React from 'react';
-import {User} from "next-auth";
+import type {ControllerOption} from "@/lib/user";
 import {Autocomplete, Grid, TextField} from "@mui/material";
 import {DateTimePicker, LocalizationProvider} from "@mui/x-date-pickers";
 import {AdapterDayjs} from "@mui/x-date-pickers/AdapterDayjs";
@@ -9,7 +9,7 @@ import {createIncident} from "@/actions/incident";
 import {toast} from "react-toastify";
 import {useRouter} from "next/navigation";
 
-export default function IncidentReportForm({allUsers,}: { allUsers: User[], }) {
+export default function IncidentReportForm({allUsers,}: { allUsers: ControllerOption[], }) {
 
     const router = useRouter();
     const [reportee, setReportee] = React.useState<string>('');

@@ -12,11 +12,11 @@ export default async function Page(props: { searchParams: Promise<{ traconGroupI
 
     const {traconGroupId} = searchParams;
 
-    const traconGroup = await prisma.traconGroup.findUnique({
+    const traconGroup = traconGroupId ? await prisma.traconGroup.findUnique({
         where: {
             id: traconGroupId,
         },
-    });
+    }) : null;
 
     if (!traconGroup) {
         notFound();

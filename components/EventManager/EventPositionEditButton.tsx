@@ -1,6 +1,6 @@
 'use client';
-import {adminSaveEventPosition, publishEventPosition} from "@/actions/eventPosition";
-import {EventPositionWithSolo} from "@/app/events/admin/events/[id]/manager/page";
+import {adminSaveEventPosition} from "@/actions/eventPosition";
+import type {ManagerEventPosition} from "@/lib/eventPosition";
 import {formatZuluDate} from "@/lib/date";
 import {Edit} from "@mui/icons-material";
 import {
@@ -36,7 +36,7 @@ export default function EventPositionEditButton({
                                                     position,
                                                 }: {
     event: Event;
-    position: EventPositionWithSolo;
+    position: ManagerEventPosition;
 }) {
 
     dayjs.extend(utc);
@@ -81,7 +81,6 @@ export default function EventPositionEditButton({
     const save = async (publish?: boolean) => {
 
         const formData = new FormData();
-        formData.set('requestedPosition', position.requestedPosition);
         formData.set('finalPosition', finalPosition);
         formData.set('finalStartTime', finalStartTime!.toISOString());
         formData.set('finalEndTime', finalEndTime!.toISOString());
@@ -94,25 +93,14 @@ export default function EventPositionEditButton({
         formData.set('isTmu', String(Boolean(isTmu)));
         formData.set('isCic', String(Boolean(isCic)));
 
-        const { eventPosition, errors } = await adminSaveEventPosition(event, position, formData);
+        const {errors} = await adminSaveEventPosition(position.id, formData, publish);
 
         if (errors) {
             toast.error(errors.map((error) => error.message).join('.  '));
             return;
         }
 
-        toast.success('Position saved successfully!');
-
-        if (publish) {
-            const { error } = await publishEventPosition(event, eventPosition);
-
-            if (error) {
-                toast.error(error.errors.map((error) => error.message).join('.  '));
-                return;
-            }
-
-            toast.success('Position published successfully!');
-        }
+        toast.success(publish ? 'Position saved and published successfully!' : 'Position saved successfully!');
 
         setOpen(false);
     }

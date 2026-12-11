@@ -12,7 +12,7 @@ export default async function RoleCard({user}: { user: User, }) {
         <Card>
             <CardContent>
                 <Typography variant="h6" sx={{mb: 2,}}>Roles</Typography>
-                <RoleForm user={user} isWebSystemMember={isWebSystemMember}/>
+                <RoleForm user={{id: user.id, roles: user.roles, controllerStatus: user.controllerStatus,}} isWebSystemMember={isWebSystemMember}/>
             </CardContent>
         </Card>
     );

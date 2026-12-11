@@ -1,8 +1,7 @@
 import React from 'react';
 import AtcBookingsCalendar from "@/components/AtcBooking/AtcBookingsCalendar";
-import {getServerSession} from "next-auth";
-import {authOptions} from "@/auth/auth";
-import {fetchAtcBookings} from "@/actions/atcBooking";
+import {getSession} from "@/lib/permissions";
+import {fetchAtcBookings} from "@/lib/atcBookingApi";
 import {
     Accordion,
     AccordionDetails,
@@ -17,9 +16,7 @@ import {ExpandMore} from "@mui/icons-material";
 
 export default async function Page() {
 
-    const session = await getServerSession(authOptions);
-
-    const atcBookings = await fetchAtcBookings();
+    const [session, atcBookings] = await Promise.all([getSession(), fetchAtcBookings()]);
 
     return (
         <Container maxWidth="lg">

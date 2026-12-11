@@ -1,29 +1,17 @@
 import React from 'react';
 import {ListItemIcon, ListItemText,} from "@mui/material";
 import {Home, PersonSearch, SettingsApplications,} from "@mui/icons-material";
-import prisma from "@/lib/db";
 import MenuWrapper from './MenuWrapper';
 import AdminListItemButton from "@/components/Admin/AdminListItemButton";
+import StaffPositionName from "@/components/Admin/StaffPositionName";
 
 
-export default async function WebSystemAdminMenu() {
-
-    const wm = await prisma.user.findFirst({
-        where: {
-            staffPositions: {
-                has: "WM",
-            },
-        },
-    });
-
-
-    const wmName = wm ? `${wm.firstName} ${wm.lastName || 'N/A'}` : 'N/A';
-
+export default function WebSystemAdminMenu() {
     return (
         <MenuWrapper
             title="Web System Administration"
             subheadings={[
-                `WM: ${wmName}`,
+                <StaffPositionName key="wm" position="WM"/>,
             ]}
         >
             <AdminListItemButton href="/web-system/overview">

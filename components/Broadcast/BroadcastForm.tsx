@@ -1,24 +1,25 @@
 'use client';
 import React, {useState} from 'react';
-import {ChangeBroadcast, File} from "@/generated/prisma/browser";
 import Form from "next/form";
 import {Autocomplete, FormControlLabel, Grid, Switch, TextField, Typography} from "@mui/material";
-import {MailGroup} from "@/app/admin/mail/page";
+import type {MailGroup} from "@/lib/mailGroups";
 import MarkdownEditor from "@uiw/react-markdown-editor";
 import FormSaveButton from "@/components/Form/FormSaveButton";
 import {createOrUpdateBroadcast} from "@/actions/broadcast";
 import {toast} from "react-toastify";
 import {useRouter} from "next/navigation";
 
-export default function BroadcastForm({broadcast, file, allFiles, groups,}: {
-    broadcast?: ChangeBroadcast,
-    file?: File,
-    allFiles: File[],
-    groups: MailGroup[],
+type BroadcastFile = { id: string, name: string, };
+
+export default function BroadcastForm({broadcast, file, allFiles, groups = [],}: {
+    broadcast?: { id: string, title: string, description: string, },
+    file?: BroadcastFile,
+    allFiles: BroadcastFile[],
+    groups?: MailGroup[],
 }) {
 
     const router = useRouter();
-    const [selectedFile, setSelectedFile] = useState<File | undefined>(file);
+    const [selectedFile, setSelectedFile] = useState<BroadcastFile | undefined>(file);
     const [description, setDescription] = useState<string>(broadcast?.description || '');
     const [selectedOptions, setSelectedOptions] = useState<({ group: string; name: string; ids: string[]; } | {
         name: string;

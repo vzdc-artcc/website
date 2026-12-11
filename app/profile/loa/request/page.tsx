@@ -9,13 +9,13 @@ export default async function Page() {
 
     const session = await verifyPagePermission();
 
-    if (session?.user.noRequestLoas) {
+    if (session.user.noRequestLoas) {
         return <ErrorCard heading="Leave of Absence Request" message="You are not allowed to request LOAs."/>
     }
 
     const loa = await prisma.lOA.findFirst({
         where: {
-            userId: session?.user.id,
+            userId: session.user.id,
             status: {
                 not: "INACTIVE",
             },

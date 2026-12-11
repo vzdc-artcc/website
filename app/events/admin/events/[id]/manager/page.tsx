@@ -1,4 +1,3 @@
-import {authOptions} from "@/auth/auth";
 import ArchivedAlert from "@/components/EventManager/ArchivedAlert";
 import EventControls from "@/components/EventManager/EventControls";
 import EventPositionsTable from "@/components/EventManager/EventPositionsTable";
@@ -8,39 +7,56 @@ import EventPositionRequestForm from "@/components/EventPosition/EventPositionRe
 import prisma from "@/lib/db";
 import {ExpandMore} from "@mui/icons-material";
 import {Accordion, AccordionDetails, AccordionSummary, Paper, Stack, Typography} from "@mui/material";
-import {EventPosition, SoloCertification, User} from "@/generated/prisma/client";
-import {getServerSession} from "next-auth";
 import {notFound} from "next/navigation";
+import React, {cache, Suspense} from "react";
 import OpsPlanForm from "@/components/EventManager/OpsPlanForm";
 import TmiForm from "@/components/EventManager/TmiForm";
 import OpsPlanFreeTextForm from "@/components/EventManager/OpsPlanFreeTextForm";
 import OpsPlanView from "@/components/OpsPlan/OpsPlanView";
 import OpsPlanFileForm from "@/components/EventManager/OpsPlanFileForm";
 import {isEventStaff, verifyPagePermission} from "@/lib/permissions";
+import {getManagerEventPositions} from "@/lib/eventPosition";
+import {getRosteredUserOptions} from "@/lib/user";
+import {Event} from "@/generated/prisma/client";
+import CardSkeleton from "@/components/Loading/CardSkeleton";
+import FormSkeleton from "@/components/Loading/FormSkeleton";
+import TableSkeleton from "@/components/Loading/TableSkeleton";
 
-export type EventPositionWithSolo = EventPosition & { 
-    soloCert: SoloCertification | null | undefined,
-    user: User | null | undefined,
-};
+type CurrentUser = { id: string, timezone: string, };
 
-export default async function Page({ params }: { params: Promise<{ id: string }> }) {
-    await verifyPagePermission(isEventStaff);
+// both forms that pick a controller share one query
+const getUsers = cache(getRosteredUserOptions);
 
-    const { id } = await params;
+async function ManagerOpsPlanForm({event, currentUser}: { event: Event, currentUser: CurrentUser, }) {
+    const users = await getUsers();
+
+    return <Suspense fallback={<FormSkeleton fields={4}/>}>
+                        <ManagerOpsPlanForm event={event} currentUser={currentUser} />
+                    </Suspense>;
+}
+
+async function ManagerPositionRequestForm({event, currentUser}: { event: Event, currentUser: CurrentUser, }) {
+    const users = await getUsers();
+
+    return <Suspense fallback={<FormSkeleton fields={4}/>}>
+                        <ManagerPositionRequestForm event={event} currentUser={currentUser} />
+                    </Suspense>;
+}
+
+async function ManagerPositionsTable({event}: { event: Event, }) {
+    const positions = await getManagerEventPositions(event.id);
+
+    return <EventPositionsTable event={event} positions={positions} />;
+}
+
+export default async function Page({params}: { params: Promise<{ id: string }> }) {
+    const session = await verifyPagePermission(isEventStaff);
+
+    const {id} = await params;
 
     const event = await prisma.event.findUnique({
         where: {
             id,
-        },
-        include: {
-            positions: {
-                include: {
-                    user: true,
-                },
-                orderBy: {
-                    submittedAt: 'asc',
-                }
-            },
         },
     });
 
@@ -48,17 +64,9 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
         notFound();
     }
 
-    const session = await getServerSession(authOptions);
+    const currentUser = {id: session.user.id, timezone: session.user.timezone,};
 
-    const positions: EventPositionWithSolo[] = (await Promise.all(event.positions.map(async (position) => {
-        if (!position.user) {
-            return { ...position, soloCert: undefined, user: undefined };
-        }
-        const soloCert = await getSoloCertification(position.user);
-        return { ...position, soloCert };
-    }))).sort((a, b) => (a.user?.lastName || '').localeCompare(b.user?.lastName || ''));
-
-    return session?.user && (
+    return (
         <Stack spacing={2}>
             { event.archived && <ArchivedAlert /> }
             { event.hidden && !event.archived && <HiddenAlert /> }
@@ -78,7 +86,9 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
                     <Typography variant="h6" gutterBottom>OPS Plan</Typography>
                 </AccordionSummary>
                 <AccordionDetails>
-                    <OpsPlanForm event={event} admin currentUser={session.user as User} />
+                    <Suspense fallback={<FormSkeleton fields={4}/>}>
+                        <ManagerOpsPlanForm event={event} currentUser={currentUser} />
+                    </Suspense>
                 </AccordionDetails>
             </Accordion>
 
@@ -87,7 +97,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
                     <Typography variant="h6" gutterBottom>TMIs</Typography>
                 </AccordionSummary>
                 <AccordionDetails>
-                    <TmiForm event={event} admin currentUser={session.user as User} />
+                    <TmiForm event={event} admin />
                 </AccordionDetails>
             </Accordion>
 
@@ -96,7 +106,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
                     <Typography variant="h6" gutterBottom>OPS Plan Free Text</Typography>
                 </AccordionSummary>
                 <AccordionDetails>
-                    <OpsPlanFreeTextForm event={event} admin currentUser={session.user as User} />
+                    <OpsPlanFreeTextForm event={event} admin />
                 </AccordionDetails>
             </Accordion>
 
@@ -114,11 +124,19 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
                     <Typography variant="h6" gutterBottom>Manually Assign Controller</Typography>
                 </AccordionSummary>
                 <AccordionDetails>
-                    <EventPositionRequestForm event={event} admin currentUser={session.user as User} />
+                    <Suspense fallback={<FormSkeleton fields={4}/>}>
+                        <ManagerPositionRequestForm event={event} currentUser={currentUser} />
+                    </Suspense>
                 </AccordionDetails>
             </Accordion>
 
-            <EventPositionsTable event={event} positions={positions} />
+            <Suspense fallback={(
+                <CardSkeleton title="Controller Positions" titleVariant="h6">
+                    <TableSkeleton rows={8} headers={['Controller', 'Rq Pos', 'Rq Sec Pos', 'Rq Time', 'Notes', 'Fin Pos', 'Fin Time', 'Fin Notes']}/>
+                </CardSkeleton>
+            )}>
+                <ManagerPositionsTable event={event} />
+            </Suspense>
 
             <Accordion>
                 <AccordionSummary expandIcon={<ExpandMore />}>
@@ -126,18 +144,12 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
                 </AccordionSummary>
                 <AccordionDetails>
                     <Paper elevation={2} sx={{ p: 4 }}>
-                        <OpsPlanView eventId={event.id}/>
+                        <Suspense fallback={<FormSkeleton fields={6}/>}>
+                            <OpsPlanView eventId={event.id}/>
+                        </Suspense>
                     </Paper>
                 </AccordionDetails>
             </Accordion>
         </Stack>
     );
-}
-
-const getSoloCertification = async (user: User) => {
-    return prisma.soloCertification.findFirst({
-        where: {
-            userId: user.id,
-        },
-    });
 }

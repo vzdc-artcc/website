@@ -1,7 +1,7 @@
 import React from 'react';
 import {User} from "next-auth";
 import {Card, CardContent, Chip, Grid, Stack, Typography} from "@mui/material";
-import {getProgressionStatus} from "@/actions/progressionAssignment";
+import {getProgressionStatus} from "@/lib/progression";
 import {East, South} from "@mui/icons-material";
 import {formatZuluDate} from "@/lib/date";
 import Link from "next/link";
@@ -11,7 +11,7 @@ export default async function ProgressionCard({user}: { user: User }) {
 
     const status = await getProgressionStatus(user.id);
 
-    const allRequiredCompleted = status.filter(step => !step.step.optional && !step.passed).length === 0;
+    const allRequiredCompleted = status.every((step) => step.step.optional || step.passed);
 
     if (status.length === 0) {
         return (
@@ -33,12 +33,12 @@ export default async function ProgressionCard({user}: { user: User }) {
                 <Typography gutterBottom>Click on a lesson to view the ticket submitted for it.</Typography>
                 <Grid container columns={11} spacing={1}>
                     {status.map((step, i) => (
-                        <>
+                        <React.Fragment key={step.step.id}>
                             {i !== 0 &&
                                 <Grid size={{
                                     xs: 11,
                                     md: 1,
-                                }} key={`progression-arrow-${i}`}>
+                                }}>
                                     <Stack
                                         direction="column"
                                         sx={{
@@ -55,7 +55,7 @@ export default async function ProgressionCard({user}: { user: User }) {
                                 xs: 11,
                                 md: 4,
                                 lg: 2,
-                            }} key={step.step.id}>
+                            }}>
                                 <Card variant="outlined" sx={{height: '100%',}}>
                                     <CardContent>
                                         {step.step.optional ?
@@ -77,7 +77,7 @@ export default async function ProgressionCard({user}: { user: User }) {
                                 </Card>
 
                             </Grid>
-                        </>
+                        </React.Fragment>
                     ))}
                     {!user.noForceProgressionFinish && allRequiredCompleted && <Grid size={11} sx={{mt: 2,}}>
                         <ProgressionCompleteButton/>

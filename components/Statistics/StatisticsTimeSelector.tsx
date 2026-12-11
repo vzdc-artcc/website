@@ -4,7 +4,7 @@ import {useParams, useRouter} from "next/navigation";
 import {Autocomplete, Box, Button, Card, CardContent, MenuItem, Stack, TextField} from "@mui/material";
 import {z} from "zod";
 import {toast} from "react-toastify";
-import {User} from "next-auth";
+import type {ControllerOption} from "@/lib/user";
 
 const months = [
     {
@@ -61,7 +61,7 @@ const months = [
     },
 ]
 
-export default function StatisticsTimeSelector({controllers}: { controllers: User[], }) {
+export default function StatisticsTimeSelector({controllers}: { controllers: ControllerOption[], }) {
 
     const params = useParams();
     const router = useRouter();

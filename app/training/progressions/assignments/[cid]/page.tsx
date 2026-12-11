@@ -1,92 +1,54 @@
 import React from 'react';
-import {getServerSession, User} from "next-auth";
-import {authOptions} from "@/auth/auth";
-import {Card, CardContent, Stack, Typography} from "@mui/material";
-import {Info} from "@mui/icons-material";
+import {Card, CardContent, Typography} from "@mui/material";
 import prisma from "@/lib/db";
-import {TrainingProgression} from "@/generated/prisma/client";
 import {notFound} from "next/navigation";
 import ProgressionAssignmentForm from "@/components/ProgressionAssignment/ProgressionAssignmentForm";
-import {isTrainingStaff, verifyPagePermission} from "@/lib/permissions";
+import {isStaff, verifyPagePermission} from "@/lib/permissions";
+import {getRosteredUserOptions} from "@/lib/user";
 
 export default async function Page({params}: { params: Promise<{ cid: string }> }) {
-    await verifyPagePermission(isTrainingStaff);
+    await verifyPagePermission(isStaff);
 
     const {cid} = await params;
 
-    const session = await getServerSession(authOptions);
-
-    if (!session || !session.user.roles.includes("STAFF")) {
-        return (
-            <Card>
-                <CardContent>
-                    <Stack direction="row" spacing={1} sx={{
-                        alignItems: "center"
-                    }}>
-                        <Info color="error"/>
-                        <Typography>You do not have access to this page.</Typography>
-                    </Stack>
-                </CardContent>
-            </Card>
-        );
-    }
-
-    const user = await prisma.user.findUnique({
-        where: {
-            cid,
-        },
-        select: {
-            id: true,
-            firstName: true,
-            lastName: true,
-            cid: true,
-            controllerStatus: true,
-            trainingProgression: true,
-        },
-    });
+    const [user, allUsers, allProgressions] = await Promise.all([
+        prisma.user.findUnique({
+            where: {
+                cid,
+            },
+            select: {
+                id: true,
+                firstName: true,
+                lastName: true,
+                cid: true,
+                trainingProgressionId: true,
+            },
+        }),
+        getRosteredUserOptions(),
+        prisma.trainingProgression.findMany({
+            select: {
+                id: true,
+                name: true,
+            },
+            orderBy: {
+                name: "asc",
+            }
+        }),
+    ]);
 
     if (!user) {
         notFound();
     }
-
-    const allUsers = await prisma.user.findMany({
-        where: {
-            controllerStatus: {
-                not: "NONE",
-            },
-        },
-        select: {
-            id: true,
-            firstName: true,
-            lastName: true,
-            cid: true,
-            controllerStatus: true,
-        },
-        orderBy: {
-            lastName: "asc",
-        },
-    });
-
-    const allProgressions = await prisma.trainingProgression.findMany({
-        select: {
-            id: true,
-            name: true,
-        },
-        orderBy: {
-            name: "asc",
-        }
-    });
 
     return (
         <Card>
             <CardContent>
                 <Typography variant="h5" gutterBottom>Progression Assignment
                     - {user.firstName} {user.lastName} ({user.cid})</Typography>
-                <ProgressionAssignmentForm allUsers={allUsers as User[]}
-                                           allProgressions={allProgressions as TrainingProgression[]}
+                <ProgressionAssignmentForm allUsers={allUsers} allProgressions={allProgressions}
                                            currentAssignment={{
-                                               user: user as unknown as User,
-                                               progression: user.trainingProgression as TrainingProgression,
+                                               userId: user.id,
+                                               progressionId: user.trainingProgressionId,
                                            }}/>
             </CardContent>
         </Card>

@@ -2,7 +2,6 @@ import React from 'react';
 import prisma from "@/lib/db";
 import {notFound} from "next/navigation";
 import {EventType} from "@/generated/prisma/enums";
-import {Feedback} from "@/generated/prisma/client";
 import {
     Accordion,
     AccordionDetails,
@@ -16,17 +15,30 @@ import {
     Typography
 } from "@mui/material";
 import {getChips} from "@/lib/staffPositions";
-import {User} from "next-auth";
 import {getRating} from "@/lib/vatsim";
 import {formatZuluDate} from "@/lib/date";
 import {ExpandMore} from "@mui/icons-material";
 import {getIconForCertificationOption} from "@/lib/certification";
 import EventStatisticsOnlinePositionTable from "@/components/EventStatistics/EventStatisticsOnlinePositionTable";
 
+const msPerHour = 1000 * 60 * 60;
+
+const bigEventTypes: EventType[] = ['HOME', 'FRIDAY_NIGHT_OPERATIONS', 'SUPPORT_REQUIRED',];
+
 export default async function EventStatisticsInformation({cid,}: { cid: string, }) {
     const user = await prisma.user.findUnique({
         where: {
             cid,
+        },
+        select: {
+            id: true,
+            cid: true,
+            fullName: true,
+            operatingInitials: true,
+            controllerStatus: true,
+            rating: true,
+            joinDate: true,
+            staffPositions: true,
         },
     });
 
@@ -34,78 +46,94 @@ export default async function EventStatisticsInformation({cid,}: { cid: string, 
         notFound();
     }
 
-    const feedback = await prisma.feedback.findMany({
-        where: {
-            controller: {
-                cid,
-            },
-            status: 'RELEASED',
-        },
-        orderBy: {
-            decidedAt: 'desc',
-        }
-    });
+    const now = new Date();
 
-    const eventPositions = await prisma.eventPosition.findMany({
-        where: {
-            user: {
-                cid,
+    const [feedback, eventPositions, certificationTypes, certifications, soloCertification, onlinePositions] = await Promise.all([
+        prisma.feedback.findMany({
+            where: {
+                controllerId: user.id,
+                status: 'RELEASED',
             },
-            published: true,
-        },
-        include: {
-            event: true,
-        },
-        orderBy: {
-            event: {
-                start: 'desc',
+            select: {
+                rating: true,
+                submittedAt: true,
             },
-        },
-    });
-
-    const certificationTypes = await prisma.certificationType.findMany({
-        orderBy: {
-            order: 'asc',
-        }
-    });
-
-    const certifications = await prisma.certification.findMany({
-        where: {
-            controller: {
-                cid,
+        }),
+        prisma.eventPosition.findMany({
+            where: {
+                userId: user.id,
+                published: true,
             },
-            certificationOption: {
-                not: 'NONE',
-            },
-        },
-    });
-
-    const soloCertification = await prisma.soloCertification.findFirst({
-        where: {
-            controller: {
-                cid,
-            },
-            expires: {
-                gt: new Date(),
-            },
-        }
-    });
-
-    const onlinePositions = await prisma.controllerPosition.findMany({
-        where: {
-            log: {
-                user: {
-                    cid,
+            select: {
+                id: true,
+                finalPosition: true,
+                finalStartTime: true,
+                finalEndTime: true,
+                event: {
+                    select: {
+                        name: true,
+                        start: true,
+                        type: true,
+                    },
                 },
             },
-            active: false,
-        },
-        orderBy: {
-            start: 'desc',
-        },
-    });
-
-    const msPerHour = 1000 * 60 * 60;
+            orderBy: {
+                event: {
+                    start: 'desc',
+                },
+            },
+        }),
+        prisma.certificationType.findMany({
+            select: {
+                id: true,
+                name: true,
+            },
+            orderBy: {
+                order: 'asc',
+            },
+        }),
+        prisma.certification.findMany({
+            where: {
+                userId: user.id,
+                certificationOption: {
+                    not: 'NONE',
+                },
+            },
+            select: {
+                certificationTypeId: true,
+                certificationOption: true,
+            },
+        }),
+        prisma.soloCertification.findFirst({
+            where: {
+                userId: user.id,
+                expires: {
+                    gt: now,
+                },
+            },
+            select: {
+                position: true,
+                expires: true,
+            },
+        }),
+        prisma.controllerPosition.findMany({
+            where: {
+                log: {
+                    userId: user.id,
+                },
+                active: false,
+            },
+            select: {
+                position: true,
+                facility: true,
+                start: true,
+                end: true,
+            },
+            orderBy: {
+                start: 'desc',
+            },
+        }),
+    ]);
 
     const sumPositionMs = (positions: typeof onlinePositions, facility?: number, since?: Date) => {
         return positions.reduce((acc, pos) => {
@@ -129,7 +157,6 @@ export default async function EventStatisticsInformation({cid,}: { cid: string, 
 
     const totalHours = (totalDeliveryHours + totalGroundHours + totalTowerHours + totalApproachHours + totalCenterHours);
 
-    const now = new Date();
     const sixtyDaysAgo = new Date(now.getTime() - (60 * 24 * 60 * 60 * 1000));
 
     const totalDeliveryHoursLast60 = sumPositionMs(onlinePositions, 2, sixtyDaysAgo) / msPerHour;
@@ -140,13 +167,7 @@ export default async function EventStatisticsInformation({cid,}: { cid: string, 
 
     const totalHoursLast60 = (totalDeliveryHoursLast60 + totalGroundHoursLast60 + totalTowerHoursLast60 + totalApproachHoursLast60 + totalCenterHoursLast60);
 
-    const eventPositionLast60Days = eventPositions.filter((ep) => {
-        const now = new Date();
-        const sixtyDaysAgo = new Date(now.getTime() - (60 * 24 * 60 * 60 * 1000));
-        return ep.event.start >= sixtyDaysAgo;
-    });
-
-    const bigEventTypes: EventType[] = ['HOME', 'FRIDAY_NIGHT_OPERATIONS', 'SUPPORT_REQUIRED',];
+    const eventPositionLast60Days = eventPositions.filter((ep) => ep.event.start >= sixtyDaysAgo);
 
     const eventHours = eventPositions.reduce((acc, ep) => {
         if (!ep.finalStartTime || !ep.finalEndTime) return acc;
@@ -161,20 +182,15 @@ export default async function EventStatisticsInformation({cid,}: { cid: string, 
         return acc + eventDuration;
     }, 0);
 
-    const feedbackLast60Days = feedback.filter((f) => {
-        const now = new Date();
-        const sixtyDaysAgo = new Date(now.getTime() - (60 * 24 * 60 * 60 * 1000));
-        return f.submittedAt >= sixtyDaysAgo;
-    });
+    const feedbackLast60Days = feedback.filter((f) => f.submittedAt >= sixtyDaysAgo);
 
-    const averageFeedback = (feedback: Feedback[]) => {
+    const averageFeedback = (feedback: { rating: number, }[]) => {
         if (feedback.length === 0) return 0;
         const total = feedback.reduce((acc, f) => acc + f.rating, 0);
         return total / feedback.length;
     }
 
     const calculateMonthsSinceJoin = (joinDate: Date): string => {
-        const now = new Date();
         const months = (now.getFullYear() - joinDate.getFullYear()) * 12 + (now.getMonth() - joinDate.getMonth());
         const dayDifference = now.getDate() - joinDate.getDate();
         const exactMonths = months + (dayDifference / 30.44);
@@ -187,7 +203,7 @@ export default async function EventStatisticsInformation({cid,}: { cid: string, 
                 <Card>
                     <CardContent>
                         <Typography
-                            variant="h6">{user.fullName} ({user.operatingInitials}) {getChips(user as User)}</Typography>
+                            variant="h6">{user.fullName} ({user.operatingInitials}) {getChips(user)}</Typography>
                         <Typography gutterBottom><b>{user.controllerStatus}</b> {getRating(user.rating)} | {user.cid}
                         </Typography>
                         <Typography gutterBottom>Join Date (after suspension, if
@@ -237,11 +253,11 @@ export default async function EventStatisticsInformation({cid,}: { cid: string, 
                         <Typography variant="subtitle2"
                                     gutterBottom>{feedback.filter((f) => f.rating < 4).length}</Typography>
                         <Typography>Average last 60 days:</Typography>
-                        {feedbackLast60Days.length >= 0 ?
+                        {feedbackLast60Days.length > 0 ?
                             <Rating readOnly value={averageFeedback(feedbackLast60Days)}/> :
                             <Typography variant="caption">N/A</Typography>}
                         <Typography>Average all time:</Typography>
-                        {feedback.length >= 0 ? <Rating readOnly value={averageFeedback(feedback)}/> :
+                        {feedback.length > 0 ? <Rating readOnly value={averageFeedback(feedback)}/> :
                             <Typography variant="caption">N/A</Typography>}
                     </CardContent>
                 </Card>

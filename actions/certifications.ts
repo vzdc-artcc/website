@@ -1,97 +1,126 @@
 'use server';
 
-import {Certification, CertificationOption} from "@/generated/prisma/client";
+import {CertificationOption} from "@/generated/prisma/client";
 import prisma from "@/lib/db";
 import {revalidatePath} from "next/cache";
+import {after} from "next/server";
+import {z} from "zod";
 import {writeDossier} from "@/actions/dossier";
-import {log} from "@/actions/log";
+import {log} from "@/actions/lib/log";
 import {isStaff, isTrainingStaff, verifyPermission} from "@/lib/permissions";
 
-export const saveCertifications = async (cid: string, certifications: Certification[], dossierMessage: string) => {
+const certificationsZ = z.object({
+    dossier: z.string().trim().min(1, 'Dossier entry is required!'),
+    certifications: z.array(z.object({
+        certificationTypeId: z.string(),
+        certificationOption: z.enum(CertificationOption),
+    })),
+});
+
+export const saveCertifications = async (cid: string, certifications: {
+    certificationTypeId: string,
+    certificationOption: CertificationOption,
+}[], dossier: string) => {
     await verifyPermission(isTrainingStaff);
 
-    const user = await prisma.user.findUnique({
-        where: {
-            cid,
-        },
+    const result = certificationsZ.safeParse({dossier, certifications});
+    if (!result.success) {
+        return {errors: result.error.issues};
+    }
+
+    const [user, certificationTypes] = await Promise.all([
+        prisma.user.findUniqueOrThrow({
+            where: {
+                cid,
+            },
+            select: {
+                id: true,
+                firstName: true,
+                lastName: true,
+                soloCertifications: {
+                    select: {
+                        certificationTypeId: true,
+                    },
+                },
+            },
+        }),
+        prisma.certificationType.findMany({
+            where: {
+                id: {
+                    in: result.data.certifications.map((c) => c.certificationTypeId),
+                },
+            },
+            select: {
+                id: true,
+                certificationOptions: true,
+            },
+        }),
+    ]);
+
+    // a certification with a solo endorsement is changed by the solo, and only the type's own options (or none) can be given
+    const changes = result.data.certifications.filter(({certificationTypeId, certificationOption}) => {
+        const certificationType = certificationTypes.find((ct) => ct.id === certificationTypeId);
+        return certificationType
+            && !user.soloCertifications.some((solo) => solo.certificationTypeId === certificationTypeId)
+            && (certificationOption === 'NONE' || certificationType.certificationOptions.includes(certificationOption));
     });
 
-    for (const certification of certifications) {
-        if (certification.id) {
-            await prisma.certification.update({
-                where: {
-                    id: certification.id,
-                },
-                data: {
-                    certificationOption: certification.certificationOption,
-                },
-            });
-        } else {
-            await prisma.certification.create({
-                data: {
-                    certificationOption: certification.certificationOption,
-                    certificationType: {
-                        connect: {
-                            id: certification.certificationTypeId,
-                        },
-                    },
-                    controller: {
-                        connect: {
-                            cid,
-                        },
-                    },
-                },
-            });
-        }
-    }
-    await log("UPDATE", "CERTIFICATION", `Updated certifications for ${user?.firstName} ${user?.lastName} (${cid})`);
-    await writeDossier(dossierMessage, cid);
+    await prisma.$transaction(changes.map(({certificationTypeId, certificationOption}) => prisma.certification.upsert({
+        where: {
+            certificationTypeId_userId: {
+                certificationTypeId,
+                userId: user.id,
+            },
+        },
+        create: {
+            certificationOption,
+            certificationTypeId,
+            userId: user.id,
+        },
+        update: {
+            certificationOption,
+        },
+    })));
+
+    await writeDossier(result.data.dossier, cid);
+    after(() => log("UPDATE", "CERTIFICATION", `Updated certifications for ${user.firstName} ${user.lastName} (${cid})`));
+
+    revalidatePath(`/admin/controller/${cid}`);
+    revalidatePath(`/training/controller/${cid}`);
+    revalidatePath('/controllers/roster', 'layout');
     revalidatePath('/profile/overview');
+    return {};
 }
 
 export const fetchCertifications = async (cid: string) => {
     // used by onboarding to show the user's own certifications
     await verifyPermission((user) => user.cid === cid || isStaff(user));
 
-    const user = await prisma.user.findUnique({
-        where: {
-            cid,
-        },
-    });
-
-    if (!user) {
-        throw new Error('User not found');
-    }
-
-    const certificationTypes = await prisma.certificationType.findMany({
-        orderBy: {
-            order: 'asc',
-        },
-    });
-
-    const certifications = await prisma.certification.findMany({
-        where: {
-            controller: {
-                id: user.id,
+    const [certificationTypes, certifications] = await Promise.all([
+        prisma.certificationType.findMany({
+            orderBy: {
+                order: 'asc',
             },
-        },
-        include: {
-            certificationType: true,
-        },
-    });
+            select: {
+                id: true,
+                name: true,
+            },
+        }),
+        prisma.certification.findMany({
+            where: {
+                controller: {
+                    cid,
+                },
+            },
+            select: {
+                certificationTypeId: true,
+                certificationOption: true,
+            },
+        }),
+    ]);
 
-    const result: {
-        certification: string,
-        status: CertificationOption,
-    }[] = [];
-
-    for (const certificationType of certificationTypes) {
-        const certification = certifications.find(c => c.certificationTypeId === certificationType.id);
-        result.push({
-            certification: certificationType.name,
-            status: certification ? certification.certificationOption : 'NONE',
-        });
-    }
-
-    return result;
+    return certificationTypes.map((certificationType) => ({
+        certification: certificationType.name,
+        status: certifications.find((c) => c.certificationTypeId === certificationType.id)?.certificationOption || 'NONE' as CertificationOption,
+    }));
 }

@@ -1,7 +1,5 @@
 'use client';
 import React from 'react';
-import {User} from "next-auth";
-import {CommonMistake, Lesson} from "@/generated/prisma/browser";
 import {GridActionsCellItem, GridColDef} from "@mui/x-data-grid";
 import {fetchTrainingSessions} from "@/actions/trainingSession";
 import {Chip, IconButton} from "@mui/material";
@@ -11,15 +9,9 @@ import TrainingSessionDeleteButton from "@/components/TrainingSession/TrainingSe
 import {formatZuluDate, getDuration} from "@/lib/date";
 import DataTable, {containsOnlyFilterOperator, equalsOnlyFilterOperator} from "@/components/DataTable/DataTable";
 import {useRouter} from "next/navigation";
+import TicketChips from "@/components/Training/TicketChips";
 
-type TrainingTicketTableProps = {
-    id: string;
-    passed: boolean;
-    lesson: Lesson;
-    mistakes: CommonMistake[];
-};
-
-export default function TrainingSessionTable({admin, isInstructor, mentorCID, onlyUser}: { admin?: boolean, isInstructor?: boolean, mentorCID?: string, onlyUser?: User, }) {
+export default function TrainingSessionTable({admin, isInstructor, mentorCID, onlyUserId}: { admin?: boolean, isInstructor?: boolean, mentorCID?: string, onlyUserId?: string, }) {
 
     const router = useRouter();
 
@@ -40,7 +32,7 @@ export default function TrainingSessionTable({admin, isInstructor, mentorCID, on
                     </Link>
                 )
             },
-            filterable: !onlyUser,
+            filterable: !onlyUserId,
             sortable: false,
             filterOperators: [...equalsOnlyFilterOperator, ...containsOnlyFilterOperator],
         },
@@ -89,18 +81,7 @@ export default function TrainingSessionTable({admin, isInstructor, mentorCID, on
             flex: 1,
             headerName: 'Lessons',
             sortable: false,
-            renderCell: (params) => params.row.tickets.map((ticket: TrainingTicketTableProps) => {
-                const color = ticket.passed ? 'success' : 'error';
-                return (
-                    <Chip
-                        key={ticket.id}
-                        label={ticket.lesson.identifier}
-                        size="small"
-                        color={color}
-                        style={{margin: '2px'}}
-                    />
-                );
-            }),
+            renderCell: (params) => <TicketChips tickets={params.row.tickets}/>,
             filterOperators: [...equalsOnlyFilterOperator, ...containsOnlyFilterOperator],
         },
         {
@@ -134,7 +115,7 @@ export default function TrainingSessionTable({admin, isInstructor, mentorCID, on
                 columns={columns}
                 initialSort={[{field: 'start', sort: 'desc',}]}
                 fetchData={async (pagination, sortModel, filter,) => {
-                    const fetchedSessions = await fetchTrainingSessions(pagination, sortModel, filter, onlyUser);
+                    const fetchedSessions = await fetchTrainingSessions(pagination, sortModel, filter, onlyUserId);
                     return {data: fetchedSessions[1], rowCount: fetchedSessions[0]};
                 }}
             />

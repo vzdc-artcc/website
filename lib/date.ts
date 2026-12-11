@@ -115,3 +115,18 @@ export const getChipColor = (date?: Date | null): 'success' | 'warning' | 'error
 export const formatTimezoneDate = (date: Date, timeZone: string): string => {
     return dayjs.utc(date).tz(timeZone).format("MM/DD/YY HH:mm");
 };
+
+// month is 0-indexed. the end of the range is the start of the next month (or year) and is not included.
+export const getMonthRangeUTC = (year: number, monthZero: number) => ({
+    start: new Date(Date.UTC(year, monthZero, 1)),
+    end: new Date(Date.UTC(year, monthZero + 1, 1)),
+});
+
+export const getYearRangeUTC = (year: number) => ({
+    start: new Date(Date.UTC(year, 0, 1)),
+    end: new Date(Date.UTC(year + 1, 0, 1)),
+});
+
+export const isValidStatisticsYear = (year: number) => Number.isInteger(year) && year >= 2000 && year <= new Date().getUTCFullYear();
+
+export const isValidStatisticsMonth = (month: number) => Number.isInteger(month) && month >= 0 && month <= 11;

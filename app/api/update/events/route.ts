@@ -34,20 +34,26 @@ export async function GET(req: NextRequest) {
         },
     });
 
+    // only events that have not been archived yet
     const archivedEvents = await prisma.event.findMany({
         where: {
             end: {
                 lte: oneDayAgo,
             },
+            archived: null,
+        },
+        select: {
+            id: true,
+            bannerKey: true,
         },
     });
 
-    for (const event of archivedEvents) {
-        await ut.deleteFiles(event.bannerKey || '');
-
-        await prisma.event.update({
+    if (archivedEvents.length > 0) {
+        await prisma.event.updateMany({
             where: {
-                id: event.id,
+                id: {
+                    in: archivedEvents.map((event) => event.id),
+                },
             },
             data: {
                 archived: new Date(),
@@ -57,11 +63,16 @@ export async function GET(req: NextRequest) {
                 bannerKey: null,
             },
         });
-    };
+
+        const bannerKeys = archivedEvents.map((event) => event.bannerKey).filter((key): key is string => !!key);
+        if (bannerKeys.length > 0) {
+            await ut.deleteFiles(bannerKeys);
+        }
+    }
 
     await updateSyncTime({events: new Date(),});
 
-    revalidatePath('/', 'layout');
+    revalidatePath('/events', 'layout');
 
     return Response.json({ok: true,});
 }

@@ -6,6 +6,7 @@ import OnboardingLoading from "@/components/Onboarding/OnboardingLoading";
 import Link from "next/link";
 import {ArrowBack, Check, OpenInNew} from "@mui/icons-material";
 import {fetchOnboardingFiles} from "@/actions/files";
+import {getFileUrl} from "@/lib/files";
 
 export default function OnboardingOtherAdminDocs({moveNext, moveBack,}: OnboardingStepProps) {
 
@@ -33,7 +34,7 @@ export default function OnboardingOtherAdminDocs({moveNext, moveBack,}: Onboardi
                                 <ul>
                                     {fileGroup.files.map((file) => (
                                         <li key={file.key}>
-                                            <Link target="_blank" href={`https://utfs.io/f/${file.key}`}
+                                            <Link target="_blank" href={getFileUrl(file.key)}
                                                   style={{color: 'inherit',}}>
                                                 <Typography>{file.name} <OpenInNew fontSize="inherit"/></Typography>
                                             </Link>

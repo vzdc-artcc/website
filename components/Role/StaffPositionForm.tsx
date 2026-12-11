@@ -7,7 +7,7 @@ import {toast} from "react-toastify";
 import {saveStaffPositions} from "@/actions/role";
 import FormSaveButton from "@/components/Form/FormSaveButton";
 
-function StaffPositionForm({user}: { user: User }) {
+function StaffPositionForm({user}: { user: Pick<User, 'id' | 'staffPositions' | 'controllerStatus'>, }) {
 
     const handleSubmit = async (formData: FormData) => {
 
@@ -30,7 +30,6 @@ function StaffPositionForm({user}: { user: User }) {
                 </Typography>}
             {user.controllerStatus !== "NONE" && <form action={handleSubmit}>
                 <input type="hidden" name="userId" value={user.id}/>
-                <input type="hidden" name="roles" value={user.roles}/>
                 <Stack direction="column" spacing={2}>
                     <FormControl fullWidth>
                         <InputLabel id="staff-position-select-label">Staff Position(s)</InputLabel>

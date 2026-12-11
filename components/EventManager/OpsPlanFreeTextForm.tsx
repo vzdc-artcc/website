@@ -6,17 +6,15 @@ import Form from "next/form";
 import {toast} from "react-toastify";
 import FormSaveButton from "../Form/FormSaveButton";
 import MarkdownEditor from "@uiw/react-markdown-editor";
-import {Event, EventPosition, User} from "@/generated/prisma/browser";
+import {Event, EventPosition} from "@/generated/prisma/browser";
 import {saveOpsPlanFreeText} from "@/actions/eventPosition";
 
 export default function OpsPlanFreeTextForm({
                                                 admin,
-                                                currentUser,
                                                 event,
                                                 eventPosition,
                                             }: {
     admin?: boolean;
-    currentUser: User;
     event: Event;
     eventPosition?: EventPosition | null;
 }) {
@@ -57,7 +55,7 @@ export default function OpsPlanFreeTextForm({
             formData.set("eventId", event.id);
             formData.set("opsFreeText", String(text || ""));
 
-            const res = await saveOpsPlanFreeText(event, formData, admin);
+            const res = await saveOpsPlanFreeText(event.id, formData, admin);
 
             if ((res as any)?.errors) {
                 const errMsg = ((res as any).errors || []).map((e: any) => e.message).join(". ");

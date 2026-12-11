@@ -1,10 +1,10 @@
 import React from 'react';
 import {Card, CardContent, Typography} from "@mui/material";
 import PerformanceIndicatorForm from "@/components/PerformanceIndicator/PerformanceIndicatorForm";
-import {isTrainingStaff, verifyPagePermission} from "@/lib/permissions";
+import {isStaff, verifyPagePermission} from "@/lib/permissions";
 
 export default async function Page() {
-    await verifyPagePermission(isTrainingStaff);
+    await verifyPagePermission(isStaff);
 
     return (
         <Card>

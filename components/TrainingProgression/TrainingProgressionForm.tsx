@@ -10,11 +10,11 @@ import {useRouter} from "next/navigation";
 
 export default function TrainingProgressionForm({trainingProgression, allProgressions}: {
     trainingProgression?: TrainingProgression,
-    allProgressions: TrainingProgression[]
+    allProgressions: Pick<TrainingProgression, 'id' | 'name'>[],
 }) {
 
     const router = useRouter();
-    const [nextProgression, setNextProgression] = useState<TrainingProgression | null>(allProgressions.find(p => p.id === trainingProgression?.nextProgressionId) || null);
+    const [nextProgression, setNextProgression] = useState(() => allProgressions.find(p => p.id === trainingProgression?.nextProgressionId) || null);
 
     const handleSubmit = async (formData: FormData) => {
 

@@ -8,19 +8,8 @@ import {Grading, Info} from "@mui/icons-material";
 import {useRouter} from "next/navigation";
 import {formatZuluDate} from "@/lib/date";
 import {Chip, Link, Tooltip} from "@mui/material";
+import {getStatusColor} from "@/lib/status";
 
-const getChipColor = (status: VisitorApplicationStatus) => {
-    switch (status) {
-        case VisitorApplicationStatus.PENDING:
-            return 'warning';
-        case VisitorApplicationStatus.APPROVED:
-            return 'success';
-        case VisitorApplicationStatus.DENIED:
-            return 'error';
-        default:
-            return 'default';
-    }
-}
 
 export default function VisitorApplicationTable() {
 
@@ -84,7 +73,7 @@ export default function VisitorApplicationTable() {
             valueOptions: Object.keys(VisitorApplicationStatus).map((type) => ({value: type, label: type})),
             flex: 1,
             renderCell: params => (
-                <Chip size="small" color={getChipColor(params.row.status)} label={params.row.status}/>),
+                <Chip size="small" color={getStatusColor(params.row.status)} label={params.row.status}/>),
         },
         {
             field: 'actions', type: 'actions', headerName: 'Actions', flex: 1,

@@ -6,10 +6,10 @@ import OrderList from "@/components/Order/OrderList";
 import {updateTrainingProgressionStepOrder} from "@/actions/trainingProgressionStep";
 import Link from "next/link";
 import {ArrowBack} from "@mui/icons-material";
-import {isTrainingStaff, verifyPagePermission} from "@/lib/permissions";
+import {isStaff, verifyPagePermission} from "@/lib/permissions";
 
 export default async function Page({params}: { params: Promise<{ id: string }> }) {
-    await verifyPagePermission(isTrainingStaff);
+    await verifyPagePermission(isStaff);
 
     const {id} = await params;
 
@@ -17,23 +17,31 @@ export default async function Page({params}: { params: Promise<{ id: string }> }
         where: {
             id,
         },
+        select: {
+            id: true,
+            name: true,
+            steps: {
+                select: {
+                    id: true,
+                    order: true,
+                    optional: true,
+                    lesson: {
+                        select: {
+                            identifier: true,
+                            name: true,
+                        },
+                    },
+                },
+                orderBy: {
+                    order: 'asc',
+                },
+            },
+        },
     });
 
     if (!progression) {
         notFound();
     }
-
-    const steps = await prisma.trainingProgressionStep.findMany({
-        where: {
-            progressionId: progression.id,
-        },
-        orderBy: {
-            order: 'asc',
-        },
-        include: {
-            lesson: true,
-        },
-    });
 
     return (
         <Card>
@@ -51,11 +59,11 @@ export default async function Page({params}: { params: Promise<{ id: string }> }
                     </Link>
                     <Typography variant="h5" gutterBottom>{progression.name} - Step Order</Typography>
                 </Stack>
-                <OrderList items={steps.map((s) => ({
+                <OrderList items={progression.steps.map((s) => ({
                     id: s.id,
                     name: `${s.optional ? '(OPTIONAL)' : ''} ${s.lesson.identifier} - ${s.lesson.name}`,
                     order: s.order,
-                }))} onSubmit={updateTrainingProgressionStepOrder}/>
+                }))} onSubmit={updateTrainingProgressionStepOrder.bind(null, progression.id)}/>
             </CardContent>
         </Card>
     );

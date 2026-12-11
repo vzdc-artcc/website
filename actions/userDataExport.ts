@@ -1,9 +1,8 @@
 'use server';
 
 import prisma from "@/lib/db";
-import {getServerSession} from "next-auth";
-import {authOptions} from "@/auth/auth";
-import {log} from "@/actions/log";
+import {getSession, isWebSystemStaff} from "@/lib/permissions";
+import {log} from "@/actions/lib/log";
 import {Prisma} from "@/generated/prisma/client";
 import {after} from "next/server";
 
@@ -96,9 +95,9 @@ const minutesBetween = (start: Date, end: Date) => Math.max(0, Math.round((end.g
 const REDACTED = '[redacted - third party]';
 
 export const exportUserData = async (cid: string, redactThirdParties = true) => {
-    const session = await getServerSession(authOptions);
+    const session = await getSession();
 
-    if (!session || (!session.user.staffPositions.includes("WM") && !session.user.roles.includes("WEB_TEAM"))) {
+    if (!session || !isWebSystemStaff(session.user)) {
         return {error: 'You do not have permission to perform this action.'};
     }
 

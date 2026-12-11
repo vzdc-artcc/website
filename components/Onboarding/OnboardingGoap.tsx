@@ -6,6 +6,7 @@ import {Alert, Box, Button, Stack, Typography} from "@mui/material";
 import Link from "next/link";
 import {ArrowBack, Check, OpenInNew} from "@mui/icons-material";
 import OnboardingLoading from "@/components/Onboarding/OnboardingLoading";
+import {getFileUrl} from "@/lib/files";
 
 export default function OnboardingGoap({moveNext, moveBack,}: OnboardingStepProps) {
 
@@ -25,7 +26,7 @@ export default function OnboardingGoap({moveNext, moveBack,}: OnboardingStepProp
                     controllers, home or visiting.</Typography>
                 <OnboardingLoading show={!adminDocs} size={25}>
                     {!adminDocs?.goap && <Typography>No GOAP found; contact the web team.</Typography>}
-                    {adminDocs?.goap && <Link target="_blank" href={`https://utfs.io/f/${adminDocs.goap}`}
+                    {adminDocs?.goap && <Link target="_blank" href={getFileUrl(adminDocs.goap)}
                                               style={{color: 'inherit',}}><Typography>Click here to view the
                         GOAP. <OpenInNew fontSize="inherit"/></Typography></Link>}
                 </OnboardingLoading>

@@ -1,29 +1,13 @@
 'use client';
-import React, {useState} from 'react';
-import {File} from "@/generated/prisma/browser";
-import {toast} from "react-toastify";
-import {IconButton} from "@mui/material";
-import {Delete} from "@mui/icons-material";
+import React from 'react';
 import {deleteFile} from "@/actions/files";
+import ConfirmDeleteButton from "@/components/Form/ConfirmDeleteButton";
 
-export default function FileDeleteButton({file}: { file: File }) {
-    const [clicked, setClicked] = useState(false);
-
-    const handleClick = async () => {
-        if (clicked) {
-            toast(`Deleting '${file.name}'...`, {type: 'info'});
-            await deleteFile(file.id);
-            toast(`'${file.name}' deleted successfully!`, {type: 'success'});
-        } else {
-            toast(`This action is permanent.  Click again to confirm.`, {type: 'warning'});
-            setClicked(true);
-        }
-
-    }
-
+export default function FileDeleteButton({file}: { file: { id: string, name: string, } }) {
     return (
-        <IconButton onClick={handleClick}>
-            {clicked ? <Delete color="warning"/> : <Delete/>}
-        </IconButton>
+        <ConfirmDeleteButton variant="icon" label="Delete File"
+                             warningMessage="This action is permanent.  Click again to confirm."
+                             successMessage={`'${file.name}' deleted successfully!`}
+                             onDelete={() => deleteFile(file.id)}/>
     );
 }

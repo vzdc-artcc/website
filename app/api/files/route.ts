@@ -1,4 +1,5 @@
 import prisma from "@/lib/db";
+import {getFileUrl} from "@/lib/files";
 
 export async function GET() {
     const files = await prisma.file.findMany({
@@ -12,7 +13,7 @@ export async function GET() {
     return Response.json(
         files.map((f) => ({
             ...f,
-            url: `https://utfs.io/f/${f.key}`,
+            url: getFileUrl(f.key),
         }))
     );
 }

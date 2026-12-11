@@ -1,7 +1,7 @@
 'use server';
 import {OrderItem} from "@/components/Order/OrderList";
 import prisma from "@/lib/db";
-import {log} from "@/actions/log";
+import {log} from "@/actions/lib/log";
 import {revalidatePath} from "next/cache";
 import {InnovationLabProject} from "@/generated/prisma/client";
 import {z} from "zod";
@@ -11,18 +11,16 @@ import {isStaff, verifyPermission} from "@/lib/permissions";
 export const updateInnovationLabProjectOrder = async (items: OrderItem[]) => {
     await verifyPermission(isStaff);
 
-    for (const item of items) {
-        await prisma.innovationLabProject.update({
-            data: {
-                order: item.order,
-            },
-            where: {
-                id: item.id,
-            },
-        });
-    }
+    await prisma.$transaction(items.map((item) => prisma.innovationLabProject.update({
+        data: {
+            order: item.order,
+        },
+        where: {
+            id: item.id,
+        },
+    })));
 
-    await log('UPDATE', 'INNOVATION_LAB_PROJECT', 'Updated innovation project order');
+    after(() => log('UPDATE', 'INNOVATION_LAB_PROJECT', 'Updated innovation project order'));
     revalidatePath('/admin/innovation', 'layout');
     revalidatePath("/publications/innovation", 'layout');
 }
@@ -69,13 +67,7 @@ export const createOrUpdateInnovationLabProject = async (data: Partial<Innovatio
     revalidatePath('/admin/innovation', 'layout');
     revalidatePath("/publications/innovation", 'layout');
 
-    after(() => {
-        if (result.data.id) {
-            log('UPDATE', 'INNOVATION_LAB_PROJECT', `Updated innovation project ${project.name}`);
-        } else {
-            log('CREATE', 'INNOVATION_LAB_PROJECT', `Created innovation project ${project.name}`);
-        }
-    });
+    after(() => log(result.data.id ? 'UPDATE' : 'CREATE', 'INNOVATION_LAB_PROJECT', `${result.data.id ? 'Updated' : 'Created'} innovation project ${project.name}`));
 
     return {project};
 }
@@ -87,9 +79,7 @@ export const deleteInnovationLabProject = async (id: string) => {
         where: {id},
     });
 
-    if (project) {
-        await log('DELETE', 'INNOVATION_LAB_PROJECT', `Deleted innovation project ${project.name}`);
-    }
+    after(() => log('DELETE', 'INNOVATION_LAB_PROJECT', `Deleted innovation project ${project.name}`));
 
     revalidatePath('/admin/innovation', 'layout');
     revalidatePath("/publications/innovation", 'layout');

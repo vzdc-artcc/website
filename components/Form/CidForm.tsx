@@ -4,11 +4,10 @@ import {useParams, useRouter} from "next/navigation";
 import {z} from "zod";
 import {toast} from "react-toastify";
 import {Autocomplete, Stack, TextField} from "@mui/material";
-import {User} from "next-auth";
 
 export default function CidForm({basePath, controllers, initialCid}: {
     basePath: string,
-    controllers: User[],
+    controllers: { id: string, cid: string, firstName: string | null, lastName: string | null, }[],
     initialCid?: string
 }) {
 
@@ -45,7 +44,7 @@ export default function CidForm({basePath, controllers, initialCid}: {
         (<Stack direction={{xs: 'column', md: 'row',}} spacing={2}>
             <Autocomplete
                 fullWidth
-                options={controllers.sort((a, b) => a.lastName.localeCompare(b.lastName))}
+                options={[...controllers].sort((a, b) => (a.lastName || '').localeCompare(b.lastName || ''))}
                 getOptionLabel={(option) => `${option.firstName} ${option.lastName} (${option.cid})`}
                 value={controllers.find((u) => u.cid === controller) || null}
                 onChange={(event, newValue) => {

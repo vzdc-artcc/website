@@ -1,14 +1,8 @@
 import 'server-only';
 
-import {
-    Lesson,
-    TrainingProgression,
-    TrainingProgressionStep,
-    TrainingSession,
-    TrainingTicket
-} from "@/generated/prisma/client";
+import {TrainingProgression} from "@/generated/prisma/client";
 import prisma from "@/lib/db";
-import {log} from "@/actions/log";
+import {log} from "@/actions/lib/log";
 import {revalidatePath} from "next/cache";
 import {User} from "next-auth";
 import {sendProgressionAssignedEmail, sendProgressionRemovedEmail} from "@/actions/mail/progression";
@@ -21,12 +15,18 @@ export const getProgressionStatus = async (id: string) => {
         where: {
             id,
         },
-        include: {
+        select: {
             trainingProgression: {
                 include: {
                     steps: {
                         include: {
-                            lesson: true,
+                            lesson: {
+                                select: {
+                                    id: true,
+                                    identifier: true,
+                                    name: true,
+                                },
+                            },
                         },
                         orderBy: {
                             order: 'asc',
@@ -39,58 +39,56 @@ export const getProgressionStatus = async (id: string) => {
 
     if (!user?.trainingProgression) return [];
 
-    const steps = user.trainingProgression.steps;
+    const {steps, ...progression} = user.trainingProgression;
 
-    const status: TrainingProgressionStepStatus[] = [];
-
-    for (const step of steps) {
-        const progression = user.trainingProgression;
-        const lesson = step.lesson;
-
-        const trainingTicket = await prisma.trainingTicket.findFirst({
-            where: {
-                lessonId: lesson.id,
-                session: {
-                    studentId: id,
+    // newest first, so the first ticket of a lesson is the latest attempt
+    const trainingTickets = await prisma.trainingTicket.findMany({
+        where: {
+            lessonId: {
+                in: steps.map((step) => step.lessonId),
+            },
+            session: {
+                studentId: id,
+            },
+        },
+        select: {
+            lessonId: true,
+            passed: true,
+            session: {
+                select: {
+                    id: true,
+                    start: true,
                 },
             },
-            include: {
-                session: true,
+        },
+        orderBy: {
+            session: {
+                end: 'desc',
             },
-            orderBy: {
-                session: {
-                    end: 'desc',
-                },
-            },
-        });
+        },
+    });
 
-        status.push({
+    return steps.map(({lesson, ...step}) => {
+        const trainingTicket = trainingTickets.find((ticket) => ticket.lessonId === lesson.id);
+
+        return {
             step,
             progression,
             lesson,
-            trainingTicket: trainingTicket as TrainingTicket,
+            trainingTicket,
             trainingSession: trainingTicket?.session,
             passed: !!trainingTicket?.passed,
-        });
-    }
-
-    return status;
+        };
+    });
 }
 
-export type TrainingProgressionStepStatus = {
-    step: TrainingProgressionStep,
-    progression: TrainingProgression,
-    lesson: Lesson,
-    trainingTicket?: TrainingTicket,
-    trainingSession?: TrainingSession,
-    passed: boolean,
-}
+export type TrainingProgressionStepStatus = Awaited<ReturnType<typeof getProgressionStatus>>[number];
 
 export const assignNextProgressionOrRemove = async (userId: string, currentProgression: TrainingProgression, userInitiated?: boolean) => {
 
     const status = await getProgressionStatus(userId);
 
-    if (status.filter(step => !step.step.optional && !step.passed).length > 0) {
+    if (status.some((step) => !step.step.optional && !step.passed)) {
         return;
     }
 

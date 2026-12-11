@@ -1,6 +1,6 @@
 'use client';
 import React from 'react';
-import {User} from "next-auth";
+import type {FormUser} from "@/lib/user";
 import {useGoogleReCaptcha} from "react-google-recaptcha-v3";
 import {Grid, TextField} from "@mui/material";
 import RequestSubmitButton from "@/components/StaffingRequest/RequestSubmitButton";
@@ -8,7 +8,7 @@ import {toast} from "react-toastify";
 import {createStaffingRequest} from "@/actions/staffingRequest";
 import {useRouter} from "next/navigation";
 
-export default function StaffingRequestForm({user}: { user: User, }) {
+export default function StaffingRequestForm({user}: { user: FormUser, }) {
 
     const router = useRouter();
     const {executeRecaptcha} = useGoogleReCaptcha();
@@ -28,7 +28,6 @@ export default function StaffingRequestForm({user}: { user: User, }) {
 
     return (
         (<form action={handleSubmit}>
-            <input type="hidden" name="userId" value={user.id}/>
             <Grid container columns={2} spacing={2}>
                 <Grid
                     size={{

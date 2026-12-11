@@ -22,8 +22,9 @@ const theme = createTheme({
             }
         },
     },
+    // the markdown editors read data-color-mode from any parent, so the scheme goes on <html> as that attribute
     cssVariables: {
-        colorSchemeSelector: 'class',
+        colorSchemeSelector: "[data-color-mode='%s']",
     },
     typography: {
         fontFamily: 'var(--font-roboto)',

@@ -9,13 +9,15 @@ import timezone from "dayjs/plugin/timezone";
 import {LocalizationProvider} from "@mui/x-date-pickers";
 import {AdapterDayjs} from "@mui/x-date-pickers/AdapterDayjs";
 import {DateTimePicker} from "@mui/x-date-pickers/DateTimePicker";
-import {User} from "next-auth";
 import FormSaveButton from "@/components/Form/FormSaveButton";
 import {createOrUpdateAtcBooking} from "@/actions/atcBooking";
 import {toast} from "react-toastify";
 import {useRouter} from "next/navigation";
 
-export default function AtcBookingForm({ booking, user }: { booking?: AtcBooking, user: User, }) {
+export default function AtcBookingForm({booking, user}: {
+    booking?: AtcBooking,
+    user: { cid: string, timezone: string, },
+}) {
 
     dayjs.extend(utc);
     dayjs.extend(timezone);

@@ -11,6 +11,7 @@ import DataTable, {containsOnlyFilterOperator, equalsOnlyFilterOperator} from ".
 import {fetchEvents} from "@/actions/event";
 import {formatZuluDate} from "@/lib/date";
 import EventPromotionalMessageSendButton from "@/components/Event/EventPromotionalMessageSendButton";
+import {getFileUrl} from "@/lib/files";
 
 export default function EventTable({ archived }: { archived?: boolean, }) {
 
@@ -54,7 +55,7 @@ export default function EventTable({ archived }: { archived?: boolean, }) {
             headerName: 'Banner',
             flex: 1,
             renderCell: (params) => {
-                return params.row.bannerKey ? <Link href={`https://utfs.io/f/${params.row.bannerKey}`} target="_blank" style={{ color: 'inherit', }}><OpenInNew /></Link> : 'N/A';
+                return params.row.bannerKey ? <Link href={getFileUrl(params.row.bannerKey)} target="_blank" style={{ color: 'inherit', }}><OpenInNew /></Link> : 'N/A';
             },
         },
         {

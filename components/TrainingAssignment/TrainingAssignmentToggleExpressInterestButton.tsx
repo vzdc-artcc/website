@@ -1,14 +1,11 @@
 'use client';
 import React, {useState} from 'react';
-import {TrainingAssignmentRequest} from "@/generated/prisma/browser";
 import {Button} from "@mui/material";
-import {expressInterest, removeInterest} from "@/actions/trainingAssignment";
-import {User} from "next-auth";
+import {updateInterest} from "@/actions/trainingAssignment";
 import {toast} from "react-toastify";
 
-export default function TrainingAssignmentToggleExpressInterestButton({user, request, hasAlreadyExpressedInterest,}: {
-    user: User,
-    request: TrainingAssignmentRequest,
+export default function TrainingAssignmentToggleExpressInterestButton({requestId, hasAlreadyExpressedInterest,}: {
+    requestId: string,
     hasAlreadyExpressedInterest?: boolean,
 }) {
 
@@ -16,13 +13,8 @@ export default function TrainingAssignmentToggleExpressInterestButton({user, req
 
     const handleToggleExpressInterest = async () => {
         setLoading(true);
-        if (hasAlreadyExpressedInterest) {
-            await removeInterest(request.id, user.id);
-            toast('Expression of interest removed successfully!', {type: 'success'});
-        } else {
-            await expressInterest(request.id, user.id);
-            toast('Expression of interest saved successfully!', {type: 'success'});
-        }
+        await updateInterest(requestId, !hasAlreadyExpressedInterest);
+        toast(`Expression of interest ${hasAlreadyExpressedInterest ? 'removed' : 'saved'} successfully!`, {type: 'success'});
         setLoading(false);
     }
 

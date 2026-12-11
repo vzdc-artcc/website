@@ -28,18 +28,42 @@ export default async function TrainingSessionInformation({id, trainerView}: { id
             id
         },
         include: {
-            student: true,
-            instructor: true,
+            student: {
+                select: {
+                    cid: true,
+                    firstName: true,
+                    lastName: true,
+                    controllerStatus: true,
+                },
+            },
+            instructor: {
+                select: {
+                    firstName: true,
+                    lastName: true,
+                },
+            },
             tickets: {
                 include: {
-                    lesson: true,
+                    lesson: {
+                        select: {
+                            id: true,
+                            identifier: true,
+                            name: true,
+                            position: true,
+                            instructorOnly: true,
+                        },
+                    },
                     mistakes: true,
                     scores: true,
                 }
             },
             additionalTrainers: {
                 include: {
-                    trainer: true,
+                    trainer: {
+                        select: {
+                            fullName: true,
+                        },
+                    },
                 },
             },
             performanceIndicator: {

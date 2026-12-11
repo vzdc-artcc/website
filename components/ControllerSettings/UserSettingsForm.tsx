@@ -1,12 +1,15 @@
 'use client';
 import React from 'react';
-import {User} from "next-auth";
 import {Box, FormControlLabel, FormGroup, Switch, TextField} from '@mui/material';
 import {updateSettings} from "@/actions/user";
 import {toast} from "react-toastify";
 import FormSaveButton from "@/components/Form/FormSaveButton";
 
-export default function UserSettingsForm({user}: { user: User, }) {
+type UserSettings = {
+    [setting in 'noEventSignup' | 'noRequestLoas' | 'noEditProfile' | 'noRequestTrainingAssignments' | 'noForceProgressionFinish' | 'noRequestTrainerRelease' | 'excludedFromVatusaRosterUpdate' | 'hiddenFromRoster']: boolean | null
+};
+
+export default function UserSettingsForm({user}: { user: UserSettings & { id: string, }, }) {
 
     const handleSubmit = async (formData: FormData) => {
         const error = await updateSettings(formData);
@@ -34,9 +37,9 @@ export default function UserSettingsForm({user}: { user: User, }) {
                                   name="allowedForceProgressionFinish"/>
                 <FormControlLabel control={<Switch defaultChecked={!user.noRequestTrainerRelease}/>}
                                   label="Allowed to release training assignment?" name="allowedTrainerRelease"/>
-                <FormControlLabel control={<Switch defaultChecked={user.excludedFromVatusaRosterUpdate}/>}
+                <FormControlLabel control={<Switch defaultChecked={!!user.excludedFromVatusaRosterUpdate}/>}
                                   label="Excluded from VATUSA Roster Update?" name="excludedRosterUpdate"/>
-                <FormControlLabel control={<Switch defaultChecked={user.hiddenFromRoster}/>}
+                <FormControlLabel control={<Switch defaultChecked={!!user.hiddenFromRoster}/>}
                                   label="Hidden from roster?" name="hiddenFromRoster"/>
             </FormGroup>
             <Box sx={{my: 2}}>

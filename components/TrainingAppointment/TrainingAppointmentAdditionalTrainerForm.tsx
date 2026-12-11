@@ -1,6 +1,6 @@
 'use client';
 import React, {useState} from 'react';
-import {User} from "next-auth";
+import type {UserOption} from "@/lib/user";
 import Form from "next/form";
 import {Autocomplete, Box, Stack, TextField} from "@mui/material";
 import FormSaveButton from "@/components/Form/FormSaveButton";
@@ -8,7 +8,7 @@ import {Add} from "@mui/icons-material";
 import {toast} from "react-toastify";
 
 export default function TrainingAppointmentAdditionalTrainerForm({allTrainers, onSubmit}: {
-    allTrainers: User[],
+    allTrainers: UserOption[],
     onSubmit: (trainerId: string, description: string,) => void,
 }) {
 
@@ -17,7 +17,7 @@ export default function TrainingAppointmentAdditionalTrainerForm({allTrainers, o
     const handleSubmit = (formData: FormData) => {
         const description = formData.get('description');
 
-        if (!trainerId || !description || !allTrainers.map((t) => t.id).includes(trainerId)) {
+        if (!trainerId || !description || !allTrainers.some((t) => t.id === trainerId)) {
             toast.error("Invalid");
             return;
         }

@@ -2,9 +2,15 @@ import React from 'react';
 import {Card, CardContent, Typography} from "@mui/material";
 import IncidentReportForm from "@/components/Incident/IncidentReportForm";
 import prisma from "@/lib/db";
-import {User} from "next-auth";
+import ErrorCard from "@/components/Error/ErrorCard";
+import {getSession} from "@/lib/permissions";
 
 export default async function Page() {
+    const session = await getSession();
+
+    if (!session) {
+        return <ErrorCard heading="Incident Report" message="You must be logged in to submit an incident report."/>
+    }
 
     const allUsers = await prisma.user.findMany({
         select: {
@@ -27,7 +33,7 @@ export default async function Page() {
         <Card>
             <CardContent>
                 <Typography variant="h5" sx={{mb: 2,}}>New Incident Report</Typography>
-                <IncidentReportForm allUsers={allUsers as User[]}/>
+                <IncidentReportForm allUsers={allUsers}/>
             </CardContent>
         </Card>
     );

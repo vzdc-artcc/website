@@ -3,21 +3,11 @@ import {Card, CardContent, IconButton, Stack, Tooltip, Typography} from "@mui/ma
 import Link from "next/link";
 import {ArrowBack} from "@mui/icons-material";
 import LessonForm from "@/components/Lesson/LessonForm";
-import {isTrainingStaff, verifyPagePermission} from "@/lib/permissions";
+import {isStaff, verifyPagePermission} from "@/lib/permissions";
 
 export default async function Page() {
 
-    const session = await verifyPagePermission(isTrainingStaff);
-
-    if (!session || !session.user.roles.includes("STAFF")) {
-        return (
-            <Card>
-                <CardContent>
-                    <Typography variant="h5">You must be staff to access this page.</Typography>
-                </CardContent>
-            </Card>
-        );
-    }
+    await verifyPagePermission(isStaff);
 
     return (
         <Card>
