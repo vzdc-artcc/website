@@ -11,10 +11,27 @@ import {
     Grid,
     TextField,
     Typography,
-    useTheme,
 } from "@mui/material";
+import {CSSObject, Theme} from "@mui/material/styles";
 import {toast} from "react-toastify";
 import generateRandomFlightPlan from "@/components/RoutePractice/RandomFlightPlan";
+
+// the theme uses CSS variables, so palette.mode is always the default and the dark colours need applyStyles
+const planTextSx = (theme: Theme): CSSObject => ({
+    color: 'black',
+    ...theme.applyStyles('dark', {color: 'skyblue',}),
+});
+
+const fieldSx = (theme: Theme): CSSObject => ({
+    "& .MuiInputBase-input": planTextSx(theme),
+});
+
+const centeredFieldSx = (theme: Theme): CSSObject => ({
+    "& .MuiInputBase-input": {
+        textAlign: "center",
+        ...planTextSx(theme),
+    },
+});
 
 export default function RoutePracticeForm({
   initialPlan,
@@ -23,8 +40,6 @@ export default function RoutePracticeForm({
 }) {
   const [flightPlan, setFlightPlan] = React.useState<any>(initialPlan);
   const [repeatedError, setRepeatedError] = React.useState<number>(0);
-
-  const theme = useTheme();
 
   React.useEffect(() => {
     setFlightPlan(generateRandomFlightPlan());
@@ -108,24 +123,20 @@ export default function RoutePracticeForm({
     }
   };
 
-  const backgroundColor = theme.palette.mode === "dark" ? "black" : "none";
-  const textColor = theme.palette.mode === "dark" ? "skyblue" : "black";
-
   return (
     <Box>
         <Grid
             container
             spacing={2}
             columns={8}
-            style={{
-                paddingBottom: 20,
-                background: backgroundColor,
-                paddingTop: 20,
-            }}
+            sx={(theme) => ({
+                py: '20px',
+                ...theme.applyStyles('dark', {background: 'black',}),
+            })}
         >
             <Grid size={1}>
                 <Typography align="center">AID</Typography>
-                <Typography align="center" style={{color: textColor}}>
+                <Typography align="center" sx={planTextSx}>
                     {flightPlan.callsign}
                 </Typography>
             </Grid>
@@ -133,96 +144,56 @@ export default function RoutePracticeForm({
                 <Typography align="center">CID</Typography>
                 <TextField
                     value={flightPlan.cid}
-                    sx={{
-                        "& .MuiInputBase-input": {
-                            textAlign: "center",
-                            color: textColor,
-                        },
-                    }}
+                    sx={centeredFieldSx}
                 />
             </Grid>
             <Grid size={0.75}>
                 <Typography align="center">BCN</Typography>
                 <TextField
                     value={flightPlan.bcn}
-                    sx={{
-                        "& .MuiInputBase-input": {
-                            textAlign: "center",
-                            color: textColor,
-                        },
-                    }}
+                    sx={centeredFieldSx}
                 />
             </Grid>
             <Grid size={1}>
                 <Typography align="center">TYP</Typography>
                 <TextField
                     value={flightPlan.typ}
-                    sx={{
-                        "& .MuiInputBase-input": {
-                            textAlign: "center",
-                            color: textColor,
-                        },
-                    }}
+                    sx={centeredFieldSx}
                 />
             </Grid>
             <Grid size={0.5}>
                 <Typography align="center">EQ</Typography>
                 <TextField
                     value={flightPlan.eq}
-                    sx={{
-                        "& .MuiInputBase-input": {
-                            textAlign: "center",
-                            color: textColor,
-                        },
-                    }}
+                    sx={centeredFieldSx}
                 />
             </Grid>
             <Grid size={1}>
                 <Typography align="center">DEP</Typography>
                 <TextField
                     value={flightPlan.dep}
-                    sx={{
-                        "& .MuiInputBase-input": {
-                            textAlign: "center",
-                            color: textColor,
-                        },
-                    }}
+                    sx={centeredFieldSx}
                 />
             </Grid>
             <Grid size={1}>
                 <Typography align="center">DEST</Typography>
                 <TextField
                     value={flightPlan.dest}
-                    sx={{
-                        "& .MuiInputBase-input": {
-                            textAlign: "center",
-                            color: textColor,
-                        },
-                    }}
+                    sx={centeredFieldSx}
                 />
             </Grid>
             <Grid size={1}>
                 <Typography align="center">SPD</Typography>
                 <TextField
                     value={flightPlan.spd}
-                    sx={{
-                        "& .MuiInputBase-input": {
-                            textAlign: "center",
-                            color: textColor,
-                        },
-                    }}
+                    sx={centeredFieldSx}
                 />
             </Grid>
             <Grid size={1}>
                 <Typography align="center">ALT</Typography>
                 <TextField
                     value={flightPlan.alt}
-                    sx={{
-                        "& .MuiInputBase-input": {
-                            textAlign: "center",
-                            color: textColor,
-                        },
-                    }}
+                    sx={centeredFieldSx}
                 />
             </Grid>
             <Grid size={0.75}>
@@ -233,11 +204,7 @@ export default function RoutePracticeForm({
                     fullWidth
                     multiline
                     value={flightPlan.rte}
-                    sx={{
-                        "& .MuiInputBase-input": {
-                            color: textColor,
-                        },
-                    }}
+                    sx={fieldSx}
                 />
             </Grid>
             <Grid size={0.75}>
@@ -247,11 +214,7 @@ export default function RoutePracticeForm({
                 <TextField
                     fullWidth
                     value={"FOR TRAINING USE ONLY"}
-                    sx={{
-                        "& .MuiInputBase-input": {
-                            color: textColor,
-                        },
-                    }}
+                    sx={fieldSx}
                 />
             </Grid>
         </Grid>
@@ -333,13 +296,14 @@ export default function RoutePracticeForm({
 
       <Box sx={{ width: "100%", mt: 3 }}>
         <Box
-          sx={{
+          sx={(theme) => ({
             position: "relative",
             height: 20,
             borderRadius: 5,
             overflow: "hidden",
-              background: theme.palette.mode === "dark" ? '#333' : 'lightgray',
-          }}
+            background: 'lightgray',
+            ...theme.applyStyles('dark', {background: '#333',}),
+          })}
         >
           <Box
             sx={(theme) => {
