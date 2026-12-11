@@ -13,7 +13,7 @@ import theme from "@/theme/theme";
 import Navbar from "@/components/Navbar/Navbar";
 import Footer from "@/components/Footer/Footer";
 import {ToastContainer} from "react-toastify";
-import InitColorSchemeScript from "@mui/system/InitColorSchemeScript";
+import InitColorSchemeScript from "@mui/material/InitColorSchemeScript";
 import BroadcastViewer from "@/components/BroadcastViewer/BroadcastViewer";
 import {getSession, isSeniorStaff} from "@/lib/permissions";
 import Onboarding from "@/components/Onboarding/Onboarding";
