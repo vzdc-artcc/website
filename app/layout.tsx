@@ -44,7 +44,7 @@ export default async function RootLayout({
   return (
       <html lang="en" suppressHydrationWarning>
       <body className={roboto.variable}>
-      <InitColorSchemeScript attribute="class"/>
+      <InitColorSchemeScript attribute="[data-color-mode='%s']"/>
       <AppRouterCacheProvider>
         <ThemeProvider theme={theme}>
             <CssBaseline/>

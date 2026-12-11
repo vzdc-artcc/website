@@ -1,7 +1,7 @@
 'use client';
 import React, {useState} from 'react';
 import {Lesson, LessonRubricCriteria} from "@/generated/prisma/browser";
-import {Box, Grid, TextField, Typography, useTheme} from "@mui/material";
+import {Box, Grid, TextField, Typography} from "@mui/material";
 import MarkdownEditor from "@uiw/react-markdown-editor";
 import FormSaveButton from "@/components/Form/FormSaveButton";
 import {createOrUpdateLessonRubricCriteria} from "@/actions/lessonRubricCriteria";
@@ -13,7 +13,6 @@ export default function LessonRubricCriteriaForm({lesson, criteria}: {
     criteria?: LessonRubricCriteria,
 }) {
 
-    const theme = useTheme();
     const router = useRouter();
     const [description, setDescription] = useState(criteria?.description || '');
 
@@ -59,7 +58,7 @@ export default function LessonRubricCriteriaForm({lesson, criteria}: {
                                helperText="The smallest number of points required to pass this criteria."/>
                 </Grid>
                 <Grid size={2}>
-                    <Box sx={{maxWidth: '700px',}} data-color-mode={theme.palette.mode}>
+                    <Box sx={{maxWidth: '700px',}}>
                         <Typography variant="subtitle1" sx={{mb: 1,}}>Description</Typography>
                         <MarkdownEditor
                             enableScroll={false}

@@ -26,8 +26,7 @@ import {
     Stack,
     Switch,
     TextField,
-    Typography,
-    useTheme
+    Typography
 } from "@mui/material";
 import {useRouter, useSearchParams} from "next/navigation";
 import {DateTimePicker, LocalizationProvider} from "@mui/x-date-pickers";
@@ -74,7 +73,6 @@ export default function TrainingSessionForm({timeZone, trainingSession, data}: {
 }) {
 
     const router = useRouter();
-    const theme = useTheme();
     const searchParams = useSearchParams();
 
     const [afterRelease, setAfterRelease] = useState<TrainerReleaseRequest>();
@@ -328,7 +326,7 @@ export default function TrainingSessionForm({timeZone, trainingSession, data}: {
                         </Accordion>
                     </Grid>
                     <Grid size={2}>
-                        <Box data-color-mode={theme.palette.mode}>
+                        <Box>
                             <FormControlLabel
                                 control={<Switch checked={enableMarkdown}
                                                  onChange={() => setEnableMarkdown(!enableMarkdown)}/>}
@@ -355,7 +353,7 @@ export default function TrainingSessionForm({timeZone, trainingSession, data}: {
                         </Box>
                     </Grid>
                     <Grid size={2}>
-                        <Box data-color-mode={theme.palette.mode}>
+                        <Box>
                             <Typography variant="subtitle1" sx={{mb: 1,}}>Trainer Comments</Typography>
                             {enableMarkdown ?
                                 <MarkdownEditor

@@ -1,6 +1,5 @@
 'use client';
 
-import {useTheme} from "@emotion/react";
 import {CheckCircle, ExpandMore, Info} from "@mui/icons-material";
 import {
     Accordion,
@@ -42,7 +41,6 @@ export default function EventForm({ event }: { event?: Event, }) {
     
     dayjs.extend(utc);
 
-    const theme = useTheme();
     const router = useRouter();
 
     const [open, setOpen] = useState<number>(0);
@@ -235,7 +233,7 @@ export default function EventForm({ event }: { event?: Event, }) {
                         </AccordionSummary>
                         <AccordionDetails>
                             { event?.archived && <Box sx={{ mb: 2, }}><Markdown>{event.description}</Markdown></Box> }
-                            { !event?.archived && <Box sx={{ mb: 2, }} data-color-mode={(theme as any).palette.mode}>
+                            { !event?.archived && <Box sx={{ mb: 2, }}>
                                 <MarkdownEditor
                                     enableScroll={false}
                                     minHeight="400px"
