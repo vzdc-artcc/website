@@ -1,18 +1,23 @@
 import prisma from "@/lib/db";
-import {getVatusaData} from "@/auth/vatsimProvider";
+import {getVatusaAccount} from "@/auth/vatsimProvider";
 import {User} from "next-auth";
-import {refreshAccountData} from "@/lib/user";
+import {isRecentlyRefreshed, saveAccountData} from "@/lib/user";
 import {updateSyncTime} from "@/actions/lib/sync";
 import {getOperatingInitials} from "@/actions/lib/oi";
 import {getRating} from "@/lib/vatsim";
 import {sendProgressionAssignedEmail} from "@/actions/mail/progression";
 import {assignNextProgressionOrRemove, getProgressionStatus} from "@/lib/progression";
 import {verifyUpdaterKey} from "@/lib/update";
-import {NextRequest} from "next/server";
+import {after, NextRequest} from "next/server";
+import {revalidatePath} from "next/cache";
+import {getController} from "@/actions/vatusa/controller";
 
 export const dynamic = 'force-dynamic';
 
 const DEV_MODE = process.env['DEV_MODE'] === 'true';
+
+// a sync takes minutes, so a second request while one is running is ignored
+let rosterUpdateRunning = false;
 
 export async function GET(req: NextRequest) {
 
@@ -20,50 +25,83 @@ export async function GET(req: NextRequest) {
         return new Response('Unauthorized', {status: 401});
     }
 
-    rosterUpdate().then();
+    if (!rosterUpdateRunning) {
+        rosterUpdateRunning = true;
+        after(async () => {
+            try {
+                await rosterUpdate();
+            } catch (e) {
+                console.error('ROSTER SYNC: Failed:', e);
+            } finally {
+                rosterUpdateRunning = false;
+            }
+        });
+    }
+
     return Response.json({ok: true, message: 'Roster update started.'});
 }
 
 async function rosterUpdate() {
 
+    const [users, autoAssignCerts] = await Promise.all([
+        prisma.user.findMany(),
+        prisma.certificationType.findMany({
+            where: {
+                autoAssignUnrestricted: true,
+            },
+            select: {
+                id: true,
+            },
+        }),
+    ]);
 
-    const users = await prisma.user.findMany();
+    // initials given out during this run are taken too
+    const takenInitials = users.map((user) => user.operatingInitials).filter((initial): initial is string => !!initial);
 
     let controllerCount = 0;
     console.log(`ROSTER SYNC: Starting with ${users.length} users.`);
 
     for (const user of users) {
 
+        // excluded users keep their roster status and roles, but their name, email and rating are still refreshed
+        let account: Awaited<ReturnType<typeof getVatusaAccount>>['account'];
+
         if (!user.excludedFromVatusaRosterUpdate) {
             let vatusaData;
             try {
-                vatusaData = await getVatusaData(user as User, users as User[]);
+                vatusaData = await getVatusaAccount(user.cid);
             } catch (e) {
                 console.error(`ROSTER SYNC: Failed to fetch VATUSA data for user CID ${user.cid}:`, e);
                 continue;
             }
+            const {status} = vatusaData;
+            account = vatusaData.account;
+
             let newOperatingInitials = user.operatingInitials;
             let showWelcomeMessage = user.showWelcomeMessage;
-            if (vatusaData.controllerStatus === "NONE") {
+            if (status.controllerStatus === "NONE") {
                 newOperatingInitials = null;
-                await prisma.trainingAssignmentRequest.deleteMany({
-                    where: {
-                        studentId: user.id,
-                    },
-                });
-                await prisma.trainingAssignment.deleteMany({
-                    where: {
-                        studentId: user.id,
-                    },
-                });
-                await prisma.lOA.deleteMany({
-                    where: {
-                        userId: user.id,
-                    },
-                });
+                await prisma.$transaction([
+                    prisma.trainingAssignmentRequest.deleteMany({
+                        where: {
+                            studentId: user.id,
+                        },
+                    }),
+                    prisma.trainingAssignment.deleteMany({
+                        where: {
+                            studentId: user.id,
+                        },
+                    }),
+                    prisma.lOA.deleteMany({
+                        where: {
+                            userId: user.id,
+                        },
+                    }),
+                ]);
             } else if (user.controllerStatus === "NONE" || !user.operatingInitials) {
                 showWelcomeMessage = true;
-                newOperatingInitials = await getOperatingInitials(user.firstName || '', user.lastName || '', users.map(user => user.operatingInitials).filter(initial => initial !== null) as string[]);
+                newOperatingInitials = await getOperatingInitials(user.firstName || '', user.lastName || '', takenInitials);
+                takenInitials.push(newOperatingInitials);
             }
 
             if (DEV_MODE) {
@@ -91,56 +129,21 @@ async function rosterUpdate() {
                     id: user.id
                 },
                 data: {
-                    controllerStatus: vatusaData.controllerStatus,
+                    controllerStatus: status.controllerStatus,
                     showWelcomeMessage: showWelcomeMessage,
-                    joinDate: vatusaData.joinDate,
+                    joinDate: status.joinDate,
                     operatingInitials: newOperatingInitials,
                     roles: {
-                        set: vatusaData.roles,
+                        set: status.roles,
                     },
                     staffPositions: {
-                        set: vatusaData.staffPositions,
+                        set: status.staffPositions,
                     },
                 },
             });
 
-            if (user.rating > 1) {
-                const autoAssignCerts = await prisma.certificationType.findMany({
-                    where: {
-                        autoAssignUnrestricted: true,
-                    },
-                });
-
-                for (const certificationType of autoAssignCerts) {
-
-                    const existingCertification = await prisma.certification.findFirst({
-                        where: {
-                            userId: user.id,
-                            certificationTypeId: certificationType.id,
-                        },
-                    });
-
-                    if (existingCertification && existingCertification?.certificationOption !== 'NONE') {
-                        continue;
-                    }
-
-                    await prisma.certification.upsert({
-                        where: {
-                            certificationTypeId_userId: {
-                                userId: user.id,
-                                certificationTypeId: certificationType.id,
-                            },
-                        },
-                        create: {
-                            userId: user.id,
-                            certificationTypeId: certificationType.id,
-                            certificationOption: 'UNRESTRICTED',
-                        },
-                        update: {
-                            certificationOption: 'UNRESTRICTED',
-                        },
-                    });
-                }
+            if (user.rating > 1 && autoAssignCerts.length > 0) {
+                await assignUnrestrictedCertifications(user.id, autoAssignCerts.map((certificationType) => certificationType.id));
             }
         }
 
@@ -148,7 +151,12 @@ async function rosterUpdate() {
 
         await updateProgressionCompletions(user as User);
 
-        await refreshAccountData(user as User, true);
+        if (!isRecentlyRefreshed(user)) {
+            account ??= await getController(user.cid);
+            if (account) {
+                await saveAccountData(user.id, account);
+            }
+        }
 
         controllerCount++;
         console.log(`ROSTER SYNC: ${controllerCount}/${users.length}`);
@@ -156,7 +164,46 @@ async function rosterUpdate() {
 
     await updateSyncTime({roster: new Date()});
 
-    return Response.json({ok: true,});
+    revalidatePath('/', 'layout');
+}
+
+// certification types marked to auto assign become unrestricted, unless the controller already holds them
+const assignUnrestrictedCertifications = async (userId: string, certificationTypeIds: string[]) => {
+    const held = await prisma.certification.findMany({
+        where: {
+            userId,
+            certificationTypeId: {
+                in: certificationTypeIds,
+            },
+            certificationOption: {
+                not: 'NONE',
+            },
+        },
+        select: {
+            certificationTypeId: true,
+        },
+    });
+
+    const missing = certificationTypeIds.filter((id) => !held.some((certification) => certification.certificationTypeId === id));
+
+    if (missing.length === 0) return;
+
+    await prisma.$transaction(missing.map((certificationTypeId) => prisma.certification.upsert({
+        where: {
+            certificationTypeId_userId: {
+                userId,
+                certificationTypeId,
+            },
+        },
+        create: {
+            userId,
+            certificationTypeId,
+            certificationOption: 'UNRESTRICTED',
+        },
+        update: {
+            certificationOption: 'UNRESTRICTED',
+        },
+    })));
 }
 
 const updateProgressionAssignments = async (user: User) => {

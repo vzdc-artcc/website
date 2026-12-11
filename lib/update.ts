@@ -1,16 +1,31 @@
-import {getServerSession} from "next-auth";
-import {authOptions} from "@/auth/auth";
+import 'server-only';
+
 import {NextRequest} from "next/server";
+import {timingSafeEqual} from "crypto";
+import {getSession} from "@/lib/permissions";
 
 const {UPDATER_KEY} = process.env;
 
+const isUpdaterKey = (apiKey: string | null) => {
+    if (!apiKey || !UPDATER_KEY) return false;
+
+    const given = Buffer.from(apiKey);
+    const expected = Buffer.from(UPDATER_KEY);
+
+    return given.length === expected.length && timingSafeEqual(given, expected);
+}
+
+// the updater sends its key; a logged in webmaster can also run an update by hand
 export const verifyUpdaterKey = async (req: NextRequest) => {
     const apiKey = req.headers.get('API-Key');
 
-    const session = await getServerSession(authOptions);
-    const isWm = session?.user.staffPositions.includes('WM');
+    if (isUpdaterKey(apiKey)) {
+        return true;
+    }
 
-    if (isWm || apiKey === UPDATER_KEY) {
+    const session = await getSession();
+
+    if (session?.user.staffPositions.includes('WM')) {
         return true;
     }
 

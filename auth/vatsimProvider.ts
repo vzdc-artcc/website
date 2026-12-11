@@ -58,7 +58,7 @@ export default function VatsimProvider(clientId?: string, clientSecret?: string)
     } satisfies OAuthConfig<any>;
 }
 
-export const getVatusaData = async (data: Profile | User, allUsers?: User[]): Promise<{
+export const getVatusaData = async (data: Profile | User): Promise<{
     controllerStatus: ControllerStatus,
     roles: Role[],
     staffPositions: StaffPosition[],
@@ -68,63 +68,101 @@ export const getVatusaData = async (data: Profile | User, allUsers?: User[]): Pr
 
     let operatingInitials;
     if ('personal' in data && 'name_first' in data.personal && 'name_last' in data.personal) {
-        const users = allUsers || (await prisma.user.findMany());
-        const otherInitials = users.filter((user) => user.cid !== data.cid).map(user => user.operatingInitials).filter(initial => initial !== null) as string[];
+        const otherInitials = (await prisma.user.findMany({
+            where: {
+                cid: {
+                    not: data.cid,
+                },
+                operatingInitials: {
+                    not: null,
+                },
+            },
+            select: {
+                operatingInitials: true,
+            },
+        })).map((user) => user.operatingInitials as string);
         operatingInitials = await getOperatingInitials(data.personal.name_first, data.personal.name_last, otherInitials);
     }
 
+    const {status} = await getVatusaAccount(data.cid);
+
+    return {
+        ...status,
+        operatingInitials: status.controllerStatus === "NONE" ? undefined : operatingInitials,
+    };
+}
+
+type VatusaUser = {
+    cid: number,
+    fname: string,
+    lname: string,
+    email: string,
+    rating: number,
+    facility: string,
+    facility_join: Date,
+    roles: {
+        facility: string,
+        role: string,
+    }[],
+    visiting_facilities: {
+        facility: string,
+        created_at: Date,
+    }[],
+};
+
+// one VATUSA request gives a controller's roster status and their account details (none in development)
+export const getVatusaAccount = async (cid: string): Promise<{
+    status: {
+        controllerStatus: ControllerStatus,
+        roles: Role[],
+        staffPositions: StaffPosition[],
+        joinDate: Date,
+    },
+    account?: Pick<VatusaUser, 'fname' | 'lname' | 'email' | 'rating'>,
+}> => {
     if (DEV_MODE) {
         return {
-            controllerStatus: "HOME",
-            roles: [
-                "CONTROLLER", "EVENT_STAFF", "MENTOR", "INSTRUCTOR", "STAFF",
-            ],
-            staffPositions: [
-                "ATM"
-            ],
-            joinDate: new Date(),
-            operatingInitials,
+            status: {
+                controllerStatus: "HOME",
+                roles: [
+                    "CONTROLLER", "EVENT_STAFF", "MENTOR", "INSTRUCTOR", "STAFF",
+                ],
+                staffPositions: [
+                    "ATM"
+                ],
+                joinDate: new Date(),
+            },
         };
     }
 
-    const res = await fetch(`https://api.vatusa.net/v2/user/${data.cid}?apikey=${VATUSA_API_KEY}`, {
-        next: {
-            revalidate: 0,
-        }
+    const res = await fetch(`https://api.vatusa.net/v2/user/${cid}?apikey=${VATUSA_API_KEY}`, {
+        cache: 'no-store',
     });
-
-    const userData = await res.json();
-    const controller = userData.data as {
-        cid: number,
-        facility: string,
-        facility_join: Date,
-        roles: {
-            facility: string,
-            role: string,
-        }[],
-        visiting_facilities: {
-            facility: string,
-            created_at: Date,
-        }[],
-    };
 
     if (!res.ok) {
         throw new Error('Failed to fetch VATUSA data');
     }
+
+    const controller = (await res.json()).data as VatusaUser;
+
     const controllerRoles = controller.roles.filter(r => r.facility === VATUSA_FACILITY).map(r => r.role);
 
     const visitingFacilityEntry = controller.visiting_facilities.find(vf => vf.facility === VATUSA_FACILITY);
 
     const controllerStatus: ControllerStatus = controller.facility === VATUSA_FACILITY ? "HOME" : visitingFacilityEntry ? "VISITOR" : "NONE";
 
-    if (controllerStatus === "NONE") {
-        operatingInitials = undefined;
-    }
-
     return {
-        controllerStatus,
-        joinDate: controllerStatus === "HOME" ? controller.facility_join : visitingFacilityEntry ? visitingFacilityEntry?.created_at : new Date(),
-        operatingInitials, ...getRolesAndStaffPositions(controllerRoles)
+        status: {
+            controllerStatus,
+            joinDate: controllerStatus === "HOME" ? controller.facility_join : visitingFacilityEntry ? visitingFacilityEntry?.created_at : new Date(),
+            ...getRolesAndStaffPositions(controllerRoles),
+        },
+        account: {
+            fname: controller.fname,
+            lname: controller.lname,
+            email: controller.email,
+            rating: controller.rating,
+        },
     };
 }
 

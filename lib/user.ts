@@ -6,17 +6,12 @@ import {Prisma} from "@/generated/prisma/client";
 import {revalidatePath} from "next/cache";
 import {getController} from "@/actions/vatusa/controller";
 
-// this is also used by the roster updater (no session), so it cannot be a server action.
+// accounts are refreshed at most once every 5 minutes
+export const isRecentlyRefreshed = (user: { updatedAt?: Date | null, }) =>
+    !!user.updatedAt && new Date().getTime() - new Date(user.updatedAt).getTime() < 300000;
 
-export const refreshAccountData = async (user: User, silent?: boolean,) => {
-
-    if (user.updatedAt && new Date().getTime() - new Date(user.updatedAt).getTime() < 300000) {
-        if (silent) return;
-        return 'Please wait at least 5 minutes before refreshing your account information.';
-    }
-
-    const controller = await getController(user.cid);
-    if (!controller) return;
+// writes the name, email and rating VATUSA has for a user
+export const saveAccountData = async (userId: string, controller: { fname: string, lname: string, email: string, rating: number, }) => {
     await prisma.user.update({
         data: {
             rating: controller.rating,
@@ -27,9 +22,21 @@ export const refreshAccountData = async (user: User, silent?: boolean,) => {
             updatedAt: new Date(),
         },
         where: {
-            id: user.id,
+            id: userId,
         }
     });
+}
+
+export const refreshAccountData = async (user: User, silent?: boolean,) => {
+
+    if (isRecentlyRefreshed(user)) {
+        if (silent) return;
+        return 'Please wait at least 5 minutes before refreshing your account information.';
+    }
+
+    const controller = await getController(user.cid);
+    if (!controller) return;
+    await saveAccountData(user.id, controller);
 
     revalidatePath('/', "layout");
 }
