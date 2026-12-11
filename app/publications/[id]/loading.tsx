@@ -1,10 +1,13 @@
 import React from 'react';
-import {CircularProgress} from "@mui/material";
+import {Card, CardContent, Skeleton, Typography} from "@mui/material";
 
-function Loading() {
+export default function Loading() {
     return (
-        <CircularProgress/>
+        <Card>
+            <CardContent>
+                <Typography variant="h4" sx={{mb: 1,}}><Skeleton width="40%"/></Typography>
+                <Skeleton variant="rectangular" height="100vh"/>
+            </CardContent>
+        </Card>
     );
 }
-
-export default Loading;

@@ -1,10 +1,8 @@
 import React from 'react';
-import {CircularProgress} from "@mui/material";
+import DetailCardSkeleton from "@/components/Loading/DetailCardSkeleton";
 
-function Loading() {
+export default function Loading() {
     return (
-        <CircularProgress/>
+        <DetailCardSkeleton title="Visitor Application" fields={6} formFields={1}/>
     );
 }
-
-export default Loading;

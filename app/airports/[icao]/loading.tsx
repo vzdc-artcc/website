@@ -1,8 +1,8 @@
 import React from 'react';
-import {Skeleton} from "@mui/material";
+import CardSkeleton from "@/components/Loading/CardSkeleton";
 
 export default function Loading() {
     return (
-        <Skeleton variant="rectangular" height={600}/>
+        <CardSkeleton height={600}/>
     );
 }

@@ -1,8 +1,8 @@
 import React from 'react';
-import {CircularProgress} from "@mui/material";
+import TableSkeleton from "@/components/Loading/TableSkeleton";
 
 export default function Loading() {
     return (
-        <CircularProgress/>
+        <TableSkeleton rows={15} columns={8}/>
     );
 }

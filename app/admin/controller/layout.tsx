@@ -1,26 +1,11 @@
 import React from 'react';
 import {Box, Card, CardContent, Stack, Typography} from "@mui/material";
-import CidForm from "@/components/Form/CidForm";
-import prisma from "@/lib/db";
-import {User} from "next-auth";
+import RosteredCidForm from "@/components/Form/RosteredCidForm";
 import {isStaff, verifyPagePermission} from "@/lib/permissions";
 
 export default async function Layout({children}: { children: React.ReactNode, }) {
     await verifyPagePermission(isStaff);
 
-    const controllers = await prisma.user.findMany({
-        select: {
-            id: true,
-            cid: true,
-            firstName: true,
-            lastName: true,
-        },
-        where: {
-            controllerStatus: {
-                not: 'NONE',
-            },
-        },
-    });
 
     return (
         <Stack direction="column" spacing={2}>
@@ -28,7 +13,7 @@ export default async function Layout({children}: { children: React.ReactNode, })
                 <CardContent>
                     <Typography variant="h5">Controller Management</Typography>
                     <Box sx={{my: 2,}}>
-                        <CidForm basePath="/admin/controller" controllers={controllers as User[]}/>
+                        <RosteredCidForm basePath="/admin/controller"/>
                     </Box>
                 </CardContent>
             </Card>
