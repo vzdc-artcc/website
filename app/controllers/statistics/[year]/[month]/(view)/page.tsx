@@ -2,7 +2,7 @@ import React from 'react';
 import {getMonth, isValidStatisticsMonth, isValidStatisticsYear} from "@/lib/date";
 import {Card, CardContent, Grid, Typography} from "@mui/material";
 import StatisticsTable from "@/components/Statistics/StatisticsTable";
-import {getControllerHours, getFacilityHours, toControllerLog} from "@/lib/hours";
+import {addFacilityHours, getMonthControllerHours, toControllerLog} from "@/lib/hours";
 import FacilityHoursCards from "@/components/Statistics/FacilityHoursCards";
 import TopControllerCards from "@/components/Statistics/TopControllerCards";
 
@@ -23,12 +23,8 @@ export default async function Page(props: { params: Promise<{ year: string, mont
         );
     }
 
-    const where = {year: Number(year), month: Number(month)};
-
-    const [totalHours, controllers] = await Promise.all([
-        getFacilityHours(where),
-        getControllerHours(where),
-    ]);
+    const controllers = await getMonthControllerHours(Number(year), Number(month));
+    const totalHours = addFacilityHours(controllers.map((controller) => controller.hours));
 
     return (
         <Grid container columns={30} spacing={2}>
