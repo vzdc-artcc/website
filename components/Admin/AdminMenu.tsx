@@ -1,4 +1,4 @@
-import React, {cache} from 'react';
+import React from 'react';
 import {ListItemIcon, ListItemText} from "@mui/material";
 import {
     AccessTime,
@@ -20,38 +20,13 @@ import {
     Task,
     ViewCompact
 } from "@mui/icons-material";
-import prisma from "@/lib/db";
 import MenuWrapper from './MenuWrapper';
 import AdminListItemButton from "@/components/Admin/AdminListItemButton";
 import MenuBadge from "@/components/Admin/MenuBadge";
 import StaffPositionName from "@/components/Admin/StaffPositionName";
+import {getOpenIncidents, getPendingFeedback, getPendingLoas, getPendingVisitorApplications} from "@/lib/pendingTasks";
 
-// the admin layout renders the menu twice (drawer and permanent sidebar), so each count is loaded once per request.
-// the links do not wait for them: each badge and the ATM and DATM names stream in on their own.
-const getPendingVisitorApplications = cache(() => prisma.visitorApplication.count({
-    where: {
-        status: "PENDING",
-    },
-}));
-
-const getPendingFeedback = cache(() => prisma.feedback.count({
-    where: {
-        status: "PENDING",
-    },
-}));
-
-const getOpenIncidents = cache(() => prisma.incidentReport.count({
-    where: {
-        closed: false,
-    },
-}));
-
-const getPendingLoas = cache(() => prisma.lOA.count({
-    where: {
-        status: "PENDING",
-    },
-}));
-
+// the links do not wait for the counts: each badge and the ATM and DATM names stream in on their own.
 export default function AdminMenu() {
     return (
         <MenuWrapper
