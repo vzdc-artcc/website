@@ -1,8 +1,15 @@
 import React from 'react';
-import prisma from "@/lib/db";
 import {Alert, Skeleton} from "@mui/material";
 import {getSession, isSeniorStaff} from "@/lib/permissions";
 import StaffTasksSidebarWrapper from "@/components/Admin/StaffTasksSidebarWrapper";
+import {
+    getOpenIncidents,
+    getPendingFeedback,
+    getPendingLoas,
+    getPendingVisitorApplications,
+    getTrainerReleaseRequests,
+    getUnassignedOtsRecommendations,
+} from "@/lib/pendingTasks";
 
 export default async function StaffTasksAlert() {
 
@@ -20,32 +27,12 @@ export default async function StaffTasksAlert() {
         trainingReleaseRequests,
         pendingOtsRecs,
     ] = await Promise.all([
-        prisma.visitorApplication.count({
-            where: {
-                status: "PENDING",
-            },
-        }),
-        prisma.feedback.count({
-            where: {
-                status: "PENDING",
-            },
-        }),
-        prisma.incidentReport.count({
-            where: {
-                closed: false,
-            },
-        }),
-        prisma.lOA.count({
-            where: {
-                status: "PENDING",
-            },
-        }),
-        prisma.trainerReleaseRequest.count(),
-        prisma.otsRecommendation.count({
-            where: {
-                assignedInstructorId: null,
-            },
-        }),
+        getPendingVisitorApplications(),
+        getPendingFeedback(),
+        getOpenIncidents(),
+        getPendingLoas(),
+        getTrainerReleaseRequests(),
+        getUnassignedOtsRecommendations(),
     ]);
 
     const pendingAdminTasks = pendingVisitorApplications + pendingFeedback + activeIncidentReports + pendingLoas;

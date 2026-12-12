@@ -2,6 +2,7 @@ import 'server-only';
 
 import prisma from "@/lib/db";
 import { randomBytes } from "crypto";
+import { requestTimeout } from "@/lib/timeout";
 
 const DISCORD_AUTHORIZE = "https://discord.com/oauth2/authorize";
 const DISCORD_TOKEN = "https://discord.com/api/oauth2/token";
@@ -39,6 +40,7 @@ async function exchangeCodeForToken(code: string) {
     });
 
     const r = await fetch(DISCORD_TOKEN, {
+        signal: requestTimeout(),
         method: "POST",
         headers: { "Content-Type": "application/x-www-form-urlencoded" },
         body: body.toString(),
@@ -50,6 +52,7 @@ async function exchangeCodeForToken(code: string) {
 
 async function fetchDiscordUser(accessToken: string) {
     const r = await fetch(DISCORD_API_ME, {
+        signal: requestTimeout(),
         headers: { Authorization: `Bearer ${accessToken}` },
     });
     if (!r.ok) throw new Error("failed fetching discord user");

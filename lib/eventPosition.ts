@@ -63,7 +63,15 @@ export const getEventControllerInfo = async (userIds: string[]) => {
         return {certifications: {}, lastControlled: {}};
     }
 
-    const [certifications, lastPositions] = await Promise.all([
+    const lastPositionWhere = {
+        userId: {in: userIds},
+        published: true,
+        event: {archived: {not: null}},
+    };
+
+    // prisma applies distinct after loading every row, so the database finds each controller's latest position instead
+    // (by its requested start, which falls inside its event) and only those rows are loaded
+    const [certifications, latest] = await Promise.all([
         prisma.certification.findMany({
             where: {
                 userId: {in: userIds},
@@ -82,29 +90,40 @@ export const getEventControllerInfo = async (userIds: string[]) => {
             },
             orderBy: {certificationTypeId: 'asc'},
         }),
-        prisma.eventPosition.findMany({
-            where: {
-                userId: {in: userIds},
-                published: true,
-                event: {archived: {not: null}},
-            },
-            distinct: ['userId'],
-            orderBy: [{event: {start: 'desc'}}],
-            select: {
-                id: true,
-                userId: true,
-                finalPosition: true,
-                requestedPosition: true,
-                event: {
-                    select: {
-                        id: true,
-                        name: true,
-                        start: true,
-                    },
-                },
+        prisma.eventPosition.groupBy({
+            by: ['userId'],
+            where: lastPositionWhere,
+            _max: {
+                requestedStartTime: true,
             },
         }),
     ]);
+
+    const latestPositions = latest.length === 0 ? [] : await prisma.eventPosition.findMany({
+        where: {
+            ...lastPositionWhere,
+            OR: latest.map((position) => ({
+                userId: position.userId,
+                requestedStartTime: position._max.requestedStartTime!,
+            })),
+        },
+        select: {
+            id: true,
+            userId: true,
+            finalPosition: true,
+            requestedPosition: true,
+            event: {
+                select: {
+                    id: true,
+                    name: true,
+                    start: true,
+                },
+            },
+        },
+    });
+
+    // two positions with the same start count once
+    const lastPositions = [...new Map(latestPositions.map((position) => [position.userId, position])).values()];
 
     return {
         certifications: Object.groupBy(certifications, (certification) => certification.userId),

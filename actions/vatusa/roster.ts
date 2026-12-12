@@ -2,6 +2,7 @@ import 'server-only';
 
 import {VATUSA_API, VATUSA_API_KEY, VATUSA_FACILITY} from "@/actions/vatusa/config";
 import {User} from "next-auth";
+import {requestTimeout} from "@/lib/timeout";
 
 export const removeVatusaController = async (staffUser: User, cid: string, visitor?: boolean) => {
 
@@ -18,6 +19,7 @@ export const removeVatusaController = async (staffUser: User, cid: string, visit
     }
 
     const res = await fetch(`${VATUSA_API}/facility/${VATUSA_FACILITY}/roster/${visitor ? 'manageVisitor/' : ''}${cid}?apikey=${VATUSA_API_KEY}`, {
+        signal: requestTimeout(),
         method: 'DELETE',
         headers: {
             'Content-Type': 'application/x-www-form-urlencoded',
@@ -32,6 +34,7 @@ export const removeVatusaController = async (staffUser: User, cid: string, visit
 
 export const addVatusaVisitor = async (cid: string) => {
     const res = await fetch(`${VATUSA_API}/facility/${VATUSA_FACILITY}/roster/manageVisitor/${cid}?apikey=${VATUSA_API_KEY}`, {
+        signal: requestTimeout(),
         method: 'POST',
     });
 

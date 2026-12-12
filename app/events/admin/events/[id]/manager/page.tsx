@@ -30,17 +30,13 @@ const getUsers = cache(getRosteredUserOptions);
 async function ManagerOpsPlanForm({event, currentUser}: { event: Event, currentUser: CurrentUser, }) {
     const users = await getUsers();
 
-    return <Suspense fallback={<FormSkeleton fields={4}/>}>
-                        <ManagerOpsPlanForm event={event} currentUser={currentUser} />
-                    </Suspense>;
+    return <OpsPlanForm event={event} admin currentUser={currentUser} allUsers={users} />;
 }
 
 async function ManagerPositionRequestForm({event, currentUser}: { event: Event, currentUser: CurrentUser, }) {
     const users = await getUsers();
 
-    return <Suspense fallback={<FormSkeleton fields={4}/>}>
-                        <ManagerPositionRequestForm event={event} currentUser={currentUser} />
-                    </Suspense>;
+    return <EventPositionRequestForm event={event} admin currentUser={currentUser} allUsers={users} />;
 }
 
 async function ManagerPositionsTable({event}: { event: Event, }) {

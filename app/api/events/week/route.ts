@@ -2,6 +2,7 @@ import prisma from "@/lib/db";
 import {verifyUpdaterKey} from "@/lib/update";
 import {NextRequest} from "next/server";
 import {getFileUrl} from "@/lib/files";
+import {updaterTimeout} from "@/lib/timeout";
 
 const BOT_API_BASE_URL = process.env.BOT_API_BASE_URL || 'http://localhost:5500';
 const BOT_API_SECRET_KEY = process.env.BOT_API_SECRET_KEY || '1234';
@@ -33,6 +34,7 @@ export async function GET(req: NextRequest) {
     });
 
     const res = await fetch(`${BOT_API_BASE_URL}/weekly_event_reminder`, {
+        signal: updaterTimeout(),
         method: 'POST',
         headers: {
             'Content-Type': 'application/json',

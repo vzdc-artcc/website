@@ -16,6 +16,7 @@ import {isTaOrAtaOrWm, isTrainingStaff, verifyPermission} from "@/lib/permission
 import {after} from "next/server";
 import {stringFilter, userSearchWhere} from "@/lib/dataGrid";
 import {lastTrainingSessionArgs, trainingUserChipSelect} from "@/lib/training";
+import {requestTimeout} from "@/lib/timeout";
 
 const BOT_API_BASE_URL = process.env.BOT_API_BASE_URL || 'http://localhost:5500';
 const BOT_API_SECRET_KEY = process.env.BOT_API_SECRET_KEY || '1234';
@@ -66,6 +67,7 @@ export const createDiscordTrainingChannel = async (assignmentId: string) => {
 
     try {
         const res = await fetch(`${BOT_API_BASE_URL}/create_training_channel`, {
+            signal: requestTimeout(),
             method: 'POST',
             headers: {
                 'Content-Type': 'application/json',

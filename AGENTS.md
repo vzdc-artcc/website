@@ -16,7 +16,7 @@ Primary author: Aneesh Reddy (~50% of commits). Other contributors include Harry
 |---|---|
 | Framework | Next.js 16 App Router, React 19, **React Compiler enabled** (`next.config.ts: reactCompiler: true`), `output: 'standalone'` |
 | Language | TypeScript `strict`, path alias `@/*` → repo root |
-| DB / ORM | PostgreSQL + Prisma 7 (`prisma-client` generator, output `generated/prisma`, driver adapter `@prisma/adapter-pg`), singleton in `lib/db.ts` |
+| DB / ORM | PostgreSQL + Prisma 7 (`prisma-client` generator, output `generated/prisma`, driver adapter `@prisma/adapter-pg`). `lib/db.ts` keeps one client per process on `globalThis` (the server bundles load the module more than once) with a pool capped by `DATABASE_POOL_MAX` (default 4), a 10 s wait for a connection and a 30 s statement timeout |
 | Auth | NextAuth **v4** with a custom VATSIM OAuth provider (`auth/vatsimProvider.ts`), Prisma adapter, **database sessions** (the default when an adapter is set) |
 | UI | MUI v9 (+ x-data-grid, x-date-pickers, x-charts), Emotion, `sx` styling only, plus ag-charts and FullCalendar. No Tailwind and no CSS modules. Theme in `theme/theme.ts` (CSS-variable light/dark schemes, primary `#500E0E`) |
 | Validation | Zod v4 (the `{error: ...}` param style) |
@@ -24,6 +24,7 @@ Primary author: Aneesh Reddy (~50% of commits). Other contributors include Harry
 | Files | UploadThing, server-side via `UTApi` inside server actions (server action body limit is 20 MB). Only the `key` is stored. Build the URL with `getFileUrl(key)` (`lib/files.ts`) |
 | External APIs | VATUSA v2 (roster, roles, solo certs, training records), VATSIM data feed (live controllers), VATSIM ATC Bookings API, Discord bot HTTP API, Discord OAuth, Google reCAPTCHA v3 |
 | Notifications | `react-toastify` |
+| Infrastructure | Lean: 3 Kubernetes nodes with 2 GB each, and Postgres runs **in the cluster** on the same nodes. Database connections and concurrent queries cost memory on those nodes, so keep the per-request query count low (§7.3) |
 | Deploy | Docker multi-stage → GHCR (`.github/workflows/docker-build-push.yml`) → DigitalOcean k8s `kubectl set image` on `master`. CI on PRs only runs `npm run build`. `docker-compose.yaml` has a separate `migrations_website` service (`prisma migrate deploy`) and a separate **`website_updater`** container that drives the cron endpoints |
 
 Scripts: `npm run dev` (turbopack), `npm run build` (runs `prisma generate` first), `npm run db:migrate|db:deploy|db:reset|studio` (these read `.env.local` through `dotenv-cli`). **There are no tests.** `npm run lint` calls `next lint`, which **Next 16 removed**, so the script is broken. The ESLint setup is also the legacy `.eslintrc.json`. Use `npm run build` to verify changes (it type-checks).
@@ -163,6 +164,7 @@ The `security-fixes` branch closed most of what used to be listed here. The rule
 
 ### 7.3 Performance
 
+0. **Memory is tight.** Production hung (Dec 2026) because an async component on the event manager rendered itself, so one page load grew the heap until the pod crashed. Look for that whenever you split a page into streamed components. The same release also ran more queries in parallel over an uncapped pool. A load test with 3 replicas showed 4 connections per pod serving more requests than 10, with less Postgres memory, so keep the cap. Parallel queries queue in the pool, but every query still costs the shared nodes memory. Share counts and lookups that several components need with a `cache()`d helper (`lib/pendingTasks.ts`, `StaffPositionName`). Never use Prisma `distinct` on a large table: Prisma 7 loads every matching row and dedupes in JS (use `groupBy` plus a lookup, as in `lib/eventPosition.ts`). Totals over whole tables are cached (`getAllTimeHours` uses `unstable_cache`). Every outside `fetch` passes `signal: requestTimeout()` or `updaterTimeout()` from `lib/timeout.ts`, so a stalled service cannot hold requests open.
 1. **Session lookups.** Read the session with `getSession()` (React `cache()`) or the session `verifyPermission`/`verifyPagePermission` returns, so a request loads it once. Only the newer-style Discord API routes still call `getServerSession(authOptions)`.
 2. **Over-fetching.** Load what a page renders: `select` names instead of `include: {user: true}`, `_count` instead of loading a relation to count it, and filtered relations (approved LOAs, unexpired solos) instead of filtering in JS. User lists for selectors come from `lib/user.ts`.
 3. **Aggregation.** Controller hours are summed in the database (`lib/hours.ts`: `getFacilityHours`, `getMonthHours`, `getAllTimeHours`, `getMonthLogs`, `getControllerHours`, all `aggregate`/`groupBy`). `actions/trainingStats.ts` `getAllTrainingHours` still loads the `start`/`end` of every session, since a duration sum needs raw SQL.

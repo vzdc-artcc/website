@@ -25,6 +25,7 @@ import MenuWrapper from './MenuWrapper';
 import AdminListItemButton from "@/components/Admin/AdminListItemButton";
 import MenuBadge from "@/components/Admin/MenuBadge";
 import StaffPositionName from "@/components/Admin/StaffPositionName";
+import {getTrainerReleaseRequests, getUnassignedOtsRecommendations} from "@/lib/pendingTasks";
 
 // the admin layout renders the menu twice (drawer and permanent sidebar), so each count is loaded once per request.
 // the links do not wait for them: each badge and the TA name stream in on their own.
@@ -32,14 +33,6 @@ const getSolos = cache(() => prisma.soloCertification.count());
 
 const getRequests = cache((controllerStatus: "HOME" | "VISITOR") => prisma.trainingAssignmentRequest.count({
     where: {student: {controllerStatus}},
-}));
-
-const getReleases = cache(() => prisma.trainerReleaseRequest.count());
-
-const getUnassignedOts = cache(() => prisma.otsRecommendation.count({
-    where: {
-        assignedInstructorId: null,
-    },
 }));
 
 export default function TrainingMenu() {
@@ -83,7 +76,7 @@ export default function TrainingMenu() {
             </AdminListItemButton>
             <AdminListItemButton href="/training/ots">
                 <ListItemIcon>
-                    <MenuBadge count={getUnassignedOts()}>
+                    <MenuBadge count={getUnassignedOtsRecommendations()}>
                         <BorderColor/>
                     </MenuBadge>
                 </ListItemIcon>
@@ -119,7 +112,7 @@ export default function TrainingMenu() {
             </AdminListItemButton>
             <AdminListItemButton href="/training/releases">
                 <ListItemIcon>
-                    <MenuBadge count={getReleases()}>
+                    <MenuBadge count={getTrainerReleaseRequests()}>
                         <Clear/>
                     </MenuBadge>
                 </ListItemIcon>

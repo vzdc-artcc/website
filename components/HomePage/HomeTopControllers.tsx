@@ -2,15 +2,12 @@ import React from 'react';
 import {Card, CardContent, IconButton, Stack, Tooltip, Typography} from "@mui/material";
 import Link from "next/link";
 import {StackedLineChart} from "@mui/icons-material";
-import {getControllerHours} from "@/lib/hours";
+import {getMonthControllerHours} from "@/lib/hours";
 
 export default async function HomeTopControllers() {
     const now = new Date();
 
-    const top3Controllers = await getControllerHours({
-        year: now.getUTCFullYear(),
-        month: now.getUTCMonth(),
-    }, 3);
+    const top3Controllers = await getMonthControllerHours(now.getUTCFullYear(), now.getUTCMonth(), 3);
 
     return (
         <Stack direction="column" spacing={1}>

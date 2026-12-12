@@ -10,8 +10,10 @@ import {
     atcBookingHeaders,
     fetchAtcBooking,
     fetchAtcBookings,
-    getAtcBookingError
+    getAtcBookingError,
+    NO_RESPONSE,
 } from "@/lib/atcBookingApi";
+import {requestTimeout} from "@/lib/timeout";
 
 // training bookings are made by the training staff for training appointments, every other booking must be your own
 const canModifyBooking = (user: User, booking: { cid: number, type?: string, }) => {
@@ -79,13 +81,18 @@ export const createOrUpdateAtcBooking = async (
     const {id, ...body} = booking;
 
     const res = await fetch(url, {
+        signal: requestTimeout(),
         method,
         headers: {
             ...atcBookingHeaders,
             'Content-Type': 'application/json',
         },
         body: JSON.stringify(body),
-    });
+    }).catch(() => null);
+
+    if (!res) {
+        return `Error ${isUpdate ? 'updating' : 'creating'} ATC booking: ${NO_RESPONSE}`;
+    }
 
     if (!res.ok) {
         if (res.status === 404) {
@@ -111,10 +118,11 @@ export const deleteAtcBooking = async (id: string): Promise<boolean> => {
     }
 
     const res = await fetch(`${ATC_BOOKING_API_URL}/${id}`, {
+        signal: requestTimeout(),
         method: 'DELETE',
         headers: atcBookingHeaders,
-    });
+    }).catch(() => null);
 
     revalidatePath('/profile/bookings');
-    return res.ok;
+    return !!res?.ok;
 }

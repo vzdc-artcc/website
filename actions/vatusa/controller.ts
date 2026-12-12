@@ -1,6 +1,7 @@
 import 'server-only';
 
 import {VATUSA_API, VATUSA_API_KEY} from "@/actions/vatusa/config";
+import {requestTimeout} from "@/lib/timeout";
 
 export const addVatusaSolo = async (cid: string, position: string, expires: Date) => {
 
@@ -22,6 +23,7 @@ export const addVatusaSolo = async (cid: string, position: string, expires: Date
     }
 
     const res = await fetch(`${VATUSA_API}/solo?apikey=${VATUSA_API_KEY}`, {
+        signal: requestTimeout(),
         method: 'POST',
         headers: {
             'Content-Type': 'application/x-www-form-urlencoded',
@@ -52,6 +54,7 @@ export const deleteVatusaSolo = async (cid: string, position: string) => {
     }
 
     const res = await fetch(`${VATUSA_API}/solo?apikey=${VATUSA_API_KEY}`, {
+        signal: requestTimeout(),
         method: 'DELETE',
         headers: {
             'Content-Type': 'application/x-www-form-urlencoded',
@@ -74,7 +77,7 @@ export const getController = async (cid: string): Promise<{
     rating: number,
     discord_id?: number,
 } | undefined> => {
-    const res = await fetch(`${VATUSA_API}/user/${cid}?apikey=${VATUSA_API_KEY}`);
+    const res = await fetch(`${VATUSA_API}/user/${cid}?apikey=${VATUSA_API_KEY}`, {signal: requestTimeout(),});
     const data = await res.json();
     if (data.data?.status === 'error') {
         return undefined;

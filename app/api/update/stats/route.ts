@@ -2,6 +2,7 @@ import prisma from "@/lib/db";
 import {claimSyncRun} from "@/actions/lib/sync";
 import {verifyUpdaterKey} from "@/lib/update";
 import {NextRequest} from "next/server";
+import {updaterTimeout} from "@/lib/timeout";
 
 export const dynamic = 'force-dynamic';
 
@@ -189,6 +190,7 @@ export async function GET(req: NextRequest) {
 
 const fetchVatsimControllerData = async () => {
     const res = await fetch('https://data.vatsim.net/v3/vatsim-data.json', {
+        signal: updaterTimeout(),
         cache: "no-store",
     });
 

@@ -5,6 +5,7 @@ import {getRating} from "@/lib/vatsim";
 import {getIconForCertificationOption} from "@/lib/certification";
 import {getChips} from "@/lib/staffPositions";
 import Link from "next/link";
+import {requestTimeout} from "@/lib/timeout";
 
 const VATUSA_FACILITY = process.env.VATUSA_FACILITY || 'ZDC';
 
@@ -24,12 +25,13 @@ type VatusaRosterMember = {
 // an empty roster when VATUSA cannot be reached, so the page still shows the website's users
 const fetchVatusaRoster = async (membership: string): Promise<VatusaRosterMember[]> => {
     const res = await fetch(`https://api.vatusa.net/v2/facility/${VATUSA_FACILITY}/roster/${membership}`, {
+        signal: requestTimeout(),
         next: {
             revalidate: 3600,
         }
-    });
+    }).catch(() => null);
 
-    if (!res.ok) {
+    if (!res?.ok) {
         return [];
     }
 
