@@ -4,6 +4,7 @@ import {after} from "next/server";
 import prisma from "@/lib/db";
 import {isEventStaff, isStaff, verifyPermission} from "@/lib/permissions";
 import {getFileUrl} from "@/lib/files";
+import {requestTimeout} from "@/lib/timeout";
 
 const BOT_API_BASE_URL = process.env.BOT_API_BASE_URL || 'http://localhost:5500';
 const BOT_API_SECRET_KEY = process.env.BOT_API_SECRET_KEY || '1234';
@@ -78,6 +79,7 @@ export async function sendAnnouncement(
 
     try {
         const response = await fetch(`${BOT_API_BASE_URL}/announcement`, {
+            signal: requestTimeout(),
             method: 'POST',
             headers: {
                 'Content-Type': 'application/json',
@@ -138,6 +140,7 @@ export const sendDiscordEventPositionData = async (eventId: string, ping: boolea
     });
 
     const res = await fetch(`${BOT_API_BASE_URL}/event_position_posting`, {
+        signal: requestTimeout(),
         method: 'POST',
         headers: {
             'X-API-Key': BOT_API_SECRET_KEY,
@@ -177,6 +180,7 @@ export const sendEventPromotionalMessage = async (title: string, body: string, b
 
     try {
         const res = await fetch(`${BOT_API_BASE_URL}/announcements`, {
+            signal: requestTimeout(),
             method: 'POST',
             headers: {
                 'X-API-Key': BOT_API_SECRET_KEY,

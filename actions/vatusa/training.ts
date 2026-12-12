@@ -1,6 +1,7 @@
 import 'server-only';
 
 import {VATUSA_API, VATUSA_API_KEY} from "@/actions/vatusa/config";
+import {requestTimeout} from "@/lib/timeout";
 
 export const createVatusaTrainingSession = async (location: number, studentCid: string, instructor_id: string,
                                                   session_date: Date, position: string, duration: string, notes: string, otsStatus: number) => {
@@ -28,6 +29,7 @@ export const createVatusaTrainingSession = async (location: number, studentCid: 
     }
 
     const res = await fetch(`${VATUSA_API}/user/${studentCid}/training/record?apikey=${VATUSA_API_KEY}`, {
+        signal: requestTimeout(),
         method: 'POST',
         headers: {
             'Content-Type': 'application/x-www-form-urlencoded',
@@ -64,6 +66,7 @@ export const editVatusaTrainingSession = async (instructor_id: string, session_d
     }
 
     const res = await fetch(`${VATUSA_API}/training/record/${id}?apikey=${VATUSA_API_KEY}`, {
+        signal: requestTimeout(),
         method: 'PUT',
         headers: {
             'Content-Type': 'application/x-www-form-urlencoded',
@@ -78,6 +81,7 @@ export const editVatusaTrainingSession = async (instructor_id: string, session_d
 
 export const deleteVatusaTrainingSession = async (id: string) => {
     const res = await fetch(`${VATUSA_API}/training/record/${id}?apikey=${VATUSA_API_KEY}`, {
+        signal: requestTimeout(),
         method: 'DELETE',
         headers: {
             'Content-Type': 'application/json',

@@ -3,6 +3,7 @@ import {ControllerStatus, Role, StaffPosition} from "@/generated/prisma/client";
 import prisma from "@/lib/db";
 import {getOperatingInitials} from "@/actions/lib/oi";
 import {OAuthConfig} from "next-auth/providers/oauth";
+import {requestTimeout} from "@/lib/timeout";
 
 // vatusa facility id from environment variables
 const VATUSA_FACILITY = process.env['VATUSA_FACILITY'];
@@ -136,6 +137,7 @@ export const getVatusaAccount = async (cid: string): Promise<{
     }
 
     const res = await fetch(`https://api.vatusa.net/v2/user/${cid}?apikey=${VATUSA_API_KEY}`, {
+        signal: requestTimeout(),
         cache: 'no-store',
     });
 

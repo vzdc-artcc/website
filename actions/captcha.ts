@@ -1,4 +1,5 @@
 import 'server-only';
+import {requestTimeout} from "@/lib/timeout";
 
 // the site key is read the same way as the client (inlined at build time), so the forms only need a token when they can get one
 const RECAPTCHA_KEY = process.env.NEXT_PUBLIC_GOOGLE_CAPTCHA_SITE_KEY || '';
@@ -16,6 +17,7 @@ export const validateCaptcha = async (token?: string) => {
     }
 
     const response = await fetch('https://www.google.com/recaptcha/api/siteverify', {
+        signal: requestTimeout(),
         method: 'POST',
         headers: {
             'Content-Type': 'application/x-www-form-urlencoded',
