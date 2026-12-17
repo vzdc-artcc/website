@@ -81,6 +81,10 @@ export const validateEventInput = (input: { [key: string]: unknown }): ZodErrorS
     };
 }
 
+// event times are whole minutes. the date pickers keep the seconds of the time the form was opened, so an event shown
+// as starting at 2320z could otherwise start at 23:20:53, and its splits with it
+export const toMinute = (date: Date) => new Date(Math.floor(date.getTime() / 60_000) * 60_000);
+
 // positions of a buffered event can start 2 hours before it and end 2 hours after it
 export const getPositionTimeBounds = (event: { start: Date, end: Date, enableBufferTimes: boolean, }) => {
     const buffer = event.enableBufferTimes ? 1000 * 60 * 60 * 2 : 0;

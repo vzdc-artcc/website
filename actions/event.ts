@@ -5,7 +5,7 @@ import {log} from "@/actions/lib/log";
 import {after} from "next/server";
 import {GridFilterItem, GridPaginationModel, GridSortModel} from "@mui/x-data-grid";
 import {EventType, Prisma} from "@/generated/prisma/client";
-import {eventZ} from "@/lib/event";
+import {eventZ, toMinute} from "@/lib/event";
 import {UTApi} from "uploadthing/server";
 import {revalidatePath} from "next/cache";
 import {sendEventPositionRemovalEmail} from "./mail/event";
@@ -79,8 +79,8 @@ export const upsertEvent = async (formData: FormData) => {
         id: formData.get('id'),
         name: formData.get('name'),
         host: formData.get('host'),
-        start: new Date(formData.get('start') as string),
-        end: new Date(formData.get('end') as string),
+        start: toMinute(new Date(formData.get('start') as string)),
+        end: toMinute(new Date(formData.get('end') as string)),
         type: formData.get('type'),
         enableBufferTimes: formData.get('enableBufferTimes') === 'true',
         description: formData.get('description'),
