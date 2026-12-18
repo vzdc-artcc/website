@@ -122,6 +122,8 @@ export default function EventSplitForm({event, splits, sources, sectors}: {
         return (
             <DateTimePicker
                 sx={{width: '100%',}}
+                // without it, an empty field takes what is picked as the browser's local time
+                timezone="UTC"
                 ampm={false}
                 label={label}
                 minDateTime={dayjs.utc(minStart)}
