@@ -1,6 +1,8 @@
 import ArchivedAlert from "@/components/EventManager/ArchivedAlert";
 import EventControls from "@/components/EventManager/EventControls";
 import EventPositionsTable from "@/components/EventManager/EventPositionsTable";
+import EventSplitAlert from "@/components/EventManager/EventSplitAlert";
+import EventSplitEditor from "@/components/EventManager/EventSplitEditor";
 import EventPresetSelector from "@/components/EventManager/EventPresetSelector";
 import HiddenAlert from "@/components/EventManager/HiddenAlert";
 import EventPositionRequestForm from "@/components/EventPosition/EventPositionRequestForm";
@@ -66,6 +68,9 @@ export default async function Page({params}: { params: Promise<{ id: string }> }
         <Stack spacing={2}>
             { event.archived && <ArchivedAlert /> }
             { event.hidden && !event.archived && <HiddenAlert /> }
+            <Suspense fallback={null}>
+                <EventSplitAlert event={event} />
+            </Suspense>
             <EventControls event={event} />
 
             <Accordion>
@@ -112,6 +117,17 @@ export default async function Page({params}: { params: Promise<{ id: string }> }
                 </AccordionSummary>
                 <AccordionDetails>
                     <OpsPlanFileForm eventId={event.id} />
+                </AccordionDetails>
+            </Accordion>
+
+            <Accordion>
+                <AccordionSummary expandIcon={<ExpandMore />}>
+                    <Typography variant="h6" gutterBottom>Sector Splits</Typography>
+                </AccordionSummary>
+                <AccordionDetails>
+                    <Suspense fallback={<FormSkeleton fields={4}/>}>
+                        <EventSplitEditor event={event} />
+                    </Suspense>
                 </AccordionDetails>
             </Accordion>
 

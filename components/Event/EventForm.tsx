@@ -48,8 +48,8 @@ export default function EventForm({ event }: { event?: Event, }) {
 
     const [name, setName] = useState<string>(event?.name || '');
     const [host, setHost] = useState<string>(event?.host || '');
-    const [start, setStart] = useState<Dayjs | null>(dayjs.utc(event?.start || new Date()));
-    const [end, setEnd] = useState<Dayjs | null>(dayjs.utc(event?.end || new Date()));
+    const [start, setStart] = useState<Dayjs | null>(dayjs.utc(event?.start || new Date()).startOf('minute'));
+    const [end, setEnd] = useState<Dayjs | null>(dayjs.utc(event?.end || new Date()).startOf('minute'));
     const [enableBufferTimes, setEnableBufferTimes] = useState<boolean>(!!event?.enableBufferTimes);
     const [type, setType] = useState<EventType | undefined>(event?.type);
     const [bannerUrl, setBannerUrl] = useState<string>('');

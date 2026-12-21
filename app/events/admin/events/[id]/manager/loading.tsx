@@ -3,7 +3,7 @@ import {Skeleton, Stack} from "@mui/material";
 import CardSkeleton from "@/components/Loading/CardSkeleton";
 import DataTablePageSkeleton from "@/components/Loading/DataTablePageSkeleton";
 
-const accordions = ['Preset Positions', 'OPS Plan', 'TMIs', 'OPS Plan Free Text', 'OPS Plan Files', 'Manually Assign Controller'];
+const accordions = ['Preset Positions', 'OPS Plan', 'TMIs', 'OPS Plan Free Text', 'OPS Plan Files', 'Sector Splits', 'Manually Assign Controller'];
 
 export default function Loading() {
     return (

@@ -719,6 +719,7 @@ model Event {
 
   positions       EventPosition[]
   presetPositions String[]
+  splits          EventSplit[]
 
   enableBufferTimes    Boolean       @default(false)
   featuredFieldConfigs Json?
@@ -775,6 +776,36 @@ model EventPosition {
   submittedAt DateTime @default(now())
 
   @@unique([eventId, userId])
+}
+
+// a controller's sectors during an event. other ARTCCs see them through /api/consolidations
+model EventSplit {
+  id String @id @default(cuid())
+
+  event   Event  @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  eventId String
+
+  // minutes after the start of the event, so that a split moves with its event. null is the start or end of the event
+  startOffset Int?
+  endOffset   Int?
+
+  sectors EventSplitSector[]
+
+  @@index([eventId])
+}
+
+model EventSplitSector {
+  id String @id @default(cuid())
+
+  split   EventSplit @relation(fields: [splitId], references: [id], onDelete: Cascade)
+  splitId String
+
+  // the id of the sector in the IDS. the name is only shown when the IDS does not have the sector anymore
+  sectorId String
+  name     String
+  primary  Boolean @default(false)
+
+  @@unique([splitId, sectorId])
 }
 
 model EventPositionPreset {
