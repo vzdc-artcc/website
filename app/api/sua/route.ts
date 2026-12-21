@@ -20,9 +20,12 @@ export async function GET() {
             },
         },
         where: {
+            // the blocks that have not ended yet, also those that started already, and start within 2 hours
             start: {
+                lte: new Date(Date.now() + 2 * 60 * 60 * 1000),
+            },
+            end: {
                 gte: new Date(),
-                lte: new Date(Date.now() + 2 * 60 * 60 * 1000), // 2 hours ago
             },
         },
         omit: {
