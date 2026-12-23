@@ -1,0 +1,41 @@
+# Applies pending database migrations. .github/scripts/run-migrations.sh creates one of these per deploy,
+# before the website Deployment gets the new image. Use "kubectl create", because generateName does not work with "apply".
+apiVersion: batch/v1
+kind: Job
+metadata:
+  generateName: website-migrate-
+  labels:
+    app: website-migrate
+spec:
+  # A failed migration needs a person to look at it, so it is never retried.
+  backoffLimit: 0
+  # Long enough to pull the image and not kill a slow migration halfway.
+  activeDeadlineSeconds: 600
+  # Finished Jobs and their logs are deleted after a day.
+  ttlSecondsAfterFinished: 86400
+  template:
+    metadata:
+      # Not "app: website", or the website Service would send traffic to this pod.
+      labels:
+        app: website-migrate
+    spec:
+      restartPolicy: Never
+      automountServiceAccountToken: false
+      containers:
+        - name: migrate
+          image: IMAGE_PLACEHOLDER
+          command: ["npx", "prisma", "migrate", "deploy"]
+          env:
+            - name: DATABASE_URL
+              value: postgres://$(POSTGRES_USER):$(POSTGRES_PASSWORD)@$(POSTGRES_HOST):$(POSTGRES_PORT)/$(DB_NAME)
+          envFrom:
+            - secretRef:
+                name: db-secret
+            - configMapRef:
+                name: website-config
+          resources:
+            requests:
+              # It peaks at about 155 MiB
+              memory: 192Mi
+            limits:
+              memory: 384Mi
