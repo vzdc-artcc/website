@@ -1,54 +1,46 @@
 FROM node:24-alpine AS base
-
-# Install dependencies only when needed
-FROM base AS deps
-
-# Check https://github.com/nodejs/docker-node/tree/b4117f9333da4138b03a546ec926ef50a31506c3#nodealpine to understand why libc6-compat might be needed.
-RUN apk add --no-cache libc6-compat
 WORKDIR /app
 
-COPY package.json yarn.lock* package-lock.json* pnpm-lock.yaml* .npmrc* ./
-RUN npm ci --legacy-peer-deps
+# Only the prisma CLI (and dotenv, which prisma.config.ts imports), for "npx prisma migrate deploy" at startup.
+# Everything else the server needs is already traced into .next/standalone. Installing with the full lockfile
+# next to a trimmed package.json keeps the locked versions and drops the packages nothing here depends on.
+FROM base AS prisma-cli
+COPY package.json package-lock.json ./
+RUN node -e 'const fs = require("fs"); const {dependencies: {prisma, dotenv}} = require("./package.json"); fs.writeFileSync("package.json", JSON.stringify({private: true, dependencies: {prisma, dotenv}}));' \
+    && npm install --omit=dev --legacy-peer-deps --no-audit --no-fund \
+    && npm cache clean --force
 
-# Rebuild the source code only when needed
+# Install and build in one stage, so node_modules is never copied between stages.
 FROM base AS builder
-WORKDIR /app
-COPY --from=deps /app/node_modules ./node_modules
+COPY package.json package-lock.json ./
+RUN npm ci --legacy-peer-deps --no-audit --no-fund
 COPY . .
-
-RUN npx prisma generate
-
+# The version shown in the footer. It changes on every commit, so it is set after the install to keep that layer cached.
+ARG APP_VERSION=""
+RUN if [ -n "$APP_VERSION" ]; then npm version "$APP_VERSION" --no-git-tag-version --allow-same-version; fi
 RUN npm run build
 
 # Production image, copy all the files and run next
 FROM base AS runner
-WORKDIR /app
 
 ENV NODE_ENV=production
+ENV PORT=3000
+ENV HOSTNAME="0.0.0.0"
 
-RUN addgroup --system --gid 1001 nodejs
-RUN adduser --system --uid 1001 nextjs
+RUN addgroup --system --gid 1001 nodejs && adduser --system --uid 1001 nextjs
 
-COPY --from=builder /app/public ./public
-
+# Ordered from least to most often changed, so a deploy only pulls the layers of the app itself.
+COPY --from=prisma-cli /app/node_modules ./node_modules
+COPY prisma.config.ts ./
+COPY prisma ./prisma
+COPY public ./public
 COPY --from=builder --chown=nextjs:nodejs /app/.next/standalone ./
 COPY --from=builder --chown=nextjs:nodejs /app/.next/static ./.next/static
-COPY --from=builder --chown=nextjs:nodejs /app/prisma ./prisma
-
-COPY --from=builder --chown=nextjs:nodejs /app/prisma.config.ts ./prisma.config.ts
-
-# Install production deps (incl. the prisma CLI and dotenv used by prisma.config.ts) from the lockfile,
-# so the image never resolves fresh versions from the registry at build time.
-COPY --from=builder /app/package.json /app/package-lock.json ./
-RUN npm ci --omit=dev --legacy-peer-deps
 
 USER nextjs
 
 EXPOSE 3000
 
-ENV PORT=3000
-
 # server.js is created by next build from the standalone output
 # https://nextjs.org/docs/pages/api-reference/config/next-config-js/output
-ENV HOSTNAME="0.0.0.0"
 CMD ["node", "server.js"]
