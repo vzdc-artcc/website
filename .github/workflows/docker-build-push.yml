@@ -6,6 +6,12 @@ on:
       - master
       - next
 
+# One run per branch at a time, so two quick merges cannot migrate or deploy out of order.
+# A running deploy is never cancelled, because that could stop it between the migrations and the rollout.
+concurrency:
+  group: deploy-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
   build-and-push:
     runs-on: ubuntu-latest
@@ -87,6 +93,13 @@ jobs:
           CLUSTER_ID: ${{ secrets.DO_CLUSTER_ID }}
         run: doctl kubernetes cluster kubeconfig save "$CLUSTER_ID" --set-current-context
           
+      # Stops the deploy if the migrations fail, so the old version keeps running
+      - name: Run database migrations (MASTER)
+        if: ${{ steps.extract_branch.outputs.branch == 'master' }}
+        env:
+          IMAGE_TAG: ghcr.io/${{ github.repository }}:master-${{ env.COMMIT_HASH }}
+        run: bash .github/scripts/run-migrations.sh "$IMAGE_TAG" default
+
       - name: Update Kubernetes Deployment (MASTER)
         if: ${{ steps.extract_branch.outputs.branch == 'master' }}
         env:

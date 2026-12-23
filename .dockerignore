@@ -4,6 +4,7 @@ docker-compose.yaml
 .git
 .github
 .idea
+k8s
 .next
 node_modules
 generated
