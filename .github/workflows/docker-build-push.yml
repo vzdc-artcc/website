@@ -15,7 +15,7 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v3
+        uses: actions/checkout@v7
 
       - name: Extract branch name
         shell: bash
@@ -39,7 +39,7 @@ jobs:
           done
 
       - name: Login to GCR
-        uses: docker/login-action@v2
+        uses: docker/login-action@v4
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
@@ -50,7 +50,6 @@ jobs:
           if [ -f "package.json" ]; then
             VERSION=v$(node -p "require('./package.json').version")-${{ steps.extract_branch.outputs.branch }}.${{ env.COMMIT_HASH }}
             echo "VERSION=${VERSION}" >> $GITHUB_ENV
-            npm version "${VERSION}" --no-git-tag-version --allow-same-version
           else
             echo "package.json not found!"
             exit 1
@@ -59,24 +58,29 @@ jobs:
       - name: Rename .env.public to .env
         run: mv .env.public .env
 
+      # The GitHub Actions cache below needs the buildx container driver
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4
+
       - name: Build and push Docker image
-        uses: docker/build-push-action@v4
+        uses: docker/build-push-action@v7
         with:
           context: .
           file: ./Dockerfile
           push: true
+          # Applied inside the Dockerfile after npm ci, so a new commit does not invalidate the dependency layers
+          build-args: |
+            APP_VERSION=${{ env.VERSION }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
           tags: |
             ghcr.io/${{ github.repository }}:${{ steps.extract_branch.outputs.branch }}-latest
             ghcr.io/${{ github.repository }}:${{ steps.extract_branch.outputs.branch }}-${{ env.COMMIT_HASH }}
 
       - name: Install doctl
-        run: |
-          curl -sL https://github.com/digitalocean/doctl/releases/download/v1.113.0/doctl-1.113.0-linux-amd64.tar.gz \
-          | tar -xzv
-          sudo mv doctl /usr/local/bin
-
-      - name: Authenticate with DigitalOcean
-        run: doctl auth init -t ${{ secrets.DO_PAT }}
+        uses: digitalocean/action-doctl@v2.5.2
+        with:
+          token: ${{ secrets.DO_PAT }}
 
       - name: Fetch kubeconfig for cluster
         env:
