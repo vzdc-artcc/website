@@ -3,7 +3,7 @@ import {Mjml, MjmlBody, MjmlColumn, MjmlSection, MjmlText} from "@faire/mjml-rea
 import EmailHead from "@/templates/Header/EmailHead";
 import EmailHeader from "@/templates/Header/EmailHeader";
 import EmailFooter from "@/templates/Footer/EmailFooter";
-import {User} from "next-auth";
+import {User} from "@/types/auth";
 
 function SingleRecipientEmailWrapper({recipient, headerText, children}: {
     recipient: User,

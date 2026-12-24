@@ -1,6 +1,6 @@
 import 'server-only';
 
-import {User} from "next-auth";
+import {User} from "@/types/auth";
 import prisma from "@/lib/db";
 import {Prisma} from "@/generated/prisma/client";
 import {revalidatePath} from "next/cache";

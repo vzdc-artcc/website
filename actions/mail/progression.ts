@@ -1,7 +1,7 @@
 import 'server-only';
 
 import {TrainingProgression} from "@/generated/prisma/client";
-import {User} from "next-auth";
+import {User} from "@/types/auth";
 import {progressionAssigned} from "@/templates/TrainingProgression/ProgressionAssigned";
 import {sendEmail} from "@/lib/email";
 import {progressionRemoved} from "@/templates/TrainingProgression/ProgressionRemoved";

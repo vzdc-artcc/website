@@ -1,5 +1,5 @@
 import {Event} from "@/generated/prisma/client";
-import {User} from "next-auth";
+import {User} from "@/types/auth";
 import {renderReactToMjml} from "@/actions/mjml";
 import SingleRecipientEmailWrapper from "@/templates/Wrapper/SingleRecipientEmailWrapper";
 

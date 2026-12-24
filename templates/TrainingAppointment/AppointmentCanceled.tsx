@@ -4,7 +4,7 @@ import SingleRecipientEmailWrapper from "@/templates/Wrapper/SingleRecipientEmai
 import {renderReactToMjml} from "@/actions/mjml";
 import {formatTimezoneDate} from "@/lib/date";
 import {getRating} from "@/lib/vatsim";
-import {User} from "next-auth";
+import {User} from "@/types/auth";
 
 export const appointmentCanceled = async (trainingAppointment: TrainingAppointment, student: User, trainer: User) => {
     return renderReactToMjml(

@@ -2,7 +2,7 @@
 
 import prisma from "@/lib/db";
 import {Event, EventPosition} from "@/generated/prisma/client";
-import {User} from "next-auth";
+import {User} from "@/types/auth";
 import {after} from "next/server";
 import {z} from "zod";
 import {log} from "@/actions/lib/log";

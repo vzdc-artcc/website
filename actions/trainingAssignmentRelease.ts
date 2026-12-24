@@ -1,7 +1,7 @@
 'use server';
 
 import prisma from "@/lib/db";
-import {User} from "next-auth";
+import {User} from "@/types/auth";
 import {log} from "@/actions/lib/log";
 import {revalidatePath} from "next/cache";
 import {GridFilterItem, GridPaginationModel, GridSortModel} from "@mui/x-data-grid";

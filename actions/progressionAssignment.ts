@@ -5,7 +5,7 @@ import {Prisma, TrainingProgression} from "@/generated/prisma/client";
 import prisma from "@/lib/db";
 import {log} from "@/actions/lib/log";
 import {revalidatePath} from "next/cache";
-import {User} from "next-auth";
+import {User} from "@/types/auth";
 import {sendProgressionAssignedEmail, sendProgressionRemovedEmail} from "@/actions/mail/progression";
 import {isStaff, isTrainingStaff, verifyPermission} from "@/lib/permissions";
 import {assignNextProgressionOrRemove, getProgressionStatus as getStatus} from "@/lib/progression";

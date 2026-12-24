@@ -1,6 +1,6 @@
 import prisma from "@/lib/db";
 import {getVatusaAccount} from "@/auth/vatsimProvider";
-import {User} from "next-auth";
+import {User} from "@/types/auth";
 import {isRecentlyRefreshed, saveAccountData} from "@/lib/user";
 import {updateSyncTime} from "@/actions/lib/sync";
 import {getOperatingInitials} from "@/actions/lib/oi";

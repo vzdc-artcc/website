@@ -1,6 +1,6 @@
 'use client';
 import React, {useEffect, useState} from 'react';
-import {User} from "next-auth";
+import {User} from "@/types/auth";
 import {
     Box,
     Button,

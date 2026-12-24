@@ -1,7 +1,7 @@
 import 'server-only';
 
 import {sendEmail} from "@/lib/email";
-import {User} from "next-auth";
+import {User} from "@/types/auth";
 import {incidentClosed} from "@/templates/Incident/IncidentClosed";
 
 export const sendIncidentReportClosedEmail = async (reporter: User, reportee: User) => {

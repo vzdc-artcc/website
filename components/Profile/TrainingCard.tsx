@@ -1,5 +1,5 @@
 import React, {Suspense} from 'react';
-import {User} from "next-auth";
+import {User} from "@/types/auth";
 import {Button, Card, CardContent, Stack, Typography} from "@mui/material";
 import TableSkeleton from "@/components/Loading/TableSkeleton";
 import prisma from "@/lib/db";

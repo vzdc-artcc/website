@@ -1,6 +1,6 @@
 import {renderReactToMjml} from "@/actions/mjml";
 import {TrainingAppointment} from "@/generated/prisma/client";
-import {User} from "next-auth";
+import {User} from "@/types/auth";
 import {formatTimezoneDate} from "@/lib/date";
 import MultipleRecipientsEmailWrapper from "@/templates/Wrapper/MultipleRecipientsEmailWrapper";
 

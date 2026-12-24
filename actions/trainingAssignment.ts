@@ -11,7 +11,7 @@ import {
     sendTrainingAssignmentUpdatedEmail,
     sendTrainingRequestFulfilledEmail
 } from "@/actions/mail/training";
-import {User} from "next-auth";
+import {User} from "@/types/auth";
 import {isTaOrAtaOrWm, isTrainingStaff, verifyPermission} from "@/lib/permissions";
 import {after} from "next/server";
 import {stringFilter, userSearchWhere} from "@/lib/dataGrid";

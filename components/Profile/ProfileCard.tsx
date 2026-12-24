@@ -1,7 +1,7 @@
 import React from 'react';
 import {Avatar, Box, Card, CardContent, Chip, Grid, IconButton, Stack, Tooltip, Typography} from "@mui/material";
 import {getRating} from "@/lib/vatsim";
-import {User} from "next-auth";
+import {User} from "@/types/auth";
 import {Edit} from "@mui/icons-material";
 import Link from "next/link";
 import {getChips} from "@/lib/staffPositions";

@@ -2,7 +2,7 @@
 
 import {z} from "zod";
 import prisma from "@/lib/db";
-import {User} from "next-auth";
+import {User} from "@/types/auth";
 import {log} from "@/actions/lib/log";
 import {revalidatePath} from "next/cache";
 import {after} from "next/server";

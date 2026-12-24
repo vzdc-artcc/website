@@ -15,7 +15,7 @@ import {
     MenuItem,
     Typography
 } from "@mui/material";
-import {User} from "next-auth";
+import {User} from "@/types/auth";
 import {
     AdminPanelSettings,
     CalendarMonth,

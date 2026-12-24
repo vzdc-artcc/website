@@ -1,5 +1,5 @@
 import 'server-only';
-import {User} from "next-auth";
+import {User} from "@/types/auth";
 import {SuaBlock} from "@/generated/prisma/client";
 import {sendEmail} from "@/lib/email";
 import {missionCreated} from "@/templates/SuaRequest/MissionCreated";

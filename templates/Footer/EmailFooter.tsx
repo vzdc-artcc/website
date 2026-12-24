@@ -1,5 +1,5 @@
 import React from 'react';
-import {User} from "next-auth";
+import {User} from "@/types/auth";
 import {MjmlColumn, MjmlImage, MjmlSection, MjmlText} from "@faire/mjml-react";
 
 function EmailFooter({recipient}: { recipient?: User }) {

@@ -9,7 +9,7 @@ import {eventZ, toMinute} from "@/lib/event";
 import {UTApi} from "uploadthing/server";
 import {revalidatePath} from "next/cache";
 import {sendEventPositionRemovalEmail} from "./mail/event";
-import {User} from "next-auth";
+import {User} from "@/types/auth";
 import {isEventStaff, verifyPermission} from "@/lib/permissions";
 import {sortOrderBy, stringFilter} from "@/lib/dataGrid";
 import {sendAllEmails} from "@/lib/email";

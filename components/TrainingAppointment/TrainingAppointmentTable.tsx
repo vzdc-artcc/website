@@ -7,7 +7,7 @@ import DataTable, {containsOnlyFilterOperator, equalsOnlyFilterOperator} from "@
 import {formatTimezoneDate} from "@/lib/date";
 import {fetchTrainingAppointments} from "@/actions/trainingAppointment";
 import TrainingAppointmentDeleteButton from "@/components/TrainingAppointment/TrainingAppointmentDeleteButton";
-import {User} from "next-auth";
+import {User} from "@/types/auth";
 import TrainingAppointmentInformationDialog
     from "@/components/TrainingAppointment/TrainingAppointmentInformationDialog";
 import {getLessonsDuration, TrainingAppointmentInformation} from "@/lib/training";
