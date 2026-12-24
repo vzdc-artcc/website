@@ -1,6 +1,6 @@
 'use client';
 import React, {useState} from 'react';
-import {signIn, signOut} from "next-auth/react";
+import {login, logout} from "@/lib/authClient";
 import {
     Box,
     Button,
@@ -86,10 +86,9 @@ export default function LoginButton({user, sidebar, sidebarButtonClicked, sideba
         setAccepted(false);
     };
 
-    const handleSignIn = () => {
-        signIn('vatsim', {
-            callbackUrl: pathname,
-        }).then();
+    const handleSignIn = async () => {
+        const error = await login(pathname === '/login-error' ? '/' : pathname);
+        if (error) toast(error, {type: 'error'});
     };
 
     const handleAdminLinkClick = (e: React.MouseEvent) => {
@@ -102,12 +101,10 @@ export default function LoginButton({user, sidebar, sidebarButtonClicked, sideba
         setDropdownAnchor(null);
     }
 
-    const logout = () => {
-        signOut({
-            callbackUrl: pathname,
-        }).then(() => {
-            closeDropdown();
-        });
+    const handleLogout = async () => {
+        const error = await logout(pathname);
+        if (error) toast(error, {type: 'error'});
+        closeDropdown();
     }
 
     const handleChange = () => {
@@ -159,7 +156,7 @@ export default function LoginButton({user, sidebar, sidebarButtonClicked, sideba
                     }}/>}
                     <NavSidebarButton icon={<Refresh/>} text="Refresh VATUSA Account Information"
                                       onClick={handleRefresh}/>
-                    <NavSidebarButton icon={<Logout/>} text="Logout" onClick={logout}/>
+                    <NavSidebarButton icon={<Logout/>} text="Logout" onClick={handleLogout}/>
                 </Box>
             </NavSidebar>}
             {!sidebar && <NavButton icon={null}
@@ -226,7 +223,7 @@ export default function LoginButton({user, sidebar, sidebarButtonClicked, sideba
                     </ListItemIcon>
                     <ListItemText>Refresh VATUSA Account Information</ListItemText>
                 </MenuItem>
-                <MenuItem onClick={logout}>
+                <MenuItem onClick={handleLogout}>
                     <ListItemIcon>
                         <Logout/>
                     </ListItemIcon>

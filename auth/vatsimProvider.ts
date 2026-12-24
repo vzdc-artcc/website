@@ -1,8 +1,8 @@
-import {Profile, User} from "@/types/auth";
+import {Profile} from "@/types/auth";
 import {ControllerStatus, Role, StaffPosition} from "@/generated/prisma/client";
 import prisma from "@/lib/db";
 import {getOperatingInitials} from "@/actions/lib/oi";
-import {OAuthConfig} from "next-auth/providers/oauth";
+import {GenericOAuthConfig} from "better-auth/plugins";
 import {requestTimeout} from "@/lib/timeout";
 
 // vatusa facility id from environment variables
@@ -16,80 +16,75 @@ const VATSIM_URL = process.env.DEV_MODE === "true" ? 'https://auth-dev.vatsim.ne
 // enables authentication with vatsim
 // needs a client and secret key to work correctly
 // https://www.vatsim.dev
-export default function VatsimProvider(clientId?: string, clientSecret?: string) {
-    return {
-        id: 'vatsim',
-        name: 'VATSIM',
-        type: 'oauth',
-        // when a user attempts to sign in, a link is generated with the following scopes.
-        // the url property is just the base url for all the other parameters to attach to
-        authorization: {
-            url: `${VATSIM_URL}/oauth/authorize`,
-            params: {scope: "email vatsim_details full_name"},
-        },
-        // after a user has logged in, a code is passed back to this app from VATSIM.
-        // using this code, an access token is fetched using the following url
-        // again, parameters are automatically added thanks to next-auth
-        token: {
-            url: `${VATSIM_URL}/oauth/token`,
-        },
-        // once the access token is obtained, it is used to fetched data about the user, such as cid, rating, name, etc..
-        userinfo: {
-            url: `${VATSIM_URL}/api/user`,
-        },
+export const vatsimProvider = () => ({
+    // VATSIM sends the user back to /api/auth/callback/<this id>, and it is stored with every account
+    providerId: 'vatsim',
+    clientId: process.env['VATSIM_CLIENT_ID'] || '',
+    clientSecret: process.env['VATSIM_CLIENT_SECRET'],
+    // when a user attempts to sign in, a link is generated with the following scopes.
+    authorizationUrl: `${VATSIM_URL}/oauth/authorize`,
+    scopes: ['email', 'vatsim_details', 'full_name'],
+    // after a user has logged in, a code is passed back to this app from VATSIM.
+    // using this code, an access token is fetched using the following url
+    tokenUrl: `${VATSIM_URL}/oauth/token`,
+    authentication: 'basic',
+    pkce: false,
+    // once the access token is obtained, it is used to fetch data about the user, such as cid, rating, name, etc..
+    getUserInfo: async ({accessToken}) => {
+        const res = await fetch(`${VATSIM_URL}/api/user`, {
+            headers: {Authorization: `Bearer ${accessToken}`, Accept: 'application/json'},
+            signal: requestTimeout(),
+            cache: 'no-store',
+        });
 
-        // user is transformed into a different format than what VATSIM provides before being saved in the database and logged in
-        profile: async ({data}: { data: Profile }) => {
-            return {
-                id: data.cid,
-                cid: data.cid,
-                firstName: data.personal.name_first,
-                lastName: data.personal.name_last,
-                fullName: data.personal.name_full,
-                email: data.personal.email,
-                artcc: data.vatsim.subdivision.id || '',
-                division: data.vatsim.division.id || '',
-                rating: data.vatsim.rating.id,
-                updatedAt: new Date(),
-                ...(await getVatusaData(data)),
-            } as User;
-        },
-        clientId,
-        clientSecret,
-    } satisfies OAuthConfig<any>;
-}
+        if (!res.ok) {
+            console.error(`Failed to fetch VATSIM user: ${res.status}`);
+            return null;
+        }
 
-export const getVatusaData = async (data: Profile | User): Promise<{
-    controllerStatus: ControllerStatus,
-    roles: Role[],
-    staffPositions: StaffPosition[],
-    joinDate: Date,
-    operatingInitials?: string,
-}> => {
+        const data = (await res.json()).data as Profile;
 
-    let operatingInitials;
-    if ('personal' in data && 'name_first' in data.personal && 'name_last' in data.personal) {
-        const otherInitials = (await prisma.user.findMany({
-            where: {
-                cid: {
-                    not: data.cid,
-                },
-                operatingInitials: {
-                    not: null,
-                },
+        // the id is what finds the account of the user, so it always has to be the CID
+        return {...data, id: data.cid, emailVerified: false};
+    },
+    // user is transformed into a different format than what VATSIM provides. this is only saved when the user is new,
+    // the roster updater keeps it up to date after that.
+    mapProfileToUser: (profile) => {
+        const data = profile as unknown as Profile;
+
+        return {
+            name: data.personal.name_full,
+            email: data.personal.email,
+            cid: String(data.cid),
+            firstName: data.personal.name_first,
+            lastName: data.personal.name_last,
+            artcc: data.vatsim.subdivision.id || '',
+            division: data.vatsim.division.id || '',
+            rating: data.vatsim.rating.id,
+        };
+    },
+} satisfies GenericOAuthConfig);
+
+// the roster status, roles and operating initials of a user who logs in for the first time
+export const getNewUserVatusaData = async (cid: string, firstName: string, lastName: string) => {
+    const {status} = await getVatusaAccount(cid);
+
+    if (status.controllerStatus === "NONE") return status;
+
+    const otherInitials = (await prisma.user.findMany({
+        where: {
+            operatingInitials: {
+                not: null,
             },
-            select: {
-                operatingInitials: true,
-            },
-        })).map((user) => user.operatingInitials as string);
-        operatingInitials = await getOperatingInitials(data.personal.name_first, data.personal.name_last, otherInitials);
-    }
-
-    const {status} = await getVatusaAccount(data.cid);
+        },
+        select: {
+            operatingInitials: true,
+        },
+    })).map((user) => user.operatingInitials as string);
 
     return {
         ...status,
-        operatingInitials: status.controllerStatus === "NONE" ? undefined : operatingInitials,
+        operatingInitials: await getOperatingInitials(firstName, lastName, otherInitials),
     };
 }
 

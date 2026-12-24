@@ -207,8 +207,9 @@ export const exportUserData = async (cid: string, redactThirdParties = true) => 
                 provider: a.provider,
                 providerAccountId: a.providerAccountId,
                 type: a.type,
-                scopes: a.scopes.join(' '),
-                tokenExpiresAt: a.expires_at ? new Date(a.expires_at * 1000) : null,
+                scopes: a.scope ?? a.scopes.join(' '),
+                tokenExpiresAt: a.accessTokenExpiresAt ?? (a.expires_at ? new Date(a.expires_at * 1000) : null),
+                createdAt: a.createdAt,
             })),
         },
         {
@@ -216,7 +217,12 @@ export const exportUserData = async (cid: string, redactThirdParties = true) => 
             title: 'Login sessions',
             description: 'Website sessions on record. Session tokens are not exported.',
             rows: [
-                ...user.sessions.map((s) => ({kind: 'Website session', expires: s.expires})),
+                ...user.sessions.map((s) => ({
+                    kind: 'Website session',
+                    expires: s.expires,
+                    createdAt: s.createdAt,
+                    userAgent: s.userAgent,
+                })),
                 ...user.DiscordOauthState.map((s) => ({kind: 'Pending Discord link', expires: s.expiresAt})),
                 ...verificationTokens.map((t) => ({kind: 'Email verification', expires: t.expires})),
             ],
