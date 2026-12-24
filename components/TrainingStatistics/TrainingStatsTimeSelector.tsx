@@ -4,7 +4,7 @@ import {useParams, useRouter} from "next/navigation";
 import {Autocomplete, Box, Button, Card, CardContent, MenuItem, Stack, TextField} from "@mui/material";
 import {z} from "zod";
 import {toast} from "react-toastify";
-import {User} from "next-auth";
+import {User} from "@/types/auth";
 import {getMonth} from "@/lib/date";
 
 const months = [

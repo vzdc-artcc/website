@@ -1,6 +1,6 @@
 import 'server-only';
 
-import {User} from "next-auth";
+import {User} from "@/types/auth";
 import {LOA} from "@/generated/prisma/client";
 import {sendEmail} from "@/lib/email";
 import {loaApproved} from "@/templates/LOA/LoaApproved";

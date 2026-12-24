@@ -1,5 +1,5 @@
 import React from 'react';
-import {User} from "next-auth";
+import {User} from "@/types/auth";
 import prisma from "@/lib/db";
 import {
     Box,

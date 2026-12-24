@@ -1,7 +1,7 @@
 import 'server-only';
 
 import {VATUSA_API, VATUSA_API_KEY, VATUSA_FACILITY} from "@/actions/vatusa/config";
-import {User} from "next-auth";
+import {User} from "@/types/auth";
 import {requestTimeout} from "@/lib/timeout";
 
 export const removeVatusaController = async (staffUser: User, cid: string, visitor?: boolean) => {

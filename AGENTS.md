@@ -45,7 +45,7 @@ lib/            Helpers (date, hours, vatsim ratings, certification icons, navig
                 checks (permissions.ts), DataGrid filter helpers (dataGrid.ts), training helpers (training.ts), and
                 server-only logic shared by pages, actions and cron routes (progression.ts, user.ts, solo.ts, trainingSession.ts)
 auth/           NextAuth options + VATSIM provider + VATUSA role mapping (getVatusaData)
-types/          next-auth module augmentation (User/Session/Profile), external API types
+types/          auth.ts (the site's own User/Session/Profile), next-auth.d.ts (makes next-auth use them), external API types
 prisma/         schema.prisma + ~100 migrations
 generated/      Prisma client output (gitignored; produced by `prisma generate`)
 ```
@@ -86,7 +86,7 @@ The root layout (`app/layout.tsx`), `Navbar`, `StaffTasksAlert`, and every `Admi
 ## 5. Domain model and semantics (read before touching data)
 
 - **Identity:** `User.id` is a cuid. **`User.cid` is the VATSIM CID (a string)** and is what URLs, logs, and external APIs use (`/controllers/[cid]`, `/admin/controller/[cid]`). The VATSIM profile sets `id: cid`, but the adapter generates a cuid anyway. Never assume `id === cid`.
-- **The `User` type everywhere is `next-auth`'s `User`** (augmented in `types/next-auth.d.ts`), not Prisma's. Prisma results get cast `as User` / `as User[]` / `as unknown as User` all over the code. The session callback sets `session.user = <full DB user row>`, so `session.user` has every column.
+- **The `User` type everywhere is the one in `types/auth.ts`**, not Prisma's and not `next-auth`'s. Never import types from `next-auth` (it is being replaced by better-auth). Prisma results get cast `as User` / `as User[]` / `as unknown as User` all over the code. The session callback sets `session.user = <full DB user row>`, so `session.user` has every column.
 - **Ratings** are integers that index `lib/vatsim.ts` `RATINGS` (`1=OBS, 2=S1, 3=S2, 4=S3, 5=C1, 7=C3, 8=I1, ...`). Comparisons like `rating < 4` mean "below S3".
 - **Membership:** `controllerStatus` is `HOME | VISITOR | NONE`. `NONE` means off the roster (never joined, or purged). Purging (`actions/controller.ts`) sets `NONE` and clears roles and positions.
 - **Permissions have two parallel concepts:**
@@ -118,7 +118,7 @@ The root layout (`app/layout.tsx`), `Navbar`, `StaffTasksAlert`, and every `Admi
 5. **Action return contract:** usually `{errors: {message}[]}` or `{entity}`. Some actions return a bare string error (`actions/profile.ts`, `actions/user.ts`), some throw, and some return `undefined`. Check the caller before changing a return shape.
 6. **Client feedback:** `toast(errors.map(e => e.message).join('. '), {type: 'error'})`. On success, either `router.push('/.../success')` or a success toast.
 7. **Side effects:** `after(async () => ...)` from `next/server` is used for logs and emails in newer code. Older code uses un-awaited `promise.then()` (fire-and-forget, no `.catch`). Many places just `await` everything inline.
-8. **Types:** server code imports Prisma types and enums from `@/generated/prisma/client`. **Client components must import enums from `@/generated/prisma/browser`.** `types/next-auth.d.ts` imports `Role`/`StaffPosition`/`ControllerStatus` from `@prisma/client`, which does not resolve with the custom generator output. Under `skipLibCheck` those types probably degrade to `any`, so role strings like `roles.includes("STAF")` are probably **not** type-checked. Point that import at `@/generated/prisma/client` if you touch it.
+8. **Types:** server code imports Prisma types and enums from `@/generated/prisma/client`. **Client components must import enums from `@/generated/prisma/browser`.** `types/auth.ts` uses the generated enums, so a misspelled role or staff position is a type error.
 9. **Two authoring styles exist.** The original style is described above. Newer Discord, TMI, and ops-plan code (`actions/discordLink.ts`, `actions/tmi.ts`, `app/api/discord/*`, some `events/admin` pages) uses spaced import braces, `function` declarations, `try/catch` with `console.error`, and generic comments. Match the style of the file you are editing. For new files, use the original style.
 10. **Comments** are sparse. Dead code is often left commented out (`app/loading.tsx`, `app/api/update/appointments/route.ts`). The README is partly stale: it documents `/api/seed`, which does not exist.
 11. **Release hygiene:** bump `package.json` `version` per release. User-facing changelog lives in `changeLog.md` and the `Version`/`ChangeDetail` tables (`/web-system` changelog). Branches: PRs go to `master` (prod) or `next`.
@@ -166,7 +166,7 @@ The `security-fixes` branch closed most of what used to be listed here. The rule
 ### 7.3 Performance
 
 0. **Memory is tight.** Production hung (Dec 2026) because an async component on the event manager rendered itself, so one page load grew the heap until the pod crashed. Look for that whenever you split a page into streamed components. The same release also ran more queries in parallel over an uncapped pool. A load test with 3 replicas showed 4 connections per pod serving more requests than 10, with less Postgres memory, so keep the cap. Parallel queries queue in the pool, but every query still costs the shared nodes memory. Share counts and lookups that several components need with a `cache()`d helper (`lib/pendingTasks.ts`, `StaffPositionName`). Never use Prisma `distinct` on a large table: Prisma 7 loads every matching row and dedupes in JS (use `groupBy` plus a lookup, as in `lib/eventPosition.ts`). Totals over whole tables are cached (`getAllTimeHours` uses `unstable_cache`). Every outside `fetch` passes `signal: requestTimeout()` or `updaterTimeout()` from `lib/timeout.ts`, so a stalled service cannot hold requests open.
-1. **Session lookups.** Read the session with `getSession()` (React `cache()`) or the session `verifyPermission`/`verifyPagePermission` returns, so a request loads it once. Only the newer-style Discord API routes still call `getServerSession(authOptions)`.
+1. **Session lookups.** Read the session with `getSession()` (React `cache()`) or the session `verifyPermission`/`verifyPagePermission` returns, so a request loads it once. Only `lib/permissions.ts` calls the auth library.
 2. **Over-fetching.** Load what a page renders: `select` names instead of `include: {user: true}`, `_count` instead of loading a relation to count it, and filtered relations (approved LOAs, unexpired solos) instead of filtering in JS. User lists for selectors come from `lib/user.ts`.
 3. **Aggregation.** Controller hours are summed in the database (`lib/hours.ts`: `getFacilityHours`, `getMonthHours`, `getAllTimeHours`, `getMonthLogs`, `getControllerHours`, all `aggregate`/`groupBy`). `actions/trainingStats.ts` `getAllTrainingHours` still loads the `start`/`end` of every session, since a duration sum needs raw SQL.
 4. **Serial awaits and N+1.** Run independent queries with `Promise.all`, and load related rows with one `in` query (the home page bookings, the event manager solos). Ordering and bulk updates run in one `$transaction`.

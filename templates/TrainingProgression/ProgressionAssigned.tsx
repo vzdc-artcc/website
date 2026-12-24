@@ -1,4 +1,4 @@
-import {User} from "next-auth";
+import {User} from "@/types/auth";
 import {TrainingProgression} from "@/generated/prisma/client";
 import {renderReactToMjml} from "@/actions/mjml";
 import SingleRecipientEmailWrapper from "@/templates/Wrapper/SingleRecipientEmailWrapper";

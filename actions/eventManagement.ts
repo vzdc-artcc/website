@@ -3,7 +3,7 @@
 import prisma from "@/lib/db";
 import {after} from "next/server";
 import {log} from "@/actions/lib/log";
-import {User} from "next-auth";
+import {User} from "@/types/auth";
 import {revalidatePath} from "next/cache";
 import {sendEventPositionEmail, sendEventPositionRemovalEmail, sendEventPostedEmail} from "./mail/event";
 import {UTApi} from "uploadthing/server";

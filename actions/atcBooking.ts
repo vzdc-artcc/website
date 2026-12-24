@@ -3,7 +3,7 @@
 import {AtcBooking, MAX_ATC_BOOKINGS} from "@/lib/atcBooking";
 import {revalidatePath} from "next/cache";
 import prisma from "@/lib/db";
-import {User} from "next-auth";
+import {User} from "@/types/auth";
 import {isTrainingStaff, verifyPermission} from "@/lib/permissions";
 import {
     ATC_BOOKING_API_URL,

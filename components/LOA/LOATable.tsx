@@ -9,7 +9,7 @@ import {Grading, Info} from "@mui/icons-material";
 import LoaDeleteButton from "@/components/LOA/LoaDeleteButton";
 import {formatZuluDate} from "@/lib/date";
 import {useRouter} from "next/navigation";
-import {User} from "next-auth";
+import {User} from "@/types/auth";
 import {getStatusColor} from "@/lib/status";
 
 

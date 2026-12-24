@@ -5,7 +5,7 @@ import prisma from "@/lib/db";
 import {log} from "@/actions/lib/log";
 import {addVatusaSolo, deleteVatusaSolo} from "@/actions/vatusa/controller";
 import {sendSoloAddedEmail, sendSoloDeletedEmail} from "@/actions/mail/solo";
-import {User} from "next-auth";
+import {User} from "@/types/auth";
 import {Prisma} from "@/generated/prisma/client";
 import {GridFilterItem, GridPaginationModel, GridSortModel} from "@mui/x-data-grid";
 import {isInstructorOrWm, isTrainingStaff, verifyPermission} from "@/lib/permissions";

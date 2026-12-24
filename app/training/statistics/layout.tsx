@@ -1,7 +1,7 @@
 import React, {Suspense} from 'react';
 import {Box, Card, CardContent, Container, Grid, Skeleton, Stack, Typography} from "@mui/material";
 import {Metadata} from "next";
-import {User} from "next-auth";
+import {User} from "@/types/auth";
 import TrainingStatsTimeSelector from "@/components/TrainingStatistics/TrainingStatsTimeSelector";
 import {getAllTrainingHours} from "@/actions/trainingStats";
 import {isTrainingStaff, verifyPagePermission} from "@/lib/permissions";

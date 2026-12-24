@@ -1,6 +1,6 @@
 import {renderReactToMjml} from "@/actions/mjml";
 import SingleRecipientEmailWrapper from "@/templates/Wrapper/SingleRecipientEmailWrapper";
-import {User} from "next-auth";
+import {User} from "@/types/auth";
 import {LOA} from "@/generated/prisma/client";
 
 export const loaDenied = (controller: User, loa: LOA) => {

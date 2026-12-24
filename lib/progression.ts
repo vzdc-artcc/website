@@ -4,7 +4,7 @@ import {TrainingProgression} from "@/generated/prisma/client";
 import prisma from "@/lib/db";
 import {log} from "@/actions/lib/log";
 import {revalidatePath} from "next/cache";
-import {User} from "next-auth";
+import {User} from "@/types/auth";
 import {sendProgressionAssignedEmail, sendProgressionRemovedEmail} from "@/actions/mail/progression";
 
 // these are also used by the roster updater (no session), so they cannot be server actions.

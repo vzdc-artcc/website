@@ -1,5 +1,5 @@
 import 'server-only';
-import {User} from "next-auth";
+import {User} from "@/types/auth";
 import {sendEmail} from "@/lib/email";
 import {Feedback} from "@/generated/prisma/client";
 import {newFeedback} from "@/templates/Feedback/NewFeedback";

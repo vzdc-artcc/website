@@ -16,7 +16,7 @@ datasource db {
 model Account {
   id                String   @id @default(cuid())
   userId            String
-  type              String
+  type              String   @default("oauth")
   provider          String
   providerAccountId String
   refresh_token     String?  @db.Text
@@ -26,6 +26,14 @@ model Account {
   scopes            String[]
   id_token          String?  @db.Text
   session_state     String?
+
+  // written by better-auth, which replaces next-auth. password is always null: VATSIM is the only way to log in
+  accessTokenExpiresAt  DateTime?
+  refreshTokenExpiresAt DateTime?
+  scope                 String?
+  password              String?
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @default(now())
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
@@ -40,11 +48,27 @@ model VerificationToken {
   @@unique([identifier, token])
 }
 
+// used by better-auth to keep the state of a login in progress. replaces VerificationToken
+model Verification {
+  id         String   @id @default(cuid())
+  identifier String
+  value      String
+  expiresAt  DateTime
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @default(now())
+
+  @@index([identifier])
+}
+
 model Session {
   id           String   @id @default(cuid())
   sessionToken String   @unique
   userId       String
   expires      DateTime
+  ipAddress    String?
+  userAgent    String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @default(now())
   user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 }
 
@@ -57,6 +81,8 @@ model User {
   fullName           String?
   email              String?             @unique
   emailVerified      DateTime?
+  emailIsVerified    Boolean             @default(false)
+  createdAt          DateTime            @default(now())
   artcc              String
   rating             Int
   division           String

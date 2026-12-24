@@ -1,4 +1,4 @@
-import {User} from "next-auth";
+import {User} from "@/types/auth";
 
 // the role and staff position checks. they do not use the session, so client components can use them too.
 type RoleUser = Pick<User, 'roles' | 'staffPositions' | 'controllerStatus'>;

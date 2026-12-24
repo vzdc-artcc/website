@@ -16,7 +16,7 @@ import {
     Typography
 } from "@mui/material";
 import prisma from "@/lib/db";
-import {User} from "next-auth";
+import {User} from "@/types/auth";
 import {getTimeAgo} from "@/lib/date";
 import Link from "next/link";
 import {KeyboardArrowRight, Visibility} from "@mui/icons-material";

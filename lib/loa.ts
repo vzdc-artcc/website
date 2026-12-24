@@ -1,7 +1,7 @@
 import 'server-only';
 
 import prisma from "@/lib/db";
-import {User} from "next-auth";
+import {User} from "@/types/auth";
 import {sendLoaExpiredEmail} from "@/actions/mail/loa";
 
 // this is used by the LOA updater (no session), so it cannot be a server action.

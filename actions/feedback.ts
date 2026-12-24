@@ -6,7 +6,7 @@ import prisma from "@/lib/db";
 import {revalidatePath} from "next/cache";
 import {log} from "@/actions/lib/log";
 import {sendNewFeedbackEmail} from "@/actions/mail/feedback";
-import {User} from "next-auth";
+import {User} from "@/types/auth";
 import {GridFilterItem, GridPaginationModel, GridSortModel} from "@mui/x-data-grid";
 import {isStaff, verifyPermission} from "@/lib/permissions";
 import {validateCaptcha} from "@/actions/captcha";

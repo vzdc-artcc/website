@@ -1,4 +1,4 @@
-import {Profile, User} from "next-auth";
+import {Profile, User} from "@/types/auth";
 import {ControllerStatus, Role, StaffPosition} from "@/generated/prisma/client";
 import prisma from "@/lib/db";
 import {getOperatingInitials} from "@/actions/lib/oi";

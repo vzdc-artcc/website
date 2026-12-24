@@ -5,7 +5,7 @@ import prisma from "@/lib/db";
 import {z} from "zod";
 import {revalidatePath} from "next/cache";
 import {log} from "@/actions/lib/log";
-import {User} from "next-auth";
+import {User} from "@/types/auth";
 import {addVatusaVisitor} from "@/actions/vatusa/roster";
 import {sendVisitorApplicationAcceptedEmail, sendVisitorApplicationRejectedEmail} from "@/actions/mail/visitor";
 import {GridFilterItem, GridPaginationModel, GridSortModel} from "@mui/x-data-grid";

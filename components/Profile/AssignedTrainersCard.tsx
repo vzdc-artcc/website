@@ -1,5 +1,5 @@
 import React from 'react';
-import {User} from "next-auth";
+import {User} from "@/types/auth";
 import {Box, Card, CardActions, CardContent, Chip, Stack, Typography} from "@mui/material";
 import prisma from "@/lib/db";
 import {getRating} from "@/lib/vatsim";

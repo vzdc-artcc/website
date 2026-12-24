@@ -5,7 +5,7 @@ import {revalidatePath} from "next/cache";
 import {log} from "@/actions/lib/log";
 import {removeVatusaController} from "@/actions/vatusa/roster";
 import {sendRosterRemovalEmail} from "@/actions/mail/controller";
-import {User} from "next-auth";
+import {User} from "@/types/auth";
 import {after} from "next/server";
 import {verifyPermission} from "@/lib/permissions";
 

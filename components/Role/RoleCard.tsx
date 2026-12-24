@@ -1,5 +1,5 @@
 import React from 'react';
-import {User} from "next-auth";
+import {User} from "@/types/auth";
 import {Card, CardContent, Typography} from "@mui/material";
 import RoleForm from "@/components/Role/RoleForm";
 

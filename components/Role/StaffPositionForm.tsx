@@ -1,6 +1,6 @@
 'use client';
 import React from 'react';
-import {User} from "next-auth";
+import {User} from "@/types/auth";
 import {Box, Chip, FormControl, InputLabel, MenuItem, Select, Stack, TextField, Typography} from '@mui/material';
 import {StaffPosition} from "@/generated/prisma/browser";
 import {toast} from "react-toastify";

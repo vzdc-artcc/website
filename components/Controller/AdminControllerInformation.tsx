@@ -1,7 +1,7 @@
 import React from 'react';
 import prisma from "@/lib/db";
 import {notFound} from "next/navigation";
-import {User} from "next-auth";
+import {User} from "@/types/auth";
 import {getSession, isInstructorOrStaff, isStaff} from "@/lib/permissions";
 import {Card, CardContent, Grid, Typography} from "@mui/material";
 import ProfileCard from "@/components/Profile/ProfileCard";

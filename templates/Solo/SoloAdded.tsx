@@ -1,7 +1,7 @@
 import {renderReactToMjml} from "@/actions/mjml";
 import SingleRecipientEmailWrapper from "@/templates/Wrapper/SingleRecipientEmailWrapper";
 import {SoloCertification} from "@/generated/prisma/client";
-import {User} from "next-auth";
+import {User} from "@/types/auth";
 import {formatZuluDate} from "@/lib/date";
 
 export const soloAdded = (controller: User, solo: SoloCertification) => {

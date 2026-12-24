@@ -1,5 +1,5 @@
 import React from 'react';
-import {User} from "next-auth";
+import {User} from "@/types/auth";
 import {getSession} from "@/lib/permissions";
 import {AppBar, Box, Drawer, Toolbar, Typography} from "@mui/material";
 import {ADMIN_SIDEBAR_WIDTH, permanentSidebarResponsive} from "@/lib/adminSidebar";

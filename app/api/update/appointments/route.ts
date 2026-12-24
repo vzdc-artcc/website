@@ -1,7 +1,7 @@
 import prisma from "@/lib/db";
 import {updateSyncTime} from "@/actions/lib/sync";
 import {sendTrainingAppointmentWarningEmail} from "@/actions/mail/trainingAppointment";
-import {User} from "next-auth";
+import {User} from "@/types/auth";
 import {verifyUpdaterKey} from "@/lib/update";
 import {NextRequest} from "next/server";
 import {BUFFER_TIME, getAppointmentEnd, TRAINING_ENVIRONMENTS} from "@/lib/training";

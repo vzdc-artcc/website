@@ -5,7 +5,7 @@ import {log} from "@/actions/lib/log";
 import {revalidatePath} from "next/cache";
 import {z} from "zod";
 import {Lesson, Prisma, TrainingSession} from "@/generated/prisma/client";
-import {User} from "next-auth";
+import {User} from "@/types/auth";
 import {
     createVatusaTrainingSession,
     deleteVatusaTrainingSession,

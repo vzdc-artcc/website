@@ -1,6 +1,6 @@
 'use server';
 
-import {User} from "next-auth";
+import {User} from "@/types/auth";
 import prisma from "@/lib/db";
 import {
     sendInstructorOtsAssignedNotificationEmail,

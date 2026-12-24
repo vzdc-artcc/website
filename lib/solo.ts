@@ -3,7 +3,7 @@ import 'server-only';
 import prisma from "@/lib/db";
 import {log} from "@/actions/lib/log";
 import {revalidatePath} from "next/cache";
-import {User} from "next-auth";
+import {User} from "@/types/auth";
 import {deleteVatusaSolo} from "@/actions/vatusa/controller";
 import {sendSoloExpiredEmail} from "@/actions/mail/solo";
 

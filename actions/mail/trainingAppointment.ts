@@ -1,7 +1,7 @@
 import 'server-only';
 
 import {TrainingAppointment} from "@/generated/prisma/client";
-import {User} from "next-auth";
+import {User} from "@/types/auth";
 import {sendBccEmail, sendEmail} from "@/lib/email";
 import {appointmentScheduled} from "@/templates/TrainingAppointment/AppointmentScheduled";
 import {appointmentUpdated} from "@/templates/TrainingAppointment/AppointmentUpdated";

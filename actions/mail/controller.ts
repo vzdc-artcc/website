@@ -1,6 +1,6 @@
 import 'server-only';
 
-import {User} from "next-auth";
+import {User} from "@/types/auth";
 import {sendEmail} from "@/lib/email";
 import {rosterStatusChange} from "@/templates/Controller/RosterStatusChange";
 

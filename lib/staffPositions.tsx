@@ -1,4 +1,4 @@
-import {User} from "next-auth";
+import {User} from "@/types/auth";
 import React, {ReactNode} from "react";
 import {Chip} from "@mui/material";
 

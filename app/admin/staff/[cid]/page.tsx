@@ -3,7 +3,7 @@ import prisma from "@/lib/db";
 import {notFound} from "next/navigation";
 import {Grid} from "@mui/material";
 import ProfileCard from "@/components/Profile/ProfileCard";
-import {User} from "next-auth";
+import {User} from "@/types/auth";
 import StaffPositionCard from "@/components/Role/StaffPositionCard";
 import RoleCard from "@/components/Role/RoleCard";
 import {isStaff, verifyPagePermission} from "@/lib/permissions";

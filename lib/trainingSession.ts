@@ -1,7 +1,7 @@
 import 'server-only';
 
 import prisma from "@/lib/db";
-import {User} from "next-auth";
+import {User} from "@/types/auth";
 import {getRosteredUserOptions} from "@/lib/user";
 import {isTrainingStaff} from "@/lib/permissions";
 

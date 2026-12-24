@@ -1,5 +1,5 @@
 import React from 'react';
-import {User} from "next-auth";
+import {User} from "@/types/auth";
 import {Card, CardContent, Chip, Grid, Stack, Typography} from "@mui/material";
 import {getProgressionStatus} from "@/lib/progression";
 import {East, South} from "@mui/icons-material";

@@ -1,7 +1,6 @@
 import prisma from "@/lib/db";
 import { NextRequest, NextResponse } from "next/server";
-import { getServerSession } from "next-auth";
-import { authOptions } from "@/auth/auth";
+import { getSession } from "@/lib/permissions";
 
 const BOT_API_SECRET_KEY = process.env.BOT_API_SECRET_KEY;
 
@@ -23,7 +22,7 @@ export async function GET(req: NextRequest) {
         let isWm = false;
 
         if (!hasValidApiKey) {
-            const session = await getServerSession(authOptions);
+            const session = await getSession();
 
             const positions = Array.isArray(session?.user?.staffPositions)
                 ? session.user.staffPositions
