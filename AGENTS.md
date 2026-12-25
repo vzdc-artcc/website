@@ -17,7 +17,7 @@ Primary author: Aneesh Reddy (~50% of commits). Other contributors include Harry
 | Framework | Next.js 16 App Router, React 19, **React Compiler enabled** (`next.config.ts: reactCompiler: true`), `output: 'standalone'` |
 | Language | TypeScript `strict`, path alias `@/*` → repo root |
 | DB / ORM | PostgreSQL + Prisma 7 (`prisma-client` generator, output `generated/prisma`, driver adapter `@prisma/adapter-pg`). `lib/db.ts` keeps one client per process on `globalThis` (the server bundles load the module more than once) with a pool capped by `DATABASE_POOL_MAX` (default 4), a 10 s wait for a connection and a 30 s statement timeout |
-| Auth | NextAuth **v4** with a custom VATSIM OAuth provider (`auth/vatsimProvider.ts`), Prisma adapter, **database sessions** (the default when an adapter is set) |
+| Auth | **better-auth** (exact version pinned) with VATSIM OAuth as the only way to log in (`auth/auth.ts`, `auth/vatsimProvider.ts`), Prisma adapter, **database sessions** (30 days). Its secret and URL are still `NEXTAUTH_SECRET` and `NEXTAUTH_URL`. `next-auth` is still installed but unused, and is removed in a later release (§7.5) |
 | UI | MUI v9 (+ x-data-grid, x-date-pickers), Emotion, `sx` styling only, plus ag-charts and FullCalendar. No Tailwind and no CSS modules. Theme in `theme/theme.ts` (CSS-variable light/dark schemes, primary `#500E0E`) |
 | Validation | Zod v4 (the `{error: ...}` param style) |
 | Email | MJML templates written as React (`@faire/mjml-react`), rendered in `actions/mjml.ts`, sent with nodemailer over AWS SES (`lib/email.ts`) |
@@ -33,7 +33,7 @@ Scripts: `npm run dev` (turbopack), `npm run build` (runs `prisma generate` firs
 
 ```
 app/            Routes. Server components query Prisma directly. Section layouts gate access.
-  api/          Route handlers: NextAuth, cron/updater endpoints (api/update/*), bot/integration endpoints.
+  api/          Route handlers: better-auth (login only), cron/updater endpoints (api/update/*), bot/integration endpoints.
 actions/        ALL mutations and most client-callable reads, as 'use server' modules, one file per domain
   mail/         One file per domain of "sendXEmail" functions (also 'use server')
   vatusa/       Thin VATUSA API wrappers
@@ -44,8 +44,8 @@ templates/      MJML email templates: <Feature>/<Name>.tsx export a lowercase fn
 lib/            Helpers (date, hours, vatsim ratings, certification icons, navigation config, db, email), the permission
                 checks (permissions.ts), DataGrid filter helpers (dataGrid.ts), training helpers (training.ts), and
                 server-only logic shared by pages, actions and cron routes (progression.ts, user.ts, solo.ts, trainingSession.ts)
-auth/           NextAuth options + VATSIM provider + VATUSA role mapping (getVatusaData)
-types/          auth.ts (the site's own User/Session/Profile), next-auth.d.ts (makes next-auth use them), external API types
+auth/           better-auth options (getAuth) + VATSIM provider + VATUSA role mapping (getVatusaAccount)
+types/          auth.ts (the site's own User/Session/Profile), external API types
 prisma/         schema.prisma + ~100 migrations
 generated/      Prisma client output (gitignored; produced by `prisma generate`)
 ```
@@ -86,7 +86,7 @@ The root layout (`app/layout.tsx`), `Navbar`, `StaffTasksAlert`, and every `Admi
 ## 5. Domain model and semantics (read before touching data)
 
 - **Identity:** `User.id` is a cuid. **`User.cid` is the VATSIM CID (a string)** and is what URLs, logs, and external APIs use (`/controllers/[cid]`, `/admin/controller/[cid]`). The VATSIM profile sets `id: cid`, but the adapter generates a cuid anyway. Never assume `id === cid`.
-- **The `User` type everywhere is the one in `types/auth.ts`**, not Prisma's and not `next-auth`'s. Never import types from `next-auth` (it is being replaced by better-auth). Prisma results get cast `as User` / `as User[]` / `as unknown as User` all over the code. The session callback sets `session.user = <full DB user row>`, so `session.user` has every column.
+- **The `User` type everywhere is the one in `types/auth.ts`**, not Prisma's and not `next-auth`'s. Prisma results get cast `as User` / `as User[]` / `as unknown as User` all over the code. `getSession` (`lib/permissions.ts`) asks better-auth whose session it is and loads that user with Prisma, so `session.user` has every column. The user better-auth itself returns only has a few.
 - **Ratings** are integers that index `lib/vatsim.ts` `RATINGS` (`1=OBS, 2=S1, 3=S2, 4=S3, 5=C1, 7=C3, 8=I1, ...`). Comparisons like `rating < 4` mean "below S3".
 - **Membership:** `controllerStatus` is `HOME | VISITOR | NONE`. `NONE` means off the roster (never joined, or purged). Purging (`actions/controller.ts`) sets `NONE` and clears roles and positions.
 - **Permissions have two parallel concepts:**
@@ -95,7 +95,7 @@ The root layout (`app/layout.tsx`), `Navbar`, `StaffTasksAlert`, and every `Admi
   - Gates used across the app: Facility Admin = `STAFF`. Training = `MENTOR|INSTRUCTOR|STAFF`. Events = `EVENT_STAFF|STAFF`. Web System = position `WM` or role `WEB_TEAM`. "Senior staff" alerts = `ATM|DATM|TA|WM`. Purge = `ATM|DATM`. Inside training: lessons, performance indicators and progressions = `STAFF`; training assignments, releases and request deletion = `TA|ATA|WM`; OTS assign/delete = `TA|WM`; adding solos = `INSTRUCTOR` role or `WM`.
   - These gates exist as predicates in `lib/permissions.ts`: `isStaff`, `isTrainingStaff`, `isEventStaff`, `isWebSystemStaff`, `isTaOrAtaOrWm`, `isRostered`. Reuse them instead of writing the role list again.
   - **Roles and positions are re-derived from VATUSA by the roster sync** (`auth/vatsimProvider.ts#getRolesAndStaffPositions`). Manual edits made in the admin UI are **overwritten on the next sync** unless the user has `excludedFromVatusaRosterUpdate`. `getRolesAndStaffPositions` always adds `CONTROLLER`, even for `NONE` users.
-  - NextAuth's adapter writes profile data **only at first sign-in**. After that, rating, roles, and email change only through the roster cron or the "Refresh VATUSA Account Information" button.
+  - The login writes profile data **only at first sign-in**, and only then calls VATUSA (`getNewUserVatusaData`). After that, rating, roles, and email change only through the roster cron or the "Refresh VATUSA Account Information" button.
 - **`no*` boolean columns** (`noRequestLoas`, `noEventSignup`, `noEditProfile`, ...) are nullable *restrictions*. `null`/`false` means allowed. The settings form inverts them (`formData.get('allowedX') !== 'on'`).
 - **Operating initials (OI):** two letters, unique **by application logic only** (no DB unique constraint). Generated in `actions/lib/oi.ts`.
 - **Hours/stats:** `ControllerLogMonth.month` is **0-indexed (JS `getMonth()`)**. 0 = January. UI selectors use `-1` for "all months". Hours are split into delivery/ground/tower/approach/center using the VATSIM `facility` code (2..6).
@@ -144,7 +144,7 @@ The `security-fixes` branch closed most of what used to be listed here. The rule
    - Next 16's docs say the same: checks belong next to the data (`node_modules/next/dist/docs/app/guides/authentication.md`).
 3. **Take the actor from the session, never from the client.** Self-service actions (`updateCurrentProfile`, `refreshAccountData`, `completeProgression`, broadcast seen/agree, LOAs, feedback `pilotId`, visitor applications, incident reporter, staffing requests, bookings) use `session.user`. Ownership is checked in the `where` (`update({where: {id, userId: session.user.id}})`) or after re-loading the row. `admin?: boolean` parameters can only narrow what a caller may do. They never grant permission.
 4. **`'use server'` is only for auth-checked entry points.** Helper modules use `import 'server-only'` (built into Next's compiler, no package needed): `actions/mail/*` (except `general.ts`, whose `sendMail` is a staff-only action), `actions/vatusa/*`, `actions/mjml.ts`, `actions/lib/*`, `actions/captcha.ts`, `lib/progression.ts`, `lib/user.ts`. When a cron route and the client both need the same logic, put the core in a server-only `lib/` module and keep a thin checked action wrapper (`lib/user.ts` + `actions/user.ts#refreshAccountData`).
-5. **`select` only the fields a client component renders.** Controller selectors take `ControllerOption`/`UserOption` from `lib/user.ts` (`getRosteredUserOptions`), and the public forms take a `FormUser` (`toFormUser`). Still open: the session callback (`auth/auth.ts`) puts the whole DB row into the session, so `/api/auth/session` returns the user's own email, Discord/TeamSpeak IDs and restriction flags.
+5. **`select` only the fields a client component renders.** Controller selectors take `ControllerOption`/`UserOption` from `lib/user.ts` (`getRosteredUserOptions`), and the public forms take a `FormUser` (`toFormUser`).
 6. **reCAPTCHA is verified on the server** by `validateCaptcha(token)` in `actions/captcha.ts`, called from `submitFeedback` and `createStaffingRequest`. The client sends the token as `recaptchaToken` form data. The check is skipped when `NEXT_PUBLIC_GOOGLE_CAPTCHA_SITE_KEY` or `GOOGLE_CAPTCHA_SECRET_KEY` is empty. The site key is a `NEXT_PUBLIC_` variable, so it is inlined **at build time** (read it as `process.env.NEXT_PUBLIC_X`, not destructured, so the server and client agree). CI builds from `.env.public`, which does not set it, so reCAPTCHA is off in production until it is added there.
 7. **Audit-log suppression.** `lib/key.ts` `isDebugCid(DEV_CIDS, cid)` is deliberately obfuscated. The digit-sums of `DEV_CIDS` concatenate to CID `1612075`, and `actions/log.ts` silently skips writing `Log` rows for that user. It was added on purpose (commit `27acc54`, "Add debug key handling"). It still means the audit log is not complete. Do not extend it, and ask the maintainer before touching it.
 8. **Still open:**
@@ -159,7 +159,7 @@ The `security-fixes` branch closed most of what used to be listed here. The rule
 3. **Revalidate real paths.** Event admin lives under `/events/admin/...`, not `/admin/events/...`. Check `app/` before writing a `revalidatePath`.
 4. **Date boundaries:** month ranges are `[monthStart, nextMonthStart)` in UTC (`getMonthRangeUTC`/`getYearRangeUTC` in `lib/date.ts`). `ControllerLogMonth` rows are matched by their `year`/`month` columns instead.
 5. **"Is a member" is checked in different ways:** `controllerStatus !== 'NONE'` (navbar, root layout), `roles.length > 0` (`app/profile/layout.tsx`), or the `CONTROLLER` role. Because sync always adds `CONTROLLER`, these can disagree. Prefer `controllerStatus`.
-6. **Login depends on VATUSA.** `getVatusaData` throws if VATUSA is down, which blocks sign-in. On each new login it also loads every user's operating initials.
+6. **The first login depends on VATUSA.** A new user cannot be created while VATUSA is down and sees `/login-error`. Existing users can log in.
 7. Never call `prisma.$disconnect()`. The client in `lib/db.ts` is a shared singleton.
 8. OI generation (`actions/lib/oi.ts`) has no DB constraint, so two concurrent sign-ins can still get the same pair. It tries the controller's own initials, then a pair that keeps one of them, then any free pair, and only repeats a taken pair once all 676 are used.
 
@@ -178,6 +178,13 @@ The `security-fixes` branch closed most of what used to be listed here. The rule
 - Shared helpers to reuse: `getFileUrl` (`lib/files.ts`), `stringFilter`/`userSearchWhere`/`sortOrderBy` (`lib/dataGrid.ts`), `getStatusColor` (`lib/status.ts`) for feedback, LOA and visitor chips, `sendEmail`/`sendBccEmail`/`sendAllEmails` (`lib/email.ts`), the UTC range helpers (`lib/date.ts`), the hours aggregates (`lib/hours.ts`), and the ATC booking API calls (`lib/atcBookingApi.ts`).
 - Still copy-pasted: the VATUSA form-encoding loop (`actions/vatusa/*`) and the bot URL and key defaults. Extract a helper when you touch these.
 - There are no tests, and CI only builds. `npm run lint` is broken (see §2).
+
+### 7.5 Login (better-auth)
+- **Only the paths in `app/api/auth/[...all]/route.ts` are reachable.** better-auth also has endpoints to change or delete the own user, link accounts and log in with a password. The fields `cid` and `rating` accept input, because the VATSIM profile has to set them, so opening `/update-user` would let a user change their own CID. The `databaseHooks` in `auth/auth.ts` refuse user updates and deletes as a second barrier.
+- Never add a password or another login method, and keep `accountLinking` off. A user is identified by the CID, not by the email.
+- A new **required** `User` column without a default must be added to `additionalFields` in `auth/auth.ts` and get a value there, or new users cannot log in. The build does not catch this.
+- Call `getAuth()` inside a request, never at the top of a module. better-auth crashes without a secret, and the Docker image is built without one.
+- Leftovers for rolling back to next-auth, removed in a later release: the `next-auth` packages, `types/next-auth.d.ts`, `VerificationToken`, `User.emailVerified` and the unused `Account` columns.
 
 ---
 

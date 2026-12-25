@@ -26,7 +26,7 @@ Important variables (summary)
 - DEV_MODE: `true` to disable VATUSA roster checks for development only
 - DATABASE_URL: Postgres connection string
 - NEXTAUTH_URL: Base URL used for OAuth2 redirect (e.g. `http://localhost:3000`)
-- NEXTAUTH_SECRET: Secret used by NextAuth; use `openssl rand -hex 32` to generate
+- NEXTAUTH_SECRET: Secret used by better-auth to sign the session cookies; use `openssl rand -hex 32` to generate
 - VATSIM_CLIENT_ID, VATSIM_CLIENT_SECRET: VATSIM Connect credentials
 - VATUSA_FACILITY, VATUSA_API_KEY: Facility name and API key for VATUSA
 - UPLOADTHING_TOKEN: file upload token (if used)

@@ -20,7 +20,7 @@ import dynamic from "next/dynamic";
 import {toast} from "react-toastify";
 import {useRouter} from "next/navigation";
 import {CloudDone} from "@mui/icons-material";
-import {signOut} from "next-auth/react";
+import {logout} from "@/lib/authClient";
 import {getSeniorStaff} from "@/actions/staff";
 import OnboardingLoading from "@/components/Onboarding/OnboardingLoading";
 
@@ -172,10 +172,9 @@ export default function Onboarding({user,}: {
                                             variant="outlined"
                                             color="info"
                                             size="small"
-                                            onClick={() => {
-                                                signOut({
-                                                    callbackUrl: '/',
-                                                }).then();
+                                            onClick={async () => {
+                                                const error = await logout('/');
+                                                if (error) toast(error, {type: 'error'});
                                             }}
                                             sx={{ml: 1}}
                                         >
