@@ -184,7 +184,6 @@ The `security-fixes` branch closed most of what used to be listed here. The rule
 - Never add a password or another login method, and keep `accountLinking` off. A user is identified by the CID, not by the email.
 - A new **required** `User` column without a default must be added to `additionalFields` in `auth/auth.ts` and get a value there, or new users cannot log in. The build does not catch this.
 - Call `getAuth()` inside a request, never at the top of a module. better-auth crashes without a secret, and the Docker image is built without one.
-- The columns and the table that next-auth left behind are marked `@ignore`/`@@ignore` in `prisma/schema.prisma`, so the code cannot use them. Drop them in a release after the one that ignored them, because the old version still reads them during a rollout.
 
 ---
 
