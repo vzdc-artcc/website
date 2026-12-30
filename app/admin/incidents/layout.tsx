@@ -1,5 +1,6 @@
 import React from 'react';
 import {Stack, Typography} from "@mui/material";
+import CidWatermark from "@/components/Watermark/CidWatermark";
 import {isStaff, verifyPagePermission} from "@/lib/permissions";
 
 export default async function Layout({children}: { children: React.ReactNode }) {
@@ -16,7 +17,9 @@ export default async function Layout({children}: { children: React.ReactNode }) 
                     border: 1
                 }}>DO NOT
                 DISSEMINATE</Typography>
-            {children}
+            <CidWatermark>
+                {children}
+            </CidWatermark>
         </Stack>
     );
 }

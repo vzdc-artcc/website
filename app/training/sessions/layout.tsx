@@ -1,5 +1,6 @@
 import React from 'react';
 import {Card, CardContent} from "@mui/material";
+import CidWatermark from "@/components/Watermark/CidWatermark";
 import {isTrainingStaff, verifyPagePermission} from "@/lib/permissions";
 
 export default async function Layout({children}: { children: React.ReactNode }) {
@@ -8,7 +9,9 @@ export default async function Layout({children}: { children: React.ReactNode }) 
     return (
         <Card>
             <CardContent>
-                {children}
+                <CidWatermark>
+                    {children}
+                </CidWatermark>
             </CardContent>
         </Card>
     );
