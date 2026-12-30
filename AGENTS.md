@@ -17,7 +17,7 @@ Primary author: Aneesh Reddy (~50% of commits). Other contributors include Harry
 | Framework | Next.js 16 App Router, React 19, **React Compiler enabled** (`next.config.ts: reactCompiler: true`), `output: 'standalone'` |
 | Language | TypeScript `strict`, path alias `@/*` → repo root |
 | DB / ORM | PostgreSQL + Prisma 7 (`prisma-client` generator, output `generated/prisma`, driver adapter `@prisma/adapter-pg`). `lib/db.ts` keeps one client per process on `globalThis` (the server bundles load the module more than once) with a pool capped by `DATABASE_POOL_MAX` (default 4), a 10 s wait for a connection and a 30 s statement timeout |
-| Auth | **better-auth** (exact version pinned) with VATSIM OAuth as the only way to log in (`auth/auth.ts`, `auth/vatsimProvider.ts`), Prisma adapter, **database sessions** (30 days). Its secret and URL are still `NEXTAUTH_SECRET` and `NEXTAUTH_URL`. `next-auth` is still installed but unused, and is removed in a later release (§7.5) |
+| Auth | **better-auth** (exact version pinned) with VATSIM OAuth as the only way to log in (`auth/auth.ts`, `auth/vatsimProvider.ts`), Prisma adapter, **database sessions** (30 days). Its secret and URL are still `NEXTAUTH_SECRET` and `NEXTAUTH_URL`. It replaced next-auth in Dec 2026 (§7.5) |
 | UI | MUI v9 (+ x-data-grid, x-date-pickers), Emotion, `sx` styling only, plus ag-charts and FullCalendar. No Tailwind and no CSS modules. Theme in `theme/theme.ts` (CSS-variable light/dark schemes, primary `#500E0E`) |
 | Validation | Zod v4 (the `{error: ...}` param style) |
 | Email | MJML templates written as React (`@faire/mjml-react`), rendered in `actions/mjml.ts`, sent with nodemailer over AWS SES (`lib/email.ts`) |
@@ -86,7 +86,7 @@ The root layout (`app/layout.tsx`), `Navbar`, `StaffTasksAlert`, and every `Admi
 ## 5. Domain model and semantics (read before touching data)
 
 - **Identity:** `User.id` is a cuid. **`User.cid` is the VATSIM CID (a string)** and is what URLs, logs, and external APIs use (`/controllers/[cid]`, `/admin/controller/[cid]`). The VATSIM profile sets `id: cid`, but the adapter generates a cuid anyway. Never assume `id === cid`.
-- **The `User` type everywhere is the one in `types/auth.ts`**, not Prisma's and not `next-auth`'s. Prisma results get cast `as User` / `as User[]` / `as unknown as User` all over the code. `getSession` (`lib/permissions.ts`) asks better-auth whose session it is and loads that user with Prisma, so `session.user` has every column. The user better-auth itself returns only has a few.
+- **The `User` type everywhere is the one in `types/auth.ts`**, not Prisma's and not better-auth's. Prisma results get cast `as User` / `as User[]` / `as unknown as User` all over the code. `getSession` (`lib/permissions.ts`) asks better-auth whose session it is and loads that user with Prisma, so `session.user` has every column. The user better-auth itself returns only has a few.
 - **Ratings** are integers that index `lib/vatsim.ts` `RATINGS` (`1=OBS, 2=S1, 3=S2, 4=S3, 5=C1, 7=C3, 8=I1, ...`). Comparisons like `rating < 4` mean "below S3".
 - **Membership:** `controllerStatus` is `HOME | VISITOR | NONE`. `NONE` means off the roster (never joined, or purged). Purging (`actions/controller.ts`) sets `NONE` and clears roles and positions.
 - **Permissions have two parallel concepts:**
@@ -184,7 +184,7 @@ The `security-fixes` branch closed most of what used to be listed here. The rule
 - Never add a password or another login method, and keep `accountLinking` off. A user is identified by the CID, not by the email.
 - A new **required** `User` column without a default must be added to `additionalFields` in `auth/auth.ts` and get a value there, or new users cannot log in. The build does not catch this.
 - Call `getAuth()` inside a request, never at the top of a module. better-auth crashes without a secret, and the Docker image is built without one.
-- Leftovers for rolling back to next-auth, removed in a later release: the `next-auth` packages, `types/next-auth.d.ts`, `VerificationToken`, `User.emailVerified` and the unused `Account` columns.
+- The columns and the table that next-auth left behind are marked `@ignore`/`@@ignore` in `prisma/schema.prisma`, so the code cannot use them. Drop them in a release after the one that ignored them, because the old version still reads them during a rollout.
 
 ---
 
