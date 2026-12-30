@@ -32,7 +32,10 @@ import {
 import "@mdxeditor/editor/style.css";
 import {Box, GlobalStyles} from "@mui/material";
 import {useColorScheme} from "@mui/material/styles";
+import {toast} from "react-toastify";
+import {uploadMarkdownImage} from "@/actions/markdownImage";
 import {toDiscordMarkdown} from "@/lib/discordMarkdown";
+import {getImageError} from "@/lib/files";
 
 export type RichMarkdownEditorProps = {
     value: string,
@@ -42,6 +45,26 @@ export type RichMarkdownEditorProps = {
     // only offers what Discord can show, and writes the markdown the way Discord reads it
     discord?: boolean,
 };
+
+// The editor only logs a failed upload to the console, so the reason is shown here. It still has to throw, or the
+// editor would insert the image.
+const uploadImage = async (image: File) => {
+    const formData = new FormData();
+    formData.set('image', image);
+
+    const imageError = getImageError(image);
+    const {url, errors} = imageError ?
+        {errors: [{message: imageError}]} :
+        await uploadMarkdownImage(formData).catch(() => ({errors: [{message: 'Failed to upload the image.'}]}));
+
+    if (!url) {
+        const message = errors?.map((e) => e.message).join('. ') || 'Failed to upload the image.';
+        toast.error(message);
+        throw new Error(message);
+    }
+
+    return url;
+}
 
 // Underline and image resizing are left out: they are saved as HTML, which MarkdownContent does not render.
 const getPlugins = (initialMarkdown: string, discord: boolean) => [
@@ -54,7 +77,7 @@ const getPlugins = (initialMarkdown: string, discord: boolean) => [
     codeMirrorPlugin({codeBlockLanguages: {txt: 'Plain Text', '': 'Plain Text',},}),
     ...(discord ? [] : [
         thematicBreakPlugin(),
-        imagePlugin({disableImageResize: true,}),
+        imagePlugin({disableImageResize: true, imageUploadHandler: uploadImage,}),
         tablePlugin(),
     ]),
     diffSourcePlugin({diffMarkdown: initialMarkdown, viewMode: 'rich-text',}),
