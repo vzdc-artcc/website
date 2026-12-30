@@ -1,7 +1,7 @@
 'use server';
 
 import {after} from "next/server";
-import {UTApi} from "uploadthing/server";
+import {UTApi, UTFile} from "uploadthing/server";
 import {log} from "@/actions/lib/log";
 import {getFileUrl, getImageError} from "@/lib/files";
 import {isEventStaff, isTrainingStaff, verifyPermission} from "@/lib/permissions";
@@ -22,7 +22,10 @@ export const uploadMarkdownImage = async (formData: FormData): Promise<{ url?: s
         return {errors: [{message: error}]};
     }
 
-    const res = await ut.uploadFiles(image);
+    // the prefix tells these images apart from the other files on UploadThing (banners, publications), so that unused
+    // ones can be found later
+    const file = new UTFile([image], image.name, {type: image.type, customId: `md-${crypto.randomUUID()}`,});
+    const res = await ut.uploadFiles(file);
     if (!res.data) {
         return {errors: [{message: 'Failed to upload the image.'}]};
     }
