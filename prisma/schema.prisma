@@ -14,20 +14,15 @@ datasource db {
 }
 
 model Account {
-  id                String   @id @default(cuid())
+  id                String  @id @default(cuid())
   userId            String
-  type              String   @default("oauth")
   provider          String
   providerAccountId String
-  refresh_token     String?  @db.Text
-  access_token      String?  @db.Text
-  expires_at        Int?
-  token_type        String?
-  scopes            String[]
-  id_token          String?  @db.Text
-  session_state     String?
+  refresh_token     String? @db.Text
+  access_token      String? @db.Text
+  id_token          String? @db.Text
 
-  // written by better-auth, which replaces next-auth. password is always null: VATSIM is the only way to log in
+  // password is always null: VATSIM is the only way to log in
   accessTokenExpiresAt  DateTime?
   refreshTokenExpiresAt DateTime?
   scope                 String?
@@ -35,20 +30,29 @@ model Account {
   createdAt             DateTime  @default(now())
   updatedAt             DateTime  @default(now())
 
+  // left over from next-auth and unused. a later release drops them, because the old version still reads them during a rollout
+  type          String   @default("oauth") @ignore
+  expires_at    Int?     @ignore
+  token_type    String?  @ignore
+  scopes        String[] @ignore
+  session_state String?  @ignore
+
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@unique([provider, providerAccountId])
 }
 
+// left over from next-auth and unused, like the ignored columns of Account
 model VerificationToken {
   identifier String
   token      String   @unique
   expires    DateTime
 
   @@unique([identifier, token])
+  @@ignore
 }
 
-// used by better-auth to keep the state of a login in progress. replaces VerificationToken
+// used by better-auth to keep the state of a login in progress
 model Verification {
   id         String   @id @default(cuid())
   identifier String
@@ -80,7 +84,7 @@ model User {
   lastName           String?
   fullName           String?
   email              String?             @unique
-  emailVerified      DateTime?
+  emailVerified      DateTime?           @ignore
   emailIsVerified    Boolean             @default(false)
   createdAt          DateTime            @default(now())
   artcc              String

@@ -118,7 +118,7 @@ export const exportUserData = async (cid: string, redactThirdParties = true) => 
 
     // Signups, self cancellations and self edits are never written to the audit log, and deleted signups are
     // hard-deleted, so staff actions that mention the user are the only trace of positions that no longer exist.
-    const [auditLog, opsPlanFiles, verificationTokens] = await Promise.all([
+    const [auditLog, opsPlanFiles] = await Promise.all([
         prisma.log.findMany({
             where: {
                 OR: [
@@ -131,7 +131,6 @@ export const exportUserData = async (cid: string, redactThirdParties = true) => 
             orderBy: {timestamp: 'asc'},
         }),
         prisma.opsPlanFile.findMany({where: {createdBy: user.id}, include: {event: true}}),
-        user.email ? prisma.verificationToken.findMany({where: {identifier: user.email}}) : [],
     ]);
 
     const now = new Date();
@@ -206,9 +205,8 @@ export const exportUserData = async (cid: string, redactThirdParties = true) => 
             rows: user.accounts.map((a) => ({
                 provider: a.provider,
                 providerAccountId: a.providerAccountId,
-                type: a.type,
-                scopes: a.scope ?? a.scopes.join(' '),
-                tokenExpiresAt: a.accessTokenExpiresAt ?? (a.expires_at ? new Date(a.expires_at * 1000) : null),
+                scopes: a.scope,
+                tokenExpiresAt: a.accessTokenExpiresAt,
                 createdAt: a.createdAt,
             })),
         },
@@ -224,7 +222,6 @@ export const exportUserData = async (cid: string, redactThirdParties = true) => 
                     userAgent: s.userAgent,
                 })),
                 ...user.DiscordOauthState.map((s) => ({kind: 'Pending Discord link', expires: s.expiresAt})),
-                ...verificationTokens.map((t) => ({kind: 'Email verification', expires: t.expires})),
             ],
         },
         {
