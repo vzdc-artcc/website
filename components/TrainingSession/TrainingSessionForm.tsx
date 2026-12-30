@@ -94,7 +94,7 @@ export default function TrainingSessionForm({timeZone, trainingSession, data}: {
     const [additionalTrainerDescription, setAdditionalTrainerDescription] = useState<string>('');
     const [additionalNotes, setAdditionalNotes] = useState<string>(trainingSession?.additionalComments || '');
     const [trainerNotes, setTrainerNotes] = useState<string>(trainingSession?.trainerComments || '');
-    const [enableMarkdown, setEnableMarkdown] = useState<boolean>(!!trainingSession?.enableMarkdown);
+    const [enableMarkdown, setEnableMarkdown] = useState<boolean>(trainingSession?.enableMarkdown ?? true);
 
     const usersById = new Map([...data.students, ...data.trainers].map((u) => [u.id, u]));
     const yourStudentIds = new Set(data.yourStudentIds);
