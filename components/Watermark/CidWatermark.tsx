@@ -1,8 +1,8 @@
 import {ReactNode} from "react";
-import Watermark from "@/components/Watermark/Watermark";
+import ScreenshotWatermark from "@/components/Watermark/ScreenshotWatermark";
 import {getSession} from "@/lib/permissions";
 
-// Marks private pages with the CID of the person viewing them, so that a leaked screenshot can be traced.
+// Marks private pages with the CID of the person viewing them and the time, so that a leaked screenshot can be traced.
 export default async function CidWatermark({children}: { children: ReactNode, }) {
     const session = await getSession();
 
@@ -11,8 +11,8 @@ export default async function CidWatermark({children}: { children: ReactNode, })
     }
 
     return (
-        <Watermark text={session.user.cid}>
+        <ScreenshotWatermark text={session.user.cid} initialTime={new Date()}>
             {children}
-        </Watermark>
+        </ScreenshotWatermark>
     );
 }

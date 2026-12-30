@@ -51,7 +51,7 @@ export default function IncidentTable() {
     ];
 
     return (
-        <DataTable columns={columns} initialSort={[{field: 'timestamp', sort: 'desc'}]}
+        <DataTable columns={columns} disableExport initialSort={[{field: 'timestamp', sort: 'desc'}]}
                    fetchData={async (pagination, sortModel, filter) => {
                        const incidents = await fetchIncidents(pagination, sortModel, filter);
                        return {

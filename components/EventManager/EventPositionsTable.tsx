@@ -25,7 +25,6 @@ import SendDiscordEventDataButton from "@/components/EventManager/SendDiscordEve
 import EventPositionCsvButton from "@/components/EventManager/EventPositionCsvButton";
 import {getEventControllerInfo, ManagerEventPosition} from "@/lib/eventPosition";
 import ControllerChip from "@/components/EventManager/ControllerChip";
-import CidWatermark from "@/components/Watermark/CidWatermark";
 
 export default async function EventPositionsTable({event, positions}: {
     event: Event,
@@ -160,69 +159,67 @@ export default async function EventPositionsTable({event, positions}: {
                         <EventPositionCsvButton event={event} positions={positions}/>
                     </Box>
                 </Stack>
-                <CidWatermark>
-                    <TableContainer>
-                        <Table size="small">
-                            <TableHead>
-                                <TableRow>
-                                    <TableCell>Controller</TableCell>
-                                    <TableCell>Rq Pos</TableCell>
-                                    <TableCell>Rq Sec Pos</TableCell>
-                                    <TableCell>Rq Time</TableCell>
-                                    <TableCell>Notes</TableCell>
-                                    <TableCell>Fin Pos</TableCell>
-                                    <TableCell>Fin Time</TableCell>
-                                    <TableCell>Fin Notes</TableCell>
-                                    { !event.archived && <TableCell>Actions</TableCell> }
-                                </TableRow>
-                            </TableHead>
-                            <TableBody>
-                                {positions.map((position) => position.user && (
+                <TableContainer>
+                    <Table size="small">
+                        <TableHead>
+                            <TableRow>
+                                <TableCell>Controller</TableCell>
+                                <TableCell>Rq Pos</TableCell>
+                                <TableCell>Rq Sec Pos</TableCell>
+                                <TableCell>Rq Time</TableCell>
+                                <TableCell>Notes</TableCell>
+                                <TableCell>Fin Pos</TableCell>
+                                <TableCell>Fin Time</TableCell>
+                                <TableCell>Fin Notes</TableCell>
+                                { !event.archived && <TableCell>Actions</TableCell> }
+                            </TableRow>
+                        </TableHead>
+                        <TableBody>
+                            {positions.map((position) => position.user && (
 
-                                    <TableRow key={position.id}>
-                                        <TableCell>
-                                            <ControllerChip
-                                                user={position.user}
-                                                soloCert={position.soloCert}
-                                                published={position.published}
-                                                eventInfo={{
-                                                    requestedPosition: position.requestedPosition ?? null,
-                                                    eventNotes: position.notes ?? null,
-                                                    finalPosition: position.finalPosition ?? null,
-                                                    finalNotes: position.finalNotes ?? null,
-                                                                                                    lastControlledEvent: lastControlled[position.user.id] ?? null,
-                                                    certifications: certifications[position.user.id] ?? null,
-                                                }}
-                                            />
-                                        </TableCell>
-                                        <TableCell>{position.requestedPosition}</TableCell>
-                                        <TableCell>{position.requestedSecondaryPosition}</TableCell>
-                                        <TableCell>
-                                            <Tooltip title={`${formatZuluDate(position.requestedStartTime)} - ${formatZuluDate(position.requestedEndTime)}`}>
-                                                {getTimeRectangle(position, new Date(event.start), new Date(position.requestedStartTime), new Date(event.end), new Date(position.requestedEndTime))}
-                                            </Tooltip>
-                                        </TableCell>
-                                        <TableCell>{position.notes}</TableCell>
-                                        <TableCell>{position.finalPosition}</TableCell>
-                                        <TableCell>
-                                            <Tooltip title={`${formatZuluDate(position.finalStartTime || position.requestedStartTime)} - ${formatZuluDate(position.finalEndTime || position.requestedEndTime)}`}>
-                                                {getTimeRectangle(position, new Date(event.start), new Date(position.finalStartTime || position.requestedStartTime), new Date(event.end), new Date(position.finalEndTime || position.requestedEndTime))}
-                                            </Tooltip>
-                                        </TableCell>
-                                        <TableCell>{position.finalNotes}</TableCell>
-                                        { !event.archived && <TableCell>
-                                            <ButtonGroup variant="outlined" color="inherit" size="small">
-                                                <EventPositionPublishButton position={position}/>
-                                                <EventPositionEditButton event={event} position={position} />
-                                                <EventPositionDeleteButton position={position}/>
-                                            </ButtonGroup>
-                                        </TableCell> }
-                                    </TableRow>
-                                ))}
-                            </TableBody>
-                        </Table>
-                    </TableContainer>
-                </CidWatermark>
+                                <TableRow key={position.id}>
+                                    <TableCell>
+                                        <ControllerChip
+                                            user={position.user}
+                                            soloCert={position.soloCert}
+                                            published={position.published}
+                                            eventInfo={{
+                                                requestedPosition: position.requestedPosition ?? null,
+                                                eventNotes: position.notes ?? null,
+                                                finalPosition: position.finalPosition ?? null,
+                                                finalNotes: position.finalNotes ?? null,
+                                                                                                lastControlledEvent: lastControlled[position.user.id] ?? null,
+                                                certifications: certifications[position.user.id] ?? null,
+                                            }}
+                                        />
+                                    </TableCell>
+                                    <TableCell>{position.requestedPosition}</TableCell>
+                                    <TableCell>{position.requestedSecondaryPosition}</TableCell>
+                                    <TableCell>
+                                        <Tooltip title={`${formatZuluDate(position.requestedStartTime)} - ${formatZuluDate(position.requestedEndTime)}`}>
+                                            {getTimeRectangle(position, new Date(event.start), new Date(position.requestedStartTime), new Date(event.end), new Date(position.requestedEndTime))}
+                                        </Tooltip>
+                                    </TableCell>
+                                    <TableCell>{position.notes}</TableCell>
+                                    <TableCell>{position.finalPosition}</TableCell>
+                                    <TableCell>
+                                        <Tooltip title={`${formatZuluDate(position.finalStartTime || position.requestedStartTime)} - ${formatZuluDate(position.finalEndTime || position.requestedEndTime)}`}>
+                                            {getTimeRectangle(position, new Date(event.start), new Date(position.finalStartTime || position.requestedStartTime), new Date(event.end), new Date(position.finalEndTime || position.requestedEndTime))}
+                                        </Tooltip>
+                                    </TableCell>
+                                    <TableCell>{position.finalNotes}</TableCell>
+                                    { !event.archived && <TableCell>
+                                        <ButtonGroup variant="outlined" color="inherit" size="small">
+                                            <EventPositionPublishButton position={position}/>
+                                            <EventPositionEditButton event={event} position={position} />
+                                            <EventPositionDeleteButton position={position}/>
+                                        </ButtonGroup>
+                                    </TableCell> }
+                                </TableRow>
+                            ))}
+                        </TableBody>
+                    </Table>
+                </TableContainer>
             </CardContent>
         </Card>
     );
