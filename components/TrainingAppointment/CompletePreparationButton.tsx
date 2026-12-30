@@ -17,7 +17,7 @@ import {
     Typography
 } from "@mui/material";
 import {Check, ExpandMore, LocalLibrary, Visibility} from "@mui/icons-material";
-import Markdown from "react-markdown";
+import MarkdownContent from "@/components/Markdown/MarkdownContent";
 import {completePreparation} from "@/actions/trainingAppointment";
 import {toast} from "react-toastify";
 
@@ -58,7 +58,7 @@ export default function CompletePreparationButton({trainingAppointment, lessons}
                                 </AccordionSummary>
                                 <AccordionDetails>
                                     <Typography component="div">{lesson.traineePreparation ?
-                                        <Markdown>{lesson.traineePreparation}</Markdown> : 'There is no trainee preparation for this lesson.'}</Typography>
+                                        <MarkdownContent>{lesson.traineePreparation}</MarkdownContent> : 'There is no trainee preparation for this lesson.'}</Typography>
                                 </AccordionDetails>
                             </Accordion>
                         ))}

@@ -5,7 +5,7 @@ import {Box, Stack, Typography} from "@mui/material";
 import BroadcastDialog from "@/components/BroadcastViewer/BroadcastDialog";
 import Link from "next/link";
 import {FileOpen} from "@mui/icons-material";
-import Markdown from "react-markdown";
+import MarkdownContent from "@/components/Markdown/MarkdownContent";
 
 // the broadcasts the user has not seen, and the ones they saved for later (shown again on their profile)
 export default async function BroadcastViewer({user}: { user: User, }) {
@@ -64,9 +64,9 @@ export default async function BroadcastViewer({user}: { user: User, }) {
             seen: broadcast.seenBy.length > 0,
             content: (
                 <>
-                    <Markdown>
+                    <MarkdownContent>
                         {broadcast.description}
-                    </Markdown>
+                    </MarkdownContent>
                     {broadcast.file && (
                         <Box sx={{mt: 2,}}>
                             <Link href={`/publications/${broadcast.file.id}`} target="_blank"

@@ -1,13 +1,21 @@
 "use client";
 
-import React, {useEffect, useState} from "react";
+import React, {useState} from "react";
 import {Button, Grid} from "@mui/material";
 import Form from "next/form";
 import {toast} from "react-toastify";
 import FormSaveButton from "../Form/FormSaveButton";
-import MarkdownEditor from "@uiw/react-markdown-editor";
+import RichMarkdownEditor from "@/components/Markdown/RichMarkdownEditor";
 import {Event, EventPosition} from "@/generated/prisma/browser";
 import {saveOpsPlanFreeText} from "@/actions/eventPosition";
+
+const getInitialText = (event: Event): string => {
+    if (event.opsFreeText) return event.opsFreeText;
+
+    const configs = (event.featuredFieldConfigs ?? {}) as any;
+    const legacy = configs.OPS_FREE_TEXT ?? configs.opsFreeText ?? "";
+    return typeof legacy === "string" ? legacy : JSON.stringify(legacy, null, 2);
+}
 
 export default function OpsPlanFreeTextForm({
                                                 admin,
@@ -18,31 +26,8 @@ export default function OpsPlanFreeTextForm({
     event: Event;
     eventPosition?: EventPosition | null;
 }) {
-    const [text, setText] = useState<string>("");
+    const [text, setText] = useState<string>(() => getInitialText(event));
     const [saving, setSaving] = useState(false);
-
-    useEffect(() => {
-        try {
-            const opsFromEvent = (event as any)?.opsFreeText;
-            if (typeof opsFromEvent === "string" && opsFromEvent.length > 0) {
-                setText(opsFromEvent);
-                return;
-            }
-
-            const configs = (event as any)?.featuredFieldConfigs ?? {};
-            const legacy = configs?.OPS_FREE_TEXT ?? configs?.opsFreeText ?? "";
-            if (typeof legacy === "string") {
-                setText(legacy);
-            } else if (legacy != null) {
-                setText(JSON.stringify(legacy, null, 2));
-            } else {
-                setText("");
-            }
-        } catch (e) {
-            console.error("OpsPlanFreeTextForm: failed to parse initial content", e);
-            setText("");
-        }
-    }, [event?.id, (event as any)?.opsFreeText, (event as any)?.featuredFieldConfigs]);
 
     const handleSubmit = async (formData: FormData) => {
         if (!admin && (eventPosition || event.positionsLocked)) {
@@ -81,11 +66,10 @@ export default function OpsPlanFreeTextForm({
         <Form action={handleSubmit}>
             <Grid container spacing={2} columns={6}>
                 <Grid size={6}>
-                    <MarkdownEditor
+                    <RichMarkdownEditor
                         value={text}
-                        onChange={(value?: string) => setText(value ?? "")}
-                        enableScroll={false}
-                        minHeight="400px"
+                        onChange={setText}
+                        minHeight={400}
                     />
                 </Grid>
                 <Grid size={6}>

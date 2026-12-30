@@ -18,7 +18,7 @@ import {
     Typography
 } from "@mui/material";
 import Image from "next/image";
-import Markdown from "react-markdown";
+import MarkdownContent from "@/components/Markdown/MarkdownContent";
 import Placeholder from "@/public/img/logo_large.png";
 import {formatTimezoneDate, formatZuluDate} from '@/lib/date';
 import {getSession} from '@/lib/permissions';
@@ -118,7 +118,7 @@ export default async function Page(props: { params: Promise<{ id: string }> }) {
                                     <Typography
                                         variant="subtitle2">{event.featuredFields.join(" • ") || 'No fields'}</Typography>
                                 </Stack>
-                                <Markdown>{event.description}</Markdown>
+                                <MarkdownContent>{event.description}</MarkdownContent>
                             </Grid>
                         </Grid>
                     </CardContent>

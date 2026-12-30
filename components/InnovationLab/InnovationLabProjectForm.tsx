@@ -4,7 +4,7 @@ import {InnovationLabProject} from "@/generated/prisma/browser";
 import Form from "next/form";
 import {Box, Stack, TextField, Typography} from "@mui/material";
 import FormSaveButton from "@/components/Form/FormSaveButton";
-import MarkdownEditor from "@uiw/react-markdown-editor";
+import RichMarkdownEditor from "@/components/Markdown/RichMarkdownEditor";
 import {createOrUpdateInnovationLabProject} from "@/actions/innovation";
 import {toast} from "react-toastify";
 import {useRouter} from "next/navigation";
@@ -45,9 +45,8 @@ export default function InnovationLabProjectForm({project}: { project?: Innovati
                 <TextField fullWidth variant="filled" label="Alias" value={alias}
                            helperText="Must be unique to all projects.  /innovation/:alias will be the URL for this project."
                            onChange={(e) => setAlias(e.target.value)}/>
-                <MarkdownEditor
-                    enableScroll={false}
-                    minHeight="400px"
+                <RichMarkdownEditor
+                    minHeight={400}
                     value={description}
                     onChange={(d) => setDescription(d)}
                 />

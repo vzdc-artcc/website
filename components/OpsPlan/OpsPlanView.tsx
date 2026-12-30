@@ -24,7 +24,7 @@ import {OpenInNew} from "@mui/icons-material";
 import Link from "next/link";
 import {notFound} from "next/navigation";
 import {classifyPosition} from "@/actions/classifyPosition";
-import Markdown from "react-markdown";
+import MarkdownContent from "@/components/Markdown/MarkdownContent";
 import OpsPlanTmiTable from "@/components/OpsPlan/OpsPlanTmiTable";
 
 type Props = {
@@ -468,7 +468,7 @@ export default async function OpsPlanView({ eventId, publishedOnly }: Props) {
                                 {event.opsPlanPublished ? (
                                     <Box sx={{ mt: 1 }}>
                                         <Paper variant="outlined" sx={{ p: 2, bgcolor: 'background.default' }}>
-                                            <Markdown>{String(event.opsFreeText)}</Markdown>
+                                            <MarkdownContent>{String(event.opsFreeText)}</MarkdownContent>
                                         </Paper>
                                     </Box>
                                 ) : (

@@ -2,7 +2,7 @@
 import React, {useState} from 'react';
 import {LessonRubricCell, LessonRubricCriteria} from "@/generated/prisma/browser";
 import {Table, TableBody, TableCell, TableContainer, TableHead, TableRow, Tooltip} from "@mui/material";
-import Markdown from "react-markdown";
+import MarkdownContent from "@/components/Markdown/MarkdownContent";
 
 export type CriteriaWithCells = LessonRubricCriteria & {
     cells: LessonRubricCell[],
@@ -44,7 +44,7 @@ export default function LessonRubricGridInteractive({criteria, scores, updateSco
                 <TableBody>
                     {criteria.map((criterion) => (
                         <TableRow key={criterion.id}>
-                            <Tooltip title={<Markdown>{criterion.description}</Markdown>}>
+                            <Tooltip title={<MarkdownContent>{criterion.description}</MarkdownContent>}>
                                 <TableCell>{criterion.criteria}</TableCell>
                             </Tooltip>
                             {Array.from({length: criterion.maxPoints + 1}, (_, i) => i).map((point) => (

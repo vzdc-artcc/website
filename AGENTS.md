@@ -176,6 +176,7 @@ The `security-fixes` branch closed most of what used to be listed here. The rule
 
 ### 7.4 Maintainability
 - Shared helpers to reuse: `getFileUrl` (`lib/files.ts`), `stringFilter`/`userSearchWhere`/`sortOrderBy` (`lib/dataGrid.ts`), `getStatusColor` (`lib/status.ts`) for feedback, LOA and visitor chips, `sendEmail`/`sendBccEmail`/`sendAllEmails` (`lib/email.ts`), the UTC range helpers (`lib/date.ts`), the hours aggregates (`lib/hours.ts`), and the ATC booking API calls (`lib/atcBookingApi.ts`).
+- **Markdown:** edit it with `components/Markdown/RichMarkdownEditor.tsx` (MDXEditor; pass `discord` for text that is sent to Discord, which limits the toolbar and runs `lib/discordMarkdown.ts`) and show it with `components/Markdown/MarkdownContent.tsx`. Do not use `@mdxeditor/editor` or `react-markdown` directly. Text with HTML-like parts such as `<callsign>` does not open in rich text mode; the editor asks to fix it in source mode.
 - Still copy-pasted: the VATUSA form-encoding loop (`actions/vatusa/*`) and the bot URL and key defaults. Extract a helper when you touch these.
 - There are no tests, and CI only builds. `npm run lint` is broken (see §2).
 
