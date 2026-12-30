@@ -30,6 +30,7 @@ export default function DataTable<T>(
         initialFilter,
         initialSort,
         fetchData,
+        disableExport,
         children,
     }:
         {
@@ -42,6 +43,7 @@ export default function DataTable<T>(
                 data: T[],
                 rowCount: number,
             }>,
+            disableExport?: boolean,
             children?: React.ReactNode,
         }
 ) {
@@ -163,7 +165,13 @@ export default function DataTable<T>(
                 {!data ? <DataGridSkeleton rows={Math.min(pagination.pageSize, 10)}/> : <DataGrid
                     sx={{mt: 2,}}
                     loading={loading}
-                    slotProps={{loadingOverlay: {variant: 'skeleton', noRowsVariant: 'skeleton',},}}
+                    slotProps={{
+                        loadingOverlay: {variant: 'skeleton', noRowsVariant: 'skeleton',},
+                        toolbar: {
+                            csvOptions: {disableToolbarButton: disableExport,},
+                            printOptions: {disableToolbarButton: disableExport,},
+                        },
+                    }}
                     rows={data}
                     autoHeight
                     columns={columns}

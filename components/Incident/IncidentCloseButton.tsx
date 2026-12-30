@@ -5,7 +5,7 @@ import {closeIncident} from "@/actions/incident";
 import {toast} from "react-toastify";
 import {Check} from "@mui/icons-material";
 
-export default function IncidentCloseButton({incidentId}: { incidentId: string, }) {
+export default function IncidentCloseButton({incidentId, onClose,}: { incidentId: string, onClose?: () => void, }) {
 
     const handleClick = async () => {
         const {errors} = await closeIncident(incidentId);
@@ -15,6 +15,7 @@ export default function IncidentCloseButton({incidentId}: { incidentId: string, 
         }
 
         toast('Incident closed successfully.', {type: 'success'});
+        onClose?.();
     }
 
     return (
