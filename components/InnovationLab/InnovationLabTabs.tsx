@@ -2,7 +2,7 @@
 import React from 'react';
 import {InnovationLabProject} from "@/generated/prisma/browser";
 import {Box, Tab, Tabs, Typography} from "@mui/material";
-import Markdown from "react-markdown";
+import MarkdownContent from "@/components/Markdown/MarkdownContent";
 import {formatZuluDate} from "@/lib/date";
 
 export default function InnovationLabTabs({projects, startingAlias}: {
@@ -29,7 +29,7 @@ export default function InnovationLabTabs({projects, startingAlias}: {
                         <Typography variant="h6">{project.name}</Typography>
                         <Typography variant="caption">Updated {formatZuluDate(project.updatedAt)} ●
                             Created {formatZuluDate(project.createdAt)}</Typography>
-                        <Markdown>{project.description}</Markdown>
+                        <MarkdownContent>{project.description}</MarkdownContent>
                     </Box>
                 ))}
             </Box>

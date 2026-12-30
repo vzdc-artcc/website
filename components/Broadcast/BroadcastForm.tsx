@@ -3,7 +3,7 @@ import React, {useState} from 'react';
 import Form from "next/form";
 import {Autocomplete, FormControlLabel, Grid, Switch, TextField, Typography} from "@mui/material";
 import type {MailGroup} from "@/lib/mailGroups";
-import MarkdownEditor from "@uiw/react-markdown-editor";
+import RichMarkdownEditor from "@/components/Markdown/RichMarkdownEditor";
 import FormSaveButton from "@/components/Form/FormSaveButton";
 import {createOrUpdateBroadcast} from "@/actions/broadcast";
 import {toast} from "react-toastify";
@@ -78,9 +78,8 @@ export default function BroadcastForm({broadcast, file, allFiles, groups = [],}:
                 </Grid>
                 <Grid size={2}>
                     <Typography gutterBottom>Description:</Typography>
-                    <MarkdownEditor
-                        enableScroll={false}
-                        minHeight="200px"
+                    <RichMarkdownEditor
+                        minHeight={200}
                         value={description}
                         onChange={(d) => setDescription(d)}
                     />

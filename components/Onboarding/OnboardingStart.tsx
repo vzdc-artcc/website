@@ -3,7 +3,7 @@ import React, {useEffect} from 'react';
 import {OnboardingStepProps} from "@/components/Onboarding/Onboarding";
 import {fetchWelcomeMessages} from "@/actions/welcome-messages";
 import {Box, Button, Typography} from "@mui/material";
-import Markdown from "react-markdown";
+import MarkdownContent from "@/components/Markdown/MarkdownContent";
 import {ArrowForward} from "@mui/icons-material";
 import OnboardingLoading from "@/components/Onboarding/OnboardingLoading";
 
@@ -32,7 +32,7 @@ export default function OnboardingStart({user, moveNext,}: OnboardingStepProps) 
             <Box sx={{width: '100%',}}>
                 <Typography variant="h5" gutterBottom>Hi {user.firstName},</Typography>
                 <OnboardingLoading show={!welcomeMessage}>
-                    <Markdown>{welcomeMessage}</Markdown>
+                    <MarkdownContent>{welcomeMessage}</MarkdownContent>
                 </OnboardingLoading>
             </Box>
             <Box>

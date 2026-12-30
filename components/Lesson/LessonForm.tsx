@@ -2,7 +2,7 @@
 import React from 'react';
 import {Lesson} from "@/generated/prisma/browser";
 import {Box, FormControlLabel, FormGroup, Grid, MenuItem, Switch, TextField, Typography} from "@mui/material";
-import MarkdownEditor from "@uiw/react-markdown-editor";
+import RichMarkdownEditor from "@/components/Markdown/RichMarkdownEditor";
 import {createOrUpdateLessonDetails} from "@/actions/lesson";
 import {toast} from "react-toastify";
 import FormSaveButton from "@/components/Form/FormSaveButton";
@@ -109,22 +109,18 @@ export default function LessonForm({lesson}: { lesson?: Lesson, }) {
                     </FormGroup>
                 </Grid>
                 <Grid size={2}>
-                    <Box sx={{maxWidth: '700px',}}>
+                    <Box sx={{maxWidth: '900px',}}>
                         <Typography variant="subtitle1" sx={{mb: 1,}}>Description</Typography>
-                        <MarkdownEditor
-                            enableScroll={false}
-                            minHeight="300px"
+                        <RichMarkdownEditor
                             value={description}
                             onChange={(d) => setDescription(d)}
                         />
                     </Box>
                 </Grid>
                 <Grid size={2}>
-                    <Box sx={{maxWidth: '700px',}}>
+                    <Box sx={{maxWidth: '900px',}}>
                         <Typography variant="subtitle1" sx={{mb: 1,}}>Trainee Preparation</Typography>
-                        <MarkdownEditor
-                            enableScroll={false}
-                            minHeight="300px"
+                        <RichMarkdownEditor
                             value={traineePreparation}
                             onChange={(d) => setTraineePreparation(d)}
                         />

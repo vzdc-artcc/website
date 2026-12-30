@@ -24,7 +24,7 @@ import {
 import {DateTimePicker, LocalizationProvider} from "@mui/x-date-pickers";
 import {AdapterDayjs} from "@mui/x-date-pickers/AdapterDayjs";
 import {Event, EventType} from "@/generated/prisma/browser";
-import MarkdownEditor from "@uiw/react-markdown-editor";
+import RichMarkdownEditor from "@/components/Markdown/RichMarkdownEditor";
 import dayjs, {Dayjs} from "dayjs";
 import utc from "dayjs/plugin/utc";
 import Form from "next/form";
@@ -34,7 +34,7 @@ import {upsertEvent} from "@/actions/event";
 import {validateEventInput} from "@/lib/event";
 import {toast} from "react-toastify";
 import {useRouter} from "next/navigation";
-import Markdown from "react-markdown";
+import MarkdownContent from "@/components/Markdown/MarkdownContent";
 import {ZodErrorSlimResponse} from "@/types";
 
 export default function EventForm({ event }: { event?: Event, }) {
@@ -232,11 +232,10 @@ export default function EventForm({ event }: { event?: Event, }) {
                             </Stack>
                         </AccordionSummary>
                         <AccordionDetails>
-                            { event?.archived && <Box sx={{ mb: 2, }}><Markdown>{event.description}</Markdown></Box> }
+                            { event?.archived && <Box sx={{ mb: 2, }}><MarkdownContent>{event.description}</MarkdownContent></Box> }
                             { !event?.archived && <Box sx={{ mb: 2, }}>
-                                <MarkdownEditor
-                                    enableScroll={false}
-                                    minHeight="400px"
+                                <RichMarkdownEditor
+                                    minHeight={400}
                                     value={description}
                                     onChange={(d) => setDescription(d)}
                                 />

@@ -15,7 +15,7 @@ import {
 } from "@mui/material";
 import LessonRubricGrid from "@/components/Lesson/LessonRubricGrid";
 import {ExpandMore} from "@mui/icons-material";
-import Markdown from "react-markdown";
+import MarkdownContent from "@/components/Markdown/MarkdownContent";
 import {formatZuluDate, getDuration} from "@/lib/date";
 import TrainingMarkdownSwitch from './TrainingMarkdownSwitch';
 import PerformanceIndicatorInformation from "@/components/TrainingSession/PerformanceIndicatorInformation";
@@ -154,7 +154,7 @@ export default async function TrainingSessionInformation({id, trainerView}: { id
                                                             <Typography>{mistake.facility ? `${mistake.facility} - ` : ''}{mistake.name}</Typography>
                                                         </AccordionSummary>
                                                         <AccordionDetails>
-                                                            <Markdown>{mistake.description}</Markdown>
+                                                            <MarkdownContent>{mistake.description}</MarkdownContent>
                                                         </AccordionDetails>
                                                     </Accordion>
                                                 ))}

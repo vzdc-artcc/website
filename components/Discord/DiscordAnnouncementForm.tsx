@@ -4,7 +4,7 @@ import React, {useState} from 'react';
 import {Autocomplete, Box, Button, Grid, TextField} from '@mui/material';
 import {useFormStatus} from 'react-dom';
 import {toast} from 'react-toastify';
-import dynamic from 'next/dynamic';
+import RichMarkdownEditor from '@/components/Markdown/RichMarkdownEditor';
 import {sendAnnouncement} from '@/actions/discord';
 
 const ANNOUNCEMENT_TYPES_OPTIONS_FLAT = [
@@ -24,11 +24,6 @@ const ANNOUNCEMENT_TYPES_OPTIONS_FLAT = [
     { value: 'event-reminder', label: 'Event Reminder', group: 'Event Specifics' },
     { value: 'event-posting', label: 'Event Posting', group: 'Event Specifics' },
 ];
-
-const DynamicMarkdownEditor = dynamic(
-    () => import('@uiw/react-markdown-editor'),
-    { ssr: false }
-);
 
 
 export default function DiscordAnnouncementForm() {
@@ -117,14 +112,13 @@ export default function DiscordAnnouncementForm() {
                         />
                     </Grid>
                     <Grid size={12}>
-                        <DynamicMarkdownEditor
+                        <RichMarkdownEditor
                             value={body}
                             onChange={(value: string) => {
                                 setBody(value);
                             }}
-                            height="250px"
-                            enableScroll={false}
-                            toolbarBottom={true}
+                            minHeight={250}
+                            discord
                             readOnly={pending}
                         />
                     </Grid>

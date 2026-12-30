@@ -1,6 +1,6 @@
 import React from 'react';
 import {Card, CardContent, IconButton, Stack, Tooltip, Typography} from "@mui/material";
-import Markdown from "react-markdown";
+import MarkdownContent from "@/components/Markdown/MarkdownContent";
 import prisma from "@/lib/db";
 import {notFound} from "next/navigation";
 import LessonRubricGrid from "@/components/Lesson/LessonRubricGrid";
@@ -46,9 +46,9 @@ export default async function LessonCard({lessonId}: { lessonId: string }) {
                 <Typography variant="subtitle2">{lesson.identifier}</Typography>
                 <Typography variant="subtitle2">{lesson.position}</Typography>
                 <Typography variant="subtitle2">{lesson.duration} minutes</Typography>
-                <Markdown>
+                <MarkdownContent>
                     {lesson.description}
-                </Markdown>
+                </MarkdownContent>
                 <Typography variant="h6">Grading</Typography>
                 <LessonRubricGrid lessonId={lessonId}/>
             </CardContent>

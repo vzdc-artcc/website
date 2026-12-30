@@ -35,7 +35,7 @@ import {AdapterDayjs} from "@mui/x-date-pickers/AdapterDayjs";
 import TrainingTicketForm, {TicketLesson, TicketScore} from "@/components/TrainingSession/TrainingTicketForm";
 import {Add, Delete, ExpandMore} from "@mui/icons-material";
 import {toast} from "react-toastify";
-import MarkdownEditor from "@uiw/react-markdown-editor";
+import RichMarkdownEditor from "@/components/Markdown/RichMarkdownEditor";
 import FormSaveButton from "@/components/Form/FormSaveButton";
 import {createOrUpdateTrainingSession} from "@/actions/trainingSession"
 import utc from "dayjs/plugin/utc";
@@ -94,7 +94,7 @@ export default function TrainingSessionForm({timeZone, trainingSession, data}: {
     const [additionalTrainerDescription, setAdditionalTrainerDescription] = useState<string>('');
     const [additionalNotes, setAdditionalNotes] = useState<string>(trainingSession?.additionalComments || '');
     const [trainerNotes, setTrainerNotes] = useState<string>(trainingSession?.trainerComments || '');
-    const [enableMarkdown, setEnableMarkdown] = useState<boolean>(!!trainingSession?.enableMarkdown);
+    const [enableMarkdown, setEnableMarkdown] = useState<boolean>(trainingSession?.enableMarkdown ?? true);
 
     const usersById = new Map([...data.students, ...data.trainers].map((u) => [u.id, u]));
     const yourStudentIds = new Set(data.yourStudentIds);
@@ -333,9 +333,8 @@ export default function TrainingSessionForm({timeZone, trainingSession, data}: {
                                 label="Enable Markdown Editor"/>
                             <Typography variant="subtitle1" sx={{mb: 1,}}>Additional Comments</Typography>
                             {enableMarkdown ?
-                                <MarkdownEditor
-                                    enableScroll={false}
-                                    minHeight="200px"
+                                <RichMarkdownEditor
+                                    minHeight={200}
                                     value={additionalNotes}
                                     onChange={(d) => setAdditionalNotes(d)}
                                 />
@@ -356,9 +355,8 @@ export default function TrainingSessionForm({timeZone, trainingSession, data}: {
                         <Box>
                             <Typography variant="subtitle1" sx={{mb: 1,}}>Trainer Comments</Typography>
                             {enableMarkdown ?
-                                <MarkdownEditor
-                                    enableScroll={false}
-                                    minHeight="200px"
+                                <RichMarkdownEditor
+                                    minHeight={200}
                                     value={trainerNotes}
                                     onChange={(d) => setTrainerNotes(d)}
                                 />

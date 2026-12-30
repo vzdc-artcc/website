@@ -3,7 +3,7 @@ import prisma from "@/lib/db";
 import {Box, Button, Card, CardContent, Grid, Stack, Typography} from "@mui/material";
 import Link from "next/link";
 import {FileOpen, KeyboardArrowLeft} from "@mui/icons-material";
-import Markdown from "react-markdown";
+import MarkdownContent from "@/components/Markdown/MarkdownContent";
 import {formatZuluDate} from "@/lib/date";
 import {verifyPagePermission} from "@/lib/permissions";
 
@@ -78,7 +78,7 @@ export default async function Page() {
                                     <CardContent sx={{maxHeight: 300, overflow: 'auto',}}>
                                         <Typography variant="caption">{formatZuluDate(broadcast.timestamp)}</Typography>
                                         <Typography variant="h6" gutterBottom>{broadcast.title}</Typography>
-                                        <Markdown>{broadcast.description}</Markdown>
+                                        <MarkdownContent>{broadcast.description}</MarkdownContent>
                                         {broadcast.file && (
                                             <Box sx={{mt: 2,}}>
                                                 <Link href={`/publications/${broadcast.file.id}`} target="_blank"

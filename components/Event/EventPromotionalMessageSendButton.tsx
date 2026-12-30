@@ -13,7 +13,7 @@ import {
     TextField,
     Tooltip
 } from "@mui/material";
-import MarkdownEditor from "@uiw/react-markdown-editor";
+import RichMarkdownEditor from "@/components/Markdown/RichMarkdownEditor";
 import {toast} from "react-toastify";
 import {sendEventPromotionalMessage} from "@/actions/discord";
 
@@ -57,9 +57,9 @@ export default function EventPromotionalMessageSendButton({event}: { event: Even
                     <DialogContentText>{event.name}</DialogContentText>
                     <TextField sx={{my: 2,}} fullWidth variant="filled" label="Title" value={title}
                                onChange={(e) => setTitle(e.target.value)} required/>
-                    <MarkdownEditor
-                        enableScroll={false}
-                        minHeight="400px"
+                    <RichMarkdownEditor
+                        minHeight={400}
+                        discord
                         value={body}
                         onChange={(b) => setBody(b)}
                     />

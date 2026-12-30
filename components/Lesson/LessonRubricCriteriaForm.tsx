@@ -2,7 +2,7 @@
 import React, {useState} from 'react';
 import {Lesson, LessonRubricCriteria} from "@/generated/prisma/browser";
 import {Box, Grid, TextField, Typography} from "@mui/material";
-import MarkdownEditor from "@uiw/react-markdown-editor";
+import RichMarkdownEditor from "@/components/Markdown/RichMarkdownEditor";
 import FormSaveButton from "@/components/Form/FormSaveButton";
 import {createOrUpdateLessonRubricCriteria} from "@/actions/lessonRubricCriteria";
 import {toast} from "react-toastify";
@@ -60,9 +60,7 @@ export default function LessonRubricCriteriaForm({lesson, criteria}: {
                 <Grid size={2}>
                     <Box sx={{maxWidth: '700px',}}>
                         <Typography variant="subtitle1" sx={{mb: 1,}}>Description</Typography>
-                        <MarkdownEditor
-                            enableScroll={false}
-                            minHeight="300px"
+                        <RichMarkdownEditor
                             value={description}
                             onChange={(d) => setDescription(d)}
                         />
