@@ -11,6 +11,7 @@ import {isStaff, verifyPermission} from "@/lib/permissions";
 import {after} from "next/server";
 import {log} from "@/actions/lib/log";
 import {sortOrderBy, userSearchWhere} from "@/lib/dataGrid";
+import {formatZuluDate} from "@/lib/date";
 
 const reportZ = z.object({
     reporteeCallsign: z.string(),
@@ -71,6 +72,48 @@ export const createIncident = async (formData: FormData) => {
     revalidatePath('/admin/incidents');
 
     return {report: {id: report.id}};
+}
+
+// The only way to read a full report. The view is logged before the report is returned, so it cannot be read without a log entry.
+export const viewIncident = async (id: string) => {
+    await verifyPermission(isStaff);
+
+    const incident = await prisma.incidentReport.findUnique({
+        where: {
+            id,
+        },
+        select: {
+            id: true,
+            timestamp: true,
+            reason: true,
+            closed: true,
+            reporterCallsign: true,
+            reporteeCallsign: true,
+            reportee: {
+                select: {
+                    cid: true,
+                    firstName: true,
+                    lastName: true,
+                },
+            },
+            reporter: {
+                select: {
+                    cid: true,
+                    firstName: true,
+                    lastName: true,
+                    email: true,
+                },
+            },
+        },
+    });
+
+    if (!incident) {
+        return {errors: [{message: 'This incident report does not exist.'}]};
+    }
+
+    await log("VIEW", "INCIDENT_REPORT", `Viewed incident report for ${incident.reportee.firstName} ${incident.reportee.lastName} (${incident.reportee.cid}) from ${formatZuluDate(incident.timestamp)}`);
+
+    return {incident};
 }
 
 export const closeIncident = async (id: string) => {
