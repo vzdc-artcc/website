@@ -14,7 +14,6 @@
     "lint": "next lint"
   },
   "dependencies": {
-    "@auth/prisma-adapter": "^2.11.3",
     "@aws-sdk/client-sesv2": "^3.1187.0",
     "@emotion/cache": "^11.14.0",
     "@emotion/react": "^11.14.0",
@@ -43,7 +42,6 @@
     "ics": "^3.12.4",
     "mjml": "^5.4.1",
     "next": "^16.5.3",
-    "next-auth": "^4.24.15",
     "nodemailer": "^10.6.5",
     "pg": "^8.23.1",
     "prisma": "~7.10.1",
@@ -71,12 +69,6 @@
     "typescript": "^5.9.3"
   },
   "overrides": {
-    "next-auth": {
-      "nodemailer": "$nodemailer"
-    },
-    "@auth/core": {
-      "nodemailer": "$nodemailer"
-    },
     "react-material-ui-carousel": {
       "react": "$react",
       "react-dom": "$react-dom",
