@@ -111,6 +111,17 @@ export const fetchLessons = async (pagination: GridPaginationModel, sort: GridSo
     ]);
 };
 
+export const fetchLessonFig = async (id: string) => {
+    await verifyPermission(isTrainingStaff);
+
+    const lesson = await prisma.lesson.findUnique({
+        where: {id},
+        select: {fig: true},
+    });
+
+    return lesson?.fig || null;
+}
+
 const getWhere = (filter?: GridFilterItem): Prisma.LessonWhereInput => {
     switch (filter?.field) {
         case 'name':

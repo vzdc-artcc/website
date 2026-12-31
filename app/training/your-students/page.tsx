@@ -22,6 +22,7 @@ import {formatTimezoneDate, formatZuluDate, getTimeAgo, getTimeIn} from "@/lib/d
 import TrainingAppointmentFormDialog from "@/components/TrainingAppointment/TrainingAppointmentFormDialog";
 import TrainingAppointmentDeleteButton from "@/components/TrainingAppointment/TrainingAppointmentDeleteButton";
 import {format} from "date-fns";
+import LessonFigDialog from "@/components/Lesson/LessonFigDialog";
 import TicketChips from "@/components/Training/TicketChips";
 import TrainerSideRequestButton from "@/components/TrainerReleaseRequest/TrainerSideRequestButton";
 import {isTrainingStaff, verifyPagePermission} from "@/lib/permissions";
@@ -215,11 +216,14 @@ export default async function Page() {
                             mb: 1
                         }}>
                         <Typography variant="h5">Your Upcoming Sessions</Typography>
-                        <TrainingAppointmentFormDialog timeZone={session.user.timezone}
-                                                       allTrainers={allTrainers}
-                                                       assignedStudentIds={assignedStudentIds}
-                                                       allStudents={allStudents}
-                                                       allLessons={allLessons}/>
+                        <Stack direction="row" spacing={1} useFlexGap sx={{flexWrap: 'wrap', justifyContent: 'flex-end',}}>
+                            <LessonFigDialog allLessons={allLessons.map(({id, identifier, name}) => ({id, identifier, name,}))}/>
+                            <TrainingAppointmentFormDialog timeZone={session.user.timezone}
+                                                           allTrainers={allTrainers}
+                                                           assignedStudentIds={assignedStudentIds}
+                                                           allStudents={allStudents}
+                                                           allLessons={allLessons}/>
+                        </Stack>
                     </Stack>
                     {trainingAppointments.length === 0 &&
                         <Typography>You have no upcoming training appointments.</Typography>}
