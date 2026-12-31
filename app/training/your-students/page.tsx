@@ -1,6 +1,5 @@
 import React from 'react';
 import {
-    Button,
     Card,
     CardContent,
     Chip,
@@ -18,11 +17,12 @@ import {
 import prisma from "@/lib/db";
 import {getRating} from "@/lib/vatsim";
 import Link from "next/link";
-import {Check, Close, Event, Info, LocalActivity, MenuBook, MilitaryTech, PendingOutlined, People} from "@mui/icons-material";
+import {Check, Close, Event, Info, LocalActivity, MilitaryTech, PendingOutlined, People} from "@mui/icons-material";
 import {formatTimezoneDate, formatZuluDate, getTimeAgo, getTimeIn} from "@/lib/date";
 import TrainingAppointmentFormDialog from "@/components/TrainingAppointment/TrainingAppointmentFormDialog";
 import TrainingAppointmentDeleteButton from "@/components/TrainingAppointment/TrainingAppointmentDeleteButton";
 import {format} from "date-fns";
+import LessonFigDialog from "@/components/Lesson/LessonFigDialog";
 import TicketChips from "@/components/Training/TicketChips";
 import TrainerSideRequestButton from "@/components/TrainerReleaseRequest/TrainerSideRequestButton";
 import {isTrainingStaff, verifyPagePermission} from "@/lib/permissions";
@@ -124,7 +124,7 @@ export default async function Page() {
         },
     };
 
-    const [allStudents, allTrainers, allLessons, students, trainingAppointments, otsAssignments] = await Promise.all([
+    const [allStudents, allTrainers, allLessons, figLessons, students, trainingAppointments, otsAssignments] = await Promise.all([
         getRosteredUserOptions(),
         getTrainerOptions(),
         prisma.lesson.findMany({
@@ -133,6 +133,22 @@ export default async function Page() {
                 identifier: true,
                 name: true,
                 duration: true,
+            },
+            orderBy: {
+                identifier: 'asc',
+            },
+        }),
+        prisma.lesson.findMany({
+            where: {
+                // also leaves out the lessons where it is null
+                fig: {
+                    not: '',
+                },
+            },
+            select: {
+                id: true,
+                identifier: true,
+                name: true,
             },
             orderBy: {
                 identifier: 'asc',
@@ -217,9 +233,7 @@ export default async function Page() {
                         }}>
                         <Typography variant="h5">Your Upcoming Sessions</Typography>
                         <Stack direction="row" spacing={1} useFlexGap sx={{flexWrap: 'wrap', justifyContent: 'flex-end',}}>
-                            <Link href="/training/figs" target="_blank">
-                                <Button variant="outlined" color="inherit" startIcon={<MenuBook/>}>Look Up FIG</Button>
-                            </Link>
+                            <LessonFigDialog lessons={figLessons}/>
                             <TrainingAppointmentFormDialog timeZone={session.user.timezone}
                                                            allTrainers={allTrainers}
                                                            assignedStudentIds={assignedStudentIds}
