@@ -1,0 +1,6 @@
+import React from 'react';
+import CardSkeleton from "@/components/Loading/CardSkeleton";
+
+export default function Loading() {
+    return <CardSkeleton lines={20}/>;
+}

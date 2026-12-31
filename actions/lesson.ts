@@ -75,6 +75,7 @@ export const createOrUpdateLessonDetails = async (formData: FormData) => {
     await log(lessonId ? "UPDATE" : "CREATE", "LESSON", `${lessonId ? 'Updated' : 'Created'} lesson ${lesson.identifier} - ${lesson.name}`);
 
     revalidatePath(`/training/lessons/`, "layout");
+    revalidatePath("/training/figs", "layout");
 
     return {id: lesson.id, errors: null};
 }
@@ -110,17 +111,6 @@ export const fetchLessons = async (pagination: GridPaginationModel, sort: GridSo
         })
     ]);
 };
-
-export const fetchLessonFig = async (id: string) => {
-    await verifyPermission(isTrainingStaff);
-
-    const lesson = await prisma.lesson.findUnique({
-        where: {id},
-        select: {fig: true},
-    });
-
-    return lesson?.fig || null;
-}
 
 const getWhere = (filter?: GridFilterItem): Prisma.LessonWhereInput => {
     switch (filter?.field) {
