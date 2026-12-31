@@ -29,7 +29,7 @@ export default function LessonFigDialog({lessons}: { lessons: FigLesson[], }) {
                         isOptionEqualToValue={(option, value) => option.id === value.id}
                         value={lesson}
                         onChange={(event, newValue) => setLesson(newValue)}
-                        renderInput={(params) => <TextField {...params} label="Lesson"/>}
+                        renderInput={(params) => <TextField {...params} label="Lesson" helperText="Lessons without a FIG are not shown."/>}
                     />
                 </DialogContent>
                 <DialogActions>
