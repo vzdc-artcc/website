@@ -9,7 +9,10 @@ export default function Loading() {
                 <CardContent>
                     <Stack direction="row" sx={{justifyContent: "space-between", alignItems: "center", mb: 1,}}>
                         <Typography variant="h5">Your Upcoming Sessions</Typography>
-                        <Skeleton variant="rounded" width={150} height={30}/>
+                        <Stack direction="row" spacing={1} useFlexGap sx={{flexWrap: 'wrap', justifyContent: 'flex-end',}}>
+                            <Skeleton variant="rounded" width={140} height={36}/>
+                            <Skeleton variant="rounded" width={185} height={36}/>
+                        </Stack>
                     </Stack>
                     <TableSkeleton rows={3}
                                    headers={['Time', 'Mins', 'Student', 'Trainer(s)', 'Prep', 'Box', 'Lesson(s)', 'Notes', 'Actions']}/>

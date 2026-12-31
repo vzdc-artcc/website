@@ -22,6 +22,7 @@ import {formatTimezoneDate, formatZuluDate, getTimeAgo, getTimeIn} from "@/lib/d
 import TrainingAppointmentFormDialog from "@/components/TrainingAppointment/TrainingAppointmentFormDialog";
 import TrainingAppointmentDeleteButton from "@/components/TrainingAppointment/TrainingAppointmentDeleteButton";
 import {format} from "date-fns";
+import LessonFigDialog from "@/components/Lesson/LessonFigDialog";
 import TicketChips from "@/components/Training/TicketChips";
 import TrainerSideRequestButton from "@/components/TrainerReleaseRequest/TrainerSideRequestButton";
 import {isTrainingStaff, verifyPagePermission} from "@/lib/permissions";
@@ -123,7 +124,7 @@ export default async function Page() {
         },
     };
 
-    const [allStudents, allTrainers, allLessons, students, trainingAppointments, otsAssignments] = await Promise.all([
+    const [allStudents, allTrainers, allLessons, figLessons, students, trainingAppointments, otsAssignments] = await Promise.all([
         getRosteredUserOptions(),
         getTrainerOptions(),
         prisma.lesson.findMany({
@@ -132,6 +133,26 @@ export default async function Page() {
                 identifier: true,
                 name: true,
                 duration: true,
+            },
+            orderBy: {
+                identifier: 'asc',
+            },
+        }),
+        prisma.lesson.findMany({
+            where: {
+                // also leaves out the lessons where it is null
+                fig: {
+                    not: '',
+                },
+                OR: [
+                    {figMinRating: null},
+                    {figMinRating: {lte: session.user.rating}},
+                ],
+            },
+            select: {
+                id: true,
+                identifier: true,
+                name: true,
             },
             orderBy: {
                 identifier: 'asc',
@@ -215,11 +236,14 @@ export default async function Page() {
                             mb: 1
                         }}>
                         <Typography variant="h5">Your Upcoming Sessions</Typography>
-                        <TrainingAppointmentFormDialog timeZone={session.user.timezone}
-                                                       allTrainers={allTrainers}
-                                                       assignedStudentIds={assignedStudentIds}
-                                                       allStudents={allStudents}
-                                                       allLessons={allLessons}/>
+                        <Stack direction="row" spacing={1} useFlexGap sx={{flexWrap: 'wrap', justifyContent: 'flex-end',}}>
+                            <LessonFigDialog lessons={figLessons}/>
+                            <TrainingAppointmentFormDialog timeZone={session.user.timezone}
+                                                           allTrainers={allTrainers}
+                                                           assignedStudentIds={assignedStudentIds}
+                                                           allStudents={allStudents}
+                                                           allLessons={allLessons}/>
+                        </Stack>
                     </Stack>
                     {trainingAppointments.length === 0 &&
                         <Typography>You have no upcoming training appointments.</Typography>}
