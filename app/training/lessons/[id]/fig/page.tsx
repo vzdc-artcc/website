@@ -1,4 +1,4 @@
-import React from 'react';
+import React, {cache} from 'react';
 import {Card, CardContent, Stack, Typography} from "@mui/material";
 import {Metadata} from "next";
 import {notFound} from "next/navigation";
@@ -7,28 +7,39 @@ import LessonFigAlert from "@/components/Lesson/LessonFigAlert";
 import MarkdownContent from "@/components/Markdown/MarkdownContent";
 import Watermark from "@/components/Watermark/Watermark";
 import {formatZuluDate} from "@/lib/date";
-import {isTrainingStaff, verifyPagePermission} from "@/lib/permissions";
+import {getSession, isTrainingStaff, verifyPagePermission} from "@/lib/permissions";
 
-export const metadata: Metadata = {
-    title: 'Facility Instructor Guide | vZDC',
-    description: 'vZDC facility instructor guide page',
-};
+// the title and the page both need the lesson, so it is only loaded once per request
+const getLesson = cache(async (id: string) => prisma.lesson.findUnique({
+    where: {
+        id,
+    },
+    select: {
+        identifier: true,
+        name: true,
+        fig: true,
+    },
+}));
+
+export async function generateMetadata(props: { params: Promise<{ id: string, }> }): Promise<Metadata> {
+    const session = await getSession();
+    const {id} = await props.params;
+
+    // the title is sent even when the page is not, so it needs its own check
+    const lesson = session && isTrainingStaff(session.user) ? await getLesson(id) : null;
+
+    return {
+        title: lesson ? `${lesson.identifier} - ${lesson.name} FIG | vZDC` : 'Facility Instructor Guide | vZDC',
+        description: 'vZDC facility instructor guide page',
+    };
+}
 
 export default async function Page(props: { params: Promise<{ id: string, }> }) {
     const session = await verifyPagePermission(isTrainingStaff);
 
     const params = await props.params;
 
-    const lesson = await prisma.lesson.findUnique({
-        where: {
-            id: params.id,
-        },
-        select: {
-            identifier: true,
-            name: true,
-            fig: true,
-        },
-    });
+    const lesson = await getLesson(params.id);
 
     if (!lesson) {
         notFound();
