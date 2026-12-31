@@ -7,6 +7,7 @@ import LessonFigAlert from "@/components/Lesson/LessonFigAlert";
 import MarkdownContent from "@/components/Markdown/MarkdownContent";
 import Watermark from "@/components/Watermark/Watermark";
 import {formatZuluDate} from "@/lib/date";
+import {getRating} from "@/lib/vatsim";
 import {getSession, isTrainingStaff, verifyPagePermission} from "@/lib/permissions";
 
 // the title and the page both need the lesson, so it is only loaded once per request
@@ -18,6 +19,7 @@ const getLesson = cache(async (id: string) => prisma.lesson.findUnique({
         identifier: true,
         name: true,
         fig: true,
+        figMinRating: true,
     },
 }));
 
@@ -43,6 +45,18 @@ export default async function Page(props: { params: Promise<{ id: string, }> }) 
 
     if (!lesson) {
         notFound();
+    }
+
+    if (lesson.figMinRating !== null && session.user.rating < lesson.figMinRating) {
+        return (
+            <Card>
+                <CardContent>
+                    <Typography variant="h5" gutterBottom>{lesson.identifier} - {lesson.name}</Typography>
+                    <Typography>You must be a(n) {getRating(lesson.figMinRating)} or higher to view this facility
+                        instructor guide.</Typography>
+                </CardContent>
+            </Card>
+        );
     }
 
     return (

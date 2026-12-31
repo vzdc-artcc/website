@@ -6,7 +6,11 @@ import RichMarkdownEditor from "@/components/Markdown/RichMarkdownEditor";
 import {createOrUpdateLessonDetails} from "@/actions/lesson";
 import {toast} from "react-toastify";
 import FormSaveButton from "@/components/Form/FormSaveButton";
+import {getRating} from "@/lib/vatsim";
 import {useRouter} from 'next/navigation';
+
+// the ratings that VATSIM still gives out, S1 to I3
+const FIG_MIN_RATINGS = [2, 3, 4, 5, 7, 8, 10];
 
 export default function LessonForm({lesson}: { lesson?: Lesson, }) {
 
@@ -131,6 +135,22 @@ export default function LessonForm({lesson}: { lesson?: Lesson, }) {
                 <Grid size={2}>
                     <Box sx={{maxWidth: '900px',}}>
                         <Typography variant="subtitle1" sx={{mb: 1,}}>Facility Instructor Guide</Typography>
+                        <TextField
+                            select
+                            fullWidth
+                            variant="filled"
+                            label="Minimum Rating"
+                            name="figMinRating"
+                            defaultValue={lesson?.figMinRating ?? ''}
+                            slotProps={{select: {displayEmpty: true,}, inputLabel: {shrink: true,},}}
+                            helperText="Training staff below this VATSIM rating cannot view the guide. Staff who can edit lessons can always read it in this form."
+                            sx={{mb: 2,}}
+                        >
+                            <MenuItem value="">No minimum</MenuItem>
+                            {FIG_MIN_RATINGS.map((rating) => (
+                                <MenuItem key={rating} value={rating}>{getRating(rating)}</MenuItem>
+                            ))}
+                        </TextField>
                         <RichMarkdownEditor
                             value={fig}
                             onChange={(d) => setFig(d)}

@@ -144,6 +144,10 @@ export default async function Page() {
                 fig: {
                     not: '',
                 },
+                OR: [
+                    {figMinRating: null},
+                    {figMinRating: {lte: session.user.rating}},
+                ],
             },
             select: {
                 id: true,

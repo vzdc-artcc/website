@@ -529,7 +529,8 @@ model Lesson {
   duration           Int     @default(60)
   traineePreparation String?
 
-  fig String?
+  fig          String?
+  figMinRating Int? // the lowest VATSIM rating that can view the fig, null = no minimum (0 is a rating, SUS)
 
   appointments  TrainingAppointment[]
   rosterChanges LessonRosterChange[]
