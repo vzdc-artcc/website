@@ -6,8 +6,8 @@ import {Lock} from "@mui/icons-material";
 export default function LessonFigAlert() {
     return (
         <Alert severity="warning" icon={<Lock fontSize="inherit"/>}>
-            <AlertTitle>Training staff only</AlertTitle>
-            Do not share this guide with students or anyone outside the active training staff.
+            <AlertTitle>This is an internal document intended for training staff only.</AlertTitle>
+            Unauthorized sharing of this document may result in disciplinary action.
         </Alert>
     );
 }
