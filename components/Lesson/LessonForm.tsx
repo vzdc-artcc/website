@@ -13,6 +13,7 @@ export default function LessonForm({lesson}: { lesson?: Lesson, }) {
     const router = useRouter();
     const [description, setDescription] = React.useState<string>(lesson?.description || '')
     const [traineePreparation, setTraineePreparation] = React.useState<string>(lesson?.traineePreparation || '');
+    const [fig, setFig] = React.useState<string>(lesson?.fig || '');
 
     const handleSubmit = async (formData: FormData) => {
         const {id, errors,} = await createOrUpdateLessonDetails(formData);
@@ -33,6 +34,7 @@ export default function LessonForm({lesson}: { lesson?: Lesson, }) {
             <input type="hidden" name="lessonId" value={lesson?.id || ''}/>
             <input type="hidden" name="description" value={description}/>
             <input type="hidden" name="traineePreparation" value={traineePreparation}/>
+            <input type="hidden" name="fig" value={fig}/>
             <Grid container columns={2} spacing={2}>
                 <Grid
                     size={{
@@ -123,6 +125,15 @@ export default function LessonForm({lesson}: { lesson?: Lesson, }) {
                         <RichMarkdownEditor
                             value={traineePreparation}
                             onChange={(d) => setTraineePreparation(d)}
+                        />
+                    </Box>
+                </Grid>
+                <Grid size={2}>
+                    <Box sx={{maxWidth: '900px',}}>
+                        <Typography variant="subtitle1" sx={{mb: 1,}}>Facility Instructor Guide</Typography>
+                        <RichMarkdownEditor
+                            value={fig}
+                            onChange={(d) => setFig(d)}
                         />
                     </Box>
                 </Grid>

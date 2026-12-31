@@ -529,6 +529,8 @@ model Lesson {
   duration           Int     @default(60)
   traineePreparation String?
 
+  fig String?
+
   appointments  TrainingAppointment[]
   rosterChanges LessonRosterChange[]
 }
